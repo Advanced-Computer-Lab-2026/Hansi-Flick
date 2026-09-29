@@ -49,6 +49,8 @@ Your own files are yours to organize however you like:
 - `server/services/<module>.service.js` (optional)
 - `server/seed/modules/<your-name>.js`
 
+Your page files and route file already exist as placeholders naming you; replace their contents. Two services are owned too, and others already call them, so keep their signatures: `server/services/email.service.js` (Arwa: `sendEmail(to, subject, html)`) and `server/services/workflow.service.js` (Abdelrahman: `getWorkflowStatus(student)`).
+
 How you build your feature is your call: controller structure, validation approach, page layout within the design patterns below, and helper code. The rules in this file cover only what has to match across modules. Don't edit another member's module files; message them instead.
 
 ### Shared files: change them through a reviewed PR
@@ -56,10 +58,10 @@ How you build your feature is your call: controller structure, validation approa
 - `server/models/**`
 - `server/constants/**` and `client/src/constants/**`
 - `server/middleware/**`
-- `server/app.js`, `server/server.js`, `server/config/**`
-- `server/seed/base.js`, `server/seed/index.js`
+- `server/app.js`, `server/server.js`, `server/config/**`, `server/utils/**`
+- `server/seed/base.js`, `server/seed/index.js`, `server/seed/data/**`
 - `client/src/components/**` (shared components, including `components/ui`)
-- `client/src/layout/**`, `client/src/router/**`, `client/src/lib/**`, `client/src/context/**`
+- `client/src/layout/**`, `client/src/router/**` (a new page means a line in `router/pages.js`), `client/src/lib/**`, `client/src/context/**`
 - `client/src/styles/**` (theme)
 - Config files (`vite`, `tailwind`, `eslint`, `prettier`) and every `package.json`
 
@@ -84,17 +86,22 @@ Don't work around a shared file by copying a model or component into your own fo
   - error: `{ "success": false, "message": "...", "errors": [...] }`
 - **Fixed values** (roles, statuses, seasons, slot types, etc.) come from the constants files. Write `ROLES.COORDINATOR`, never `"coordinator"`.
 - **Business rules live on the backend.** Validate on the server even if the frontend also validates.
+- **Errors:** in controllers and services, `throw new AppError(409, 'Deadline passed')`. Express 5 passes it to the shared error handler, which sends the standard error shape; no try/catch needed.
+- **Protecting endpoints:** `router.post('/', authenticate, requireRole(ROLES.ADMINISTRATOR), createTerm)`. The logged-in user is `req.user`.
+- **Saving documents:** rules that compare fields (email domain per role, start before end, capacity, grade per status) run on `doc.save()`, not on `updateOne`/`findByIdAndUpdate`. Load, change, `save()`. The one exception is `Slot.assignedCount`; see `slot.model.js`.
+- **Client imports** use `@/` for `client/src`: `import DataTable from '@/components/DataTable'`. Call the API through `api` from `@/lib/api`; it returns the response body, so `const { data } = await api.get('/terms')`.
 
 ---
 
 ## Design rules
 
-The approved visual direction is "Ledger" (reference: the example pages in `client/src/pages/_examples`).
+The approved visual direction is "Ledger". To see every shared component working, run the app and open **Switch role → Component examples** (`/dev/components`, development only). Each component file in `client/src/components` starts with a usage example to copy.
 
 - Build pages from shared components and theme tokens. Page-specific components are welcome in your own folder, as long as they're built from those same pieces.
+- Colors come from theme tokens only: `bg-background`, `bg-card`, `text-muted-foreground`, `text-primary`, status pairs like `bg-warning text-warning-foreground`, and course colors `bg-course-1` … `bg-course-5` (all defined in `client/src/styles/theme.css`, light and dark).
 - **No raw Tailwind colors** (`bg-blue-500`, `text-gray-700`), no hex values, no arbitrary values (`w-[347px]`), no inline styles.
 - Don't create your own tables, dialogs, badges, or page headers; use the shared ones. If a shared one can't do what you need, extend it through a shared-file PR.
-- Every page follows one of the example patterns: list page, Student Workspace (details with tabs), form dialog/sheet, or weekly calendar.
+- Every page follows one of these patterns: list page (`DataTable`), details with underline tabs (like the Student Workspace), form dialog/sheet, or weekly calendar (`WeekCalendar`).
 - Every page has a `PageHeader` with breadcrumbs (never rely on the browser back button), loading skeletons, an `EmptyState`, and a toast after every action.
 - Destructive actions use `ConfirmDialog` and say what will happen.
 - When an action isn't allowed, show why (e.g. "Deadline passed") instead of silently hiding it.
@@ -126,11 +133,16 @@ A feature is ready for a PR when:
 
 ## Local setup
 
-1. Copy `.env.example` to `.env`.
-2. Set `MONGO_DB` to your own database name (`acl_<yourname>`), so running the seed never wipes anyone else's data. Only Goda seeds `acl_eval`.
-3. `npm install`, then `npm run dev` from the root starts the client and server.
-4. `npm run seed` resets and fills your database.
-5. In development, log in as any role using the role switcher in the top bar (or `POST /api/dev/login-as/:role`).
+You need Node 22.12 or newer (`node -v`) and Git.
+
+1. Copy `.env.example` to `.env` in the repo root (next to `.env.example`). Never commit it.
+2. In `.env`:
+   - `MONGO_URI`: the team's Atlas connection string. Goda sends it privately; never put it in a file that's committed.
+   - `MONGO_DB`: your own database, `acl_<yourname>` (e.g. `acl_layal`), so your seed never wipes anyone else's data. Only Goda seeds `acl_eval` (`npm run seed:eval`).
+   - `JWT_SECRET`: any long random text.
+3. `npm install`, then `npm run dev` from the root. The client runs on http://localhost:5173 and the API on port 5001 (not 5000, which macOS uses for AirPlay).
+4. `npm run seed` resets and fills your database. It refuses any database not named `acl_<name>`.
+5. In development, log in as any role with the buttons under the login form or **Switch role** in the top bar (or `POST /api/dev/login-as/:role` in Postman). Every seeded user's password is `Password123`.
 
 ---
 
