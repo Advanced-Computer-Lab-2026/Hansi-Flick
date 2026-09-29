@@ -17,9 +17,8 @@ router.post('/login-as/:role', async (req, res) => {
     throw new AppError(400, `Unknown role. Use one of: ${Object.values(ROLES).join(', ')}`)
   }
 
-  const user = await User.findOne({ role, accountStatus: ACCOUNT_STATUS.ACTIVE }).sort({
-    createdAt: 1,
-  })
+  // _id order is creation order, even for users seeded in the same millisecond.
+  const user = await User.findOne({ role, accountStatus: ACCOUNT_STATUS.ACTIVE }).sort({ _id: 1 })
   if (!user) throw new AppError(404, `No active ${role} in this database. Run npm run seed`)
 
   setAuthCookie(res, user)

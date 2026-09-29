@@ -12,6 +12,7 @@
   "scripts": {
     "dev": "concurrently -n server,client -c cyan,magenta \"npm run dev -w server\" \"npm run dev -w client\"",
     "seed": "npm run seed -w server",
+    "seed:eval": "npm run seed:eval -w server",
     "lint": "npm run lint -w server && npm run lint -w client",
     "format": "prettier --write .",
     "format:check": "prettier --check ."

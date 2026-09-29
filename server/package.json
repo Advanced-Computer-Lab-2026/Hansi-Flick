@@ -7,9 +7,11 @@
     "dev": "nodemon server.js",
     "start": "node server.js",
     "seed": "node seed/index.js",
+    "seed:eval": "node seed/index.js --eval",
     "lint": "eslint ."
   },
   "dependencies": {
+    "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^18.0.4",
