@@ -24,7 +24,7 @@ Before implementing a requirement, read its full row in the sheet, including the
 | Auth | JWT in an httpOnly cookie |
 | Testing | Postman |
 
-Don't add another UI library, CSS framework, state manager, or HTTP client. If you think you need a new dependency, ask Goda first.
+Don't add another UI library, CSS framework, state manager, or HTTP client; those are what make pages look and behave differently. Any other package is fine: name it and say why in your PR description.
 
 ---
 
@@ -42,14 +42,16 @@ Don't add another UI library, CSS framework, state manager, or HTTP client. If y
 | Nour | profile, notifications | `profile`, `notifications` | 4, 5 |
 | Galaby | student-self | `my-advisor`, `preferences`, `wallet` | 15, 57, 89 |
 
-You only edit your own files:
-- `client/src/pages/<module>/**`
+Your own files are yours to organize however you like:
+- `client/src/pages/<module>/**` (including components used only by your pages)
 - `server/routes/<module>.routes.js`
 - `server/controllers/<module>.controller.js`
 - `server/services/<module>.service.js` (optional)
 - `server/seed/modules/<your-name>.js`
 
-### Shared files: don't edit, ask Goda
+How you build your feature is your call: controller structure, validation approach, page layout within the design patterns below, and helper code. The rules in this file cover only what has to match across modules. Don't edit another member's module files; message them instead.
+
+### Shared files: change them through a reviewed PR
 
 - `server/models/**`
 - `server/constants/**` and `client/src/constants/**`
@@ -61,7 +63,12 @@ You only edit your own files:
 - `client/src/styles/**` (theme)
 - Config files (`vite`, `tailwind`, `eslint`, `prettier`) and every `package.json`
 
-If your feature needs a change to a shared file (a new model field, a new shared component, a new dependency), message Goda instead of changing it. Don't work around it by copying a model or component into your own folder.
+Everyone depends on these, so changes go through review, but you make them yourself. If your feature needs a new model field, constant, shared component, or dependency:
+1. Make the change in a small separate PR to `dev` (not buried in your feature PR), so it lands early and others can use it.
+2. Keep it additive where you can: add fields and values rather than renaming or removing ones others may use.
+3. Goda reviews and merges it. Changes that affect someone else's module get that person tagged too.
+
+Don't work around a shared file by copying a model or component into your own folder.
 
 ---
 
@@ -84,9 +91,9 @@ If your feature needs a change to a shared file (a new model field, a new shared
 
 The approved visual direction is "Ledger" (reference: the example pages in `client/src/pages/_examples`).
 
-- Build pages only from shared components and theme tokens.
+- Build pages from shared components and theme tokens. Page-specific components are welcome in your own folder, as long as they're built from those same pieces.
 - **No raw Tailwind colors** (`bg-blue-500`, `text-gray-700`), no hex values, no arbitrary values (`w-[347px]`), no inline styles.
-- Don't create your own tables, dialogs, badges, or page headers; use the shared ones.
+- Don't create your own tables, dialogs, badges, or page headers; use the shared ones. If a shared one can't do what you need, extend it through a shared-file PR.
 - Every page follows one of the example patterns: list page, Student Workspace (details with tabs), form dialog/sheet, or weekly calendar.
 - Every page has a `PageHeader` with breadcrumbs (never rely on the browser back button), loading skeletons, an `EmptyState`, and a toast after every action.
 - Destructive actions use `ConfirmDialog` and say what will happen.
@@ -99,7 +106,7 @@ The approved visual direction is "Ledger" (reference: the example pages in `clie
 ## Git workflow
 
 1. Pull `dev`, then create your branch from it: `feature/<name>-<feature>` (e.g. `feature/layal-offerings`).
-2. **One commit per requirement**, formatted `[Req 22] Create offering with slots`. No one-line or cosmetic commits; the course requires at least 3 meaningful commits per person per sprint, and TAs check.
+2. **At least one commit per requirement**, each prefixed with its requirement: `[Req 22] Create offering with slots`. Split big requirements into several meaningful commits (e.g. backend, then frontend). No one-line or cosmetic commits; the course requires at least 3 meaningful commits per person per sprint, and TAs check.
 3. **Push your branch every day**, even if the feature isn't finished.
 4. Pull `dev` every morning and merge it into your branch.
 5. When the feature is done (see below), open a PR to `dev`. Never push directly to `main` or `dev`.
@@ -112,7 +119,7 @@ A feature is ready for a PR when:
 1. It works end-to-end: frontend, backend, and database.
 2. Its seed data is in `server/seed/modules/<your-name>.js`.
 3. It has at least one Postman test for its main endpoint.
-4. Only your own files changed.
+4. Only your own files changed (shared-file changes go in their own PR, see above).
 5. It follows the design rules above.
 
 ---
