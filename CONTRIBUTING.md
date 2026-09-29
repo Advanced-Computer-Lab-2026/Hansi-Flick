@@ -137,8 +137,8 @@ You need Node 22.12 or newer (`node -v`) and Git.
 
 1. Copy `.env.example` to `.env` in the repo root (next to `.env.example`). Never commit it.
 2. In `.env`:
-   - `MONGO_URI`: the team's Atlas connection string. Goda sends it privately; never put it in a file that's committed.
-   - `MONGO_DB`: your own database, `acl_<yourname>` (e.g. `acl_layal`), so your seed never wipes anyone else's data. Only Goda seeds `acl_eval` (`npm run seed:eval`).
+   - `MONGO_URI`: your own database login. Goda sends it to you privately; don't share it, and never put it in a file that's committed.
+   - `MONGO_DB`: the database name Goda sends with your login (e.g. `acl_layal`). It must match exactly: your login can only use that one database, so your seed never touches anyone else's data. Only Goda seeds `acl_eval` (`npm run seed:eval`).
    - `JWT_SECRET`: any long random text.
 3. `npm install`, then `npm run dev` from the root. The client runs on http://localhost:5173 and the API on port 5001 (not 5000, which macOS uses for AirPlay).
 4. `npm run seed` resets and fills your database. It refuses any database not named `acl_<name>`.
