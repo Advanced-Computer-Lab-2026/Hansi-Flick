@@ -1,5 +1,14 @@
 import env from './config/env.js'
+import { connectDB } from './config/db.js'
 import app from './app.js'
+
+try {
+  await connectDB()
+} catch (error) {
+  console.error(`Could not connect to MongoDB: ${error.message}`)
+  console.error('Check MONGO_URI and MONGO_DB in .env, and that your IP is allowed in Atlas.')
+  process.exit(1)
+}
 
 app.listen(env.port, (error) => {
   if (error) {

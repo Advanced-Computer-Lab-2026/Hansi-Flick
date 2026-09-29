@@ -21,6 +21,14 @@ const env = {
     pass: process.env.SMTP_PASS,
   },
   emailFrom: process.env.EMAIL_FROM,
+  isDevelopment: (process.env.NODE_ENV || 'development') === 'development',
+}
+
+// Fail at startup with a clear message instead of a confusing error later.
+const missing = ['MONGO_URI', 'MONGO_DB', 'JWT_SECRET'].filter((name) => !process.env[name])
+if (missing.length) {
+  console.error(`Missing in .env: ${missing.join(', ')}. Copy .env.example to .env and fill it in.`)
+  process.exit(1)
 }
 
 export default env
