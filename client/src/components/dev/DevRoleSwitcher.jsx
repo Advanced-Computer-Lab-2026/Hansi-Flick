@@ -35,6 +35,7 @@ function useSwitchRole() {
 // Top bar menu.
 export function DevRoleMenu() {
   const switchRole = useSwitchRole()
+  const navigate = useNavigate()
   if (!import.meta.env.DEV) return null
 
   return (
@@ -53,6 +54,10 @@ export function DevRoleMenu() {
             {ROLE_LABELS[role]}
           </DropdownMenuItem>
         ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => navigate('/dev/components')}>
+          Component examples
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   )
