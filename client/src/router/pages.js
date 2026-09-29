@@ -1,0 +1,214 @@
+import {
+  Bell,
+  BookOpen,
+  CalendarDays,
+  CalendarRange,
+  ClipboardList,
+  GraduationCap,
+  History,
+  LayoutDashboard,
+  Layers,
+  ListChecks,
+  Receipt,
+  Repeat,
+  ScrollText,
+  SlidersHorizontal,
+  UserCog,
+  UserRound,
+  Users,
+  Wallet,
+} from 'lucide-react'
+import { ROLES } from '@/constants'
+import AdvisorsPage from '@/pages/advisors/AdvisorsPage'
+import CataloguePage from '@/pages/catalogue/CataloguePage'
+import NotificationsPage from '@/pages/notifications/NotificationsPage'
+import OfferingDetailsPage from '@/pages/offerings/OfferingDetailsPage'
+import OfferingsPage from '@/pages/offerings/OfferingsPage'
+import ProfilePage from '@/pages/profile/ProfilePage'
+import MySchedulePage from '@/pages/schedules/MySchedulePage'
+import ScheduleSwapPage from '@/pages/schedules/ScheduleSwapPage'
+import PreferencesPage from '@/pages/student-self/PreferencesPage'
+import WalletPage from '@/pages/student-self/WalletPage'
+import AcademicRecordPage from '@/pages/student-workspace/AcademicRecordPage'
+import StudentWorkspacePage from '@/pages/student-workspace/StudentWorkspacePage'
+import AdvisingStudentsPage from '@/pages/students/AdvisingStudentsPage'
+import StudentsPage from '@/pages/students/StudentsPage'
+import ScheduleTemplatesPage from '@/pages/templates/ScheduleTemplatesPage'
+import TermsPage from '@/pages/terms/TermsPage'
+
+const { NORMAL_STUDENT, ADVISING_STUDENT, ADVISOR, COORDINATOR, ADMINISTRATOR } = ROLES
+const ALL_ROLES = Object.values(ROLES)
+const STAFF = [COORDINATOR, ADMINISTRATOR]
+
+// Every logged-in page (the sitemap). The router, sidebar and Ctrl+K palette are
+// all built from this list, so a page is added in one place.
+//   nav: false    -> routed but not in the sidebar (detail pages)
+//   sprint: 2     -> in the sidebar config but hidden, no route yet
+export const PAGES = [
+  // Students
+  {
+    path: '/my-schedule',
+    title: 'My schedule',
+    icon: CalendarDays,
+    roles: [NORMAL_STUDENT, ADVISING_STUDENT],
+    element: MySchedulePage,
+  },
+  {
+    path: '/schedule-swap',
+    title: 'Schedule swap',
+    icon: Repeat,
+    roles: [NORMAL_STUDENT],
+    element: ScheduleSwapPage,
+  },
+  {
+    path: '/academic-record',
+    title: 'Academic record',
+    icon: ScrollText,
+    roles: [ADVISING_STUDENT],
+    element: AcademicRecordPage,
+  },
+  {
+    path: '/preferences',
+    title: 'Preferences',
+    icon: SlidersHorizontal,
+    roles: [ADVISING_STUDENT],
+    element: PreferencesPage,
+  },
+  {
+    path: '/wallet',
+    title: 'Wallet',
+    icon: Wallet,
+    roles: [ADVISING_STUDENT],
+    element: WalletPage,
+  },
+  { path: '/payments', title: 'Payments', icon: Receipt, roles: [ADVISING_STUDENT], sprint: 2 },
+  {
+    path: '/graduation-plan',
+    title: 'Graduation plan',
+    icon: GraduationCap,
+    roles: [ADVISING_STUDENT],
+    sprint: 2,
+  },
+
+  // Staff
+  {
+    path: '/dashboard',
+    title: 'Dashboard',
+    icon: LayoutDashboard,
+    roles: [COORDINATOR],
+    sprint: 2,
+  },
+  {
+    path: '/advising-students',
+    title: 'Advising students',
+    icon: Users,
+    roles: [ADVISOR],
+    element: AdvisingStudentsPage,
+  },
+  { path: '/students', title: 'Students', icon: Users, roles: STAFF, element: StudentsPage },
+  {
+    path: '/students/:id',
+    title: 'Student Workspace',
+    roles: [ADVISOR, ...STAFF],
+    nav: false,
+    element: StudentWorkspacePage,
+  },
+  {
+    path: '/advisors',
+    title: 'Advisors',
+    icon: UserCog,
+    roles: [COORDINATOR],
+    element: AdvisorsPage,
+  },
+  {
+    path: '/schedule-templates',
+    title: 'Schedule templates',
+    icon: Layers,
+    roles: [COORDINATOR],
+    element: ScheduleTemplatesPage,
+  },
+  {
+    path: '/slot-change-requests',
+    title: 'Slot-change requests',
+    icon: Repeat,
+    roles: [ADVISOR],
+    sprint: 2,
+  },
+  { path: '/requests', title: 'Requests', icon: ListChecks, roles: [COORDINATOR], sprint: 2 },
+  {
+    path: '/graduation-plans',
+    title: 'Graduation plans',
+    icon: GraduationCap,
+    roles: [ADVISOR],
+    sprint: 2,
+  },
+  {
+    path: '/extra-hours-requests',
+    title: 'Extra-hours requests',
+    icon: ClipboardList,
+    roles: [ADVISOR],
+    sprint: 2,
+  },
+  {
+    path: '/terms',
+    title: 'Academic terms',
+    icon: CalendarRange,
+    roles: [ADMINISTRATOR],
+    element: TermsPage,
+  },
+  {
+    path: '/courses',
+    title: 'Course catalogue',
+    icon: BookOpen,
+    roles: [ADMINISTRATOR],
+    element: CataloguePage,
+  },
+  {
+    path: '/course-offerings',
+    title: 'Course offerings',
+    icon: ClipboardList,
+    roles: [ADMINISTRATOR],
+    element: OfferingsPage,
+  },
+  {
+    path: '/course-offerings/:id',
+    title: 'Offering details',
+    roles: [ADMINISTRATOR],
+    nav: false,
+    element: OfferingDetailsPage,
+  },
+  {
+    path: '/financial-records',
+    title: 'Financial records',
+    icon: Receipt,
+    roles: STAFF,
+    sprint: 2,
+  },
+  { path: '/activity-history', title: 'Activity history', icon: History, roles: STAFF, sprint: 2 },
+
+  // Everyone
+  {
+    path: '/notifications',
+    title: 'Notifications',
+    icon: Bell,
+    roles: ALL_ROLES,
+    element: NotificationsPage,
+  },
+  { path: '/profile', title: 'Profile', icon: UserRound, roles: ALL_ROLES, element: ProfilePage },
+]
+
+// Built pages only (Sprint 2 entries have no element yet).
+export const ROUTED_PAGES = PAGES.filter((page) => page.element)
+
+// Sidebar and palette entries for a role.
+export const navPagesFor = (role) =>
+  ROUTED_PAGES.filter((page) => page.nav !== false && page.roles.includes(role))
+
+// Where each role lands after logging in.
+export const HOME_BY_ROLE = {
+  [NORMAL_STUDENT]: '/my-schedule',
+  [ADVISING_STUDENT]: '/my-schedule',
+  [ADVISOR]: '/advising-students',
+  [COORDINATOR]: '/students',
+  [ADMINISTRATOR]: '/students',
+}

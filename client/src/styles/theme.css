@@ -1,0 +1,186 @@
+/*
+ * Direction A, "Ledger": the only place colors, fonts and radii are defined.
+ * Pages use the Tailwind classes these tokens create (bg-background, text-primary,
+ * bg-warning text-warning-foreground, bg-course-3, font-display, ...), never raw
+ * colors or hex values (CONTRIBUTING.md, design rules).
+ */
+
+:root {
+  --background: #f4f0e6;
+  --foreground: #1d2024;
+  --card: #fffcf5;
+  --card-foreground: #1d2024;
+  --popover: #fffcf5;
+  --popover-foreground: #1d2024;
+  --primary: #1e4e4c;
+  --primary-foreground: #fffcf5;
+  --secondary: #ece6d8;
+  --secondary-foreground: #1d2024;
+  --muted: #ece6d8;
+  --muted-foreground: #5c5f66;
+  --accent: #ece6d8;
+  --accent-foreground: #1d2024;
+  --destructive: #7e2917;
+  --border: #dcd3c1;
+  --input: #dcd3c1;
+  --ring: #1e4e4c;
+
+  /* Status colors, used as bg-<name> text-<name>-foreground pairs */
+  --success: #ddeae6;
+  --success-foreground: #1e4e4c;
+  --warning: #f6e1c3;
+  --warning-foreground: #6e380b;
+  --danger: #f3dcd5;
+  --danger-foreground: #7e2917;
+
+  /* Course colors for calendar blocks and chips */
+  --course-1: #ddeae6;
+  --course-1-foreground: #1e4e4c;
+  --course-2: #f2e2cb;
+  --course-2-foreground: #6e380b;
+  --course-3: #e6ddeb;
+  --course-3-foreground: #4e2f5c;
+  --course-4: #dfe5ec;
+  --course-4-foreground: #2e4257;
+  --course-5: #f3dcd5;
+  --course-5-foreground: #7e2917;
+
+  /* 6px controls (rounded-lg), 8px cards (rounded-xl), pills (rounded-full) */
+  --radius: 0.375rem;
+
+  --sidebar: #f4f0e6;
+  --sidebar-foreground: #1d2024;
+  --sidebar-primary: #1d2024;
+  --sidebar-primary-foreground: #fffcf5;
+  --sidebar-accent: #ece6d8;
+  --sidebar-accent-foreground: #1d2024;
+  --sidebar-border: #dcd3c1;
+  --sidebar-ring: #1e4e4c;
+
+  --chart-1: #1e4e4c;
+  --chart-2: #6e380b;
+  --chart-3: #4e2f5c;
+  --chart-4: #2e4257;
+  --chart-5: #7e2917;
+}
+
+.dark {
+  --background: #15171a;
+  --foreground: #ede8dd;
+  --card: #1c1f23;
+  --card-foreground: #ede8dd;
+  --popover: #1c1f23;
+  --popover-foreground: #ede8dd;
+  --primary: #6fb5ae;
+  --primary-foreground: #0f1a19;
+  --secondary: #24282d;
+  --secondary-foreground: #ede8dd;
+  --muted: #24282d;
+  --muted-foreground: #a39f95;
+  --accent: #24282d;
+  --accent-foreground: #ede8dd;
+  --destructive: #e88a73;
+  --border: #2e3238;
+  --input: #2e3238;
+  --ring: #6fb5ae;
+
+  --success: #1d2b29;
+  --success-foreground: #7cc3b4;
+  --warning: #2e2415;
+  --warning-foreground: #e0a15c;
+  --danger: #2e1b17;
+  --danger-foreground: #e88a73;
+
+  --course-1: #1d2b29;
+  --course-1-foreground: #7cc3b4;
+  --course-2: #2e2415;
+  --course-2-foreground: #e0a15c;
+  --course-3: #2a2030;
+  --course-3-foreground: #c9a3d6;
+  --course-4: #1e2630;
+  --course-4-foreground: #9fb3c8;
+  --course-5: #2e1b17;
+  --course-5-foreground: #e88a73;
+
+  --sidebar: #15171a;
+  --sidebar-foreground: #ede8dd;
+  --sidebar-primary: #ede8dd;
+  --sidebar-primary-foreground: #15171a;
+  --sidebar-accent: #24282d;
+  --sidebar-accent-foreground: #ede8dd;
+  --sidebar-border: #2e3238;
+  --sidebar-ring: #6fb5ae;
+
+  --chart-1: #7cc3b4;
+  --chart-2: #e0a15c;
+  --chart-3: #c9a3d6;
+  --chart-4: #9fb3c8;
+  --chart-5: #e88a73;
+}
+
+@theme inline {
+  --font-sans: 'IBM Plex Sans', 'Helvetica Neue', sans-serif;
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-heading: var(--font-display);
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-danger: var(--danger);
+  --color-danger-foreground: var(--danger-foreground);
+
+  --color-course-1: var(--course-1);
+  --color-course-1-foreground: var(--course-1-foreground);
+  --color-course-2: var(--course-2);
+  --color-course-2-foreground: var(--course-2-foreground);
+  --color-course-3: var(--course-3);
+  --color-course-3-foreground: var(--course-3-foreground);
+  --color-course-4: var(--course-4);
+  --color-course-4-foreground: var(--course-4-foreground);
+  --color-course-5: var(--course-5);
+  --color-course-5-foreground: var(--course-5-foreground);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}

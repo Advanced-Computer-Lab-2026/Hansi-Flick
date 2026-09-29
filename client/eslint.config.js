@@ -26,6 +26,11 @@ export default defineConfig([
     },
   },
   {
+    // Generated shadcn/ui files export variants next to components; that's fine.
+    files: ['src/components/ui/**'],
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
+  {
     files: ['vite.config.js', 'eslint.config.js'],
     languageOptions: { globals: globals.node },
   },
