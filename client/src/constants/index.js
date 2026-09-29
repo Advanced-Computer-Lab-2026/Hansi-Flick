@@ -28,6 +28,10 @@ export const MAJORS = Object.freeze({
   UNDECLARED: 'undeclared',
 })
 
+export const FACULTIES = Object.freeze({
+  MET: 'MET',
+})
+
 export const ACADEMIC_STANDING = Object.freeze({
   GOOD: 'good',
   PROBATION: 'probation',
@@ -75,6 +79,22 @@ export const COURSE_RECORD_STATUS = Object.freeze({
   CURRENT: 'current',
   UNATTENDED: 'unattended',
 })
+
+// GUC letter grades and their numeric values, for transcript display (req 55).
+export const GRADE_SCALE = Object.freeze([
+  Object.freeze({ letter: 'A+', value: 0.7 }),
+  Object.freeze({ letter: 'A', value: 1.0 }),
+  Object.freeze({ letter: 'A-', value: 1.3 }),
+  Object.freeze({ letter: 'B+', value: 1.7 }),
+  Object.freeze({ letter: 'B', value: 2.0 }),
+  Object.freeze({ letter: 'B-', value: 2.3 }),
+  Object.freeze({ letter: 'C+', value: 2.7 }),
+  Object.freeze({ letter: 'C', value: 3.0 }),
+  Object.freeze({ letter: 'C-', value: 3.3 }),
+  Object.freeze({ letter: 'D+', value: 3.7 }),
+  Object.freeze({ letter: 'D', value: 4.0 }),
+  Object.freeze({ letter: 'F', value: 5.0 }),
+])
 
 // GUC (German) scale: lower is better. Probation is GPA 3.70 or above (req 59).
 export const GPA_SCALE = Object.freeze({ BEST: 0.7, WORST: 5.0 })
@@ -136,6 +156,24 @@ export const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
 export const PUBLICATION_STATUS = Object.freeze({
   DRAFT: 'draft',
   PUBLISHED: 'published',
+})
+
+// The stored lifecycle of a StudentSchedule. Workflow statuses below are derived from
+// this plus related requests; "reopened" is a draft with reopenedAt set (req 82).
+export const SCHEDULE_STATUS = Object.freeze({
+  DRAFT: 'draft',
+  READY_FOR_STUDENT_REVIEW: 'readyForStudentReview',
+  PROCESSED: 'processed',
+})
+
+// Scheduling-preference categories the student ranks by priority (req 57).
+export const PREFERENCE_CATEGORIES = Object.freeze({
+  PREFERRED_DAYS: 'preferredDays',
+  AVOIDED_DAYS: 'avoidedDays',
+  PREFERRED_TIME_RANGES: 'preferredTimeRanges',
+  AVOIDED_TIME_RANGES: 'avoidedTimeRanges',
+  PREFERRED_GROUPS: 'preferredGroups',
+  DESIRED_DAYS_OFF: 'desiredDaysOff',
 })
 
 // Workflow statuses are derived from completed actions (req 6, 59), never set by hand.
@@ -226,6 +264,10 @@ export const MAJOR_LABELS = Object.freeze({
   [MAJORS.UNDECLARED]: 'Undeclared',
 })
 
+export const FACULTY_LABELS = Object.freeze({
+  [FACULTIES.MET]: 'Media Engineering and Technology',
+})
+
 export const ACADEMIC_STANDING_LABELS = Object.freeze({
   [ACADEMIC_STANDING.GOOD]: 'Good standing',
   [ACADEMIC_STANDING.PROBATION]: 'Probation',
@@ -275,6 +317,21 @@ export const DAY_LABELS = Object.freeze({
 export const PUBLICATION_STATUS_LABELS = Object.freeze({
   [PUBLICATION_STATUS.DRAFT]: 'Draft',
   [PUBLICATION_STATUS.PUBLISHED]: 'Published',
+})
+
+export const SCHEDULE_STATUS_LABELS = Object.freeze({
+  [SCHEDULE_STATUS.DRAFT]: 'Draft',
+  [SCHEDULE_STATUS.READY_FOR_STUDENT_REVIEW]: 'Ready for student review',
+  [SCHEDULE_STATUS.PROCESSED]: 'Processed',
+})
+
+export const PREFERENCE_CATEGORY_LABELS = Object.freeze({
+  [PREFERENCE_CATEGORIES.PREFERRED_DAYS]: 'Preferred days',
+  [PREFERENCE_CATEGORIES.AVOIDED_DAYS]: 'Avoided days',
+  [PREFERENCE_CATEGORIES.PREFERRED_TIME_RANGES]: 'Preferred times',
+  [PREFERENCE_CATEGORIES.AVOIDED_TIME_RANGES]: 'Avoided times',
+  [PREFERENCE_CATEGORIES.PREFERRED_GROUPS]: 'Preferred groups',
+  [PREFERENCE_CATEGORIES.DESIRED_DAYS_OFF]: 'Desired days off',
 })
 
 export const NORMAL_WORKFLOW_STATUS_LABELS = Object.freeze({

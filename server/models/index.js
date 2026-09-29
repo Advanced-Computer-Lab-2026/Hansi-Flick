@@ -1,0 +1,21 @@
+// Every model, imported from one place: import { User, Course } from '../models/index.js'
+//
+// Cross-field rules (email domain per role, required student fields, time order,
+// capacity, grades per status) run in pre('validate') hooks, which run on
+// doc.save() and doc.validate() but NOT on updateOne/findByIdAndUpdate. To change
+// those fields, load the document, set the values, and save().
+// The one exception is Slot.assignedCount: see slot.model.js.
+
+export { default as AcademicRecord } from './academic-record.model.js'
+export { default as Course } from './course.model.js'
+export { default as CourseOffering } from './course-offering.model.js'
+export { default as Notification } from './notification.model.js'
+export { default as Otp } from './otp.model.js'
+export { default as Preference } from './preference.model.js'
+export { default as ScheduleTemplate } from './schedule-template.model.js'
+export { default as Slot } from './slot.model.js'
+export { default as StudentSchedule } from './student-schedule.model.js'
+export { default as Term } from './term.model.js'
+export { default as User } from './user.model.js'
+export { default as Wallet } from './wallet.model.js'
+export { default as WalletTransaction } from './wallet-transaction.model.js'
