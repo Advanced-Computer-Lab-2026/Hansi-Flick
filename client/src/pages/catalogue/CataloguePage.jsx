@@ -9,6 +9,7 @@ import { COURSE_TYPES, COURSE_TYPE_LABELS, MAJORS, FACULTIES } from '@/constants
 import api, { getErrorMessage } from '@/lib/api'
 import CourseForm from './CourseForm'
 import CourseDetails from './CourseDetails'
+import ConfirmDialog from '@/components/ConfirmDialog'
 
 export default function CataloguePage() {
   const [courses, setCourses] = useState([])
@@ -17,6 +18,7 @@ export default function CataloguePage() {
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [details, setDetails] = useState(null)
+  const [deleting, setDeleting] = useState(null)
   const reload = useCallback(async () => {
     setLoading(true)
     try {
@@ -41,6 +43,7 @@ export default function CataloguePage() {
     { id: 'actions', header: 'Actions', enableSorting: false, cell: ({ row }) => <div className="flex gap-1">
       <Button variant="ghost" size="sm" onClick={() => view(row.original)}>View</Button>
       <Button variant="ghost" size="sm" onClick={() => { setEditing(row.original); setFormOpen(true) }}>Edit</Button>
+    <Button variant="ghost" size="sm" onClick={() => setDeleting(row.original)}>Delete</Button>
     </div> },
   ]
   return <div className="flex flex-col gap-8">
@@ -50,6 +53,7 @@ export default function CataloguePage() {
       { column: 'majors', label: 'Majors', options: [MAJORS.CSEN, MAJORS.DMET].map((value) => ({ value, label: value })) },
     ]} emptyState={{ title: 'No courses yet', description: 'Create a course to start the catalogue.' }} />}
     <CourseForm open={formOpen} onOpenChange={setFormOpen} course={editing} courses={courses} onSaved={reload} />
+    <ConfirmDialog open={Boolean(deleting)} onOpenChange={(open) => !open && setDeleting(null)} title={`Delete ${deleting?.code ?? 'course'}?`} description="This permanently removes the course from the catalogue. Courses used by offerings, academic records, schedules or prerequisites cannot be deleted." confirmLabel="Delete course" destructive successMessage="Course deleted" onConfirm={async () => { await api.delete(`/courses/${deleting._id}`); await reload() }} />
     <CourseDetails course={details} onClose={() => setDetails(null)} />
   </div>
 }
