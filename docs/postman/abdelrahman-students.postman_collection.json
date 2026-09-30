@@ -80,6 +80,61 @@
       }]
     },
     {
+      "name": "Administrator login",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/dev/login-as/administrator"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "pm.test('administrator login succeeds', () => pm.response.to.have.status(200));"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Deactivate selected student account",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"accountStatus\": \"inactive\"\n}" },
+        "url": "{{baseUrl}}/students/{{studentId}}/account-status"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "const body = pm.response.json();",
+            "pm.test('administrator can deactivate a student account', () => { pm.response.to.have.status(200); pm.expect(body.data.accountStatus).to.eql('inactive'); });"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Reactivate selected student account",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"accountStatus\": \"active\"\n}" },
+        "url": "{{baseUrl}}/students/{{studentId}}/account-status"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "const body = pm.response.json();",
+            "pm.test('administrator can reactivate a student account', () => { pm.response.to.have.status(200); pm.expect(body.data.accountStatus).to.eql('active'); });"
+          ]
+        }
+      }]
+    },
+    {
       "name": "Advisor login",
       "request": {
         "method": "POST",
