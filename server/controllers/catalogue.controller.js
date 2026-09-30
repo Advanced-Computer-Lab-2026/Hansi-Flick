@@ -19,3 +19,11 @@ export async function getCourse(req, res) {
   await course.populate('prerequisites', 'code name')
   respond.success(res, { data: course })
 }
+
+export async function updateCourse(req, res) {
+  const course = await findCourse(req.params.id)
+  course.set(courseValues({ ...course.toObject(), prerequisites: course.prerequisites.map(String), ...req.body }))
+  await validateReferences(course)
+  await course.save()
+  respond.success(res, { data: course, message: 'Course updated' })
+}

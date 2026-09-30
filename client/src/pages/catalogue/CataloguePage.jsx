@@ -1,13 +1,55 @@
-import PagePlaceholder from '@/components/PagePlaceholder'
+import { useCallback, useEffect, useState } from 'react'
+import { Plus } from 'lucide-react'
+import { toast } from 'sonner'
+import PageHeader from '@/components/PageHeader'
+import DataTable from '@/components/DataTable'
+import EmptyState from '@/components/EmptyState'
+import { Button } from '@/components/ui/button'
+import { COURSE_TYPES, COURSE_TYPE_LABELS, MAJORS, FACULTIES } from '@/constants'
+import api, { getErrorMessage } from '@/lib/api'
+import CourseForm from './CourseForm'
+import CourseDetails from './CourseDetails'
 
-// Owner: 7amo (reqs 18–21, 128). Replace this placeholder with the real page.
 export default function CataloguePage() {
-  return (
-    <PagePlaceholder
-      title="Course catalogue"
-      owner="7amo"
-      reqs="18–21, 128"
-      file="client/src/pages/catalogue/CataloguePage.jsx"
-    />
-  )
+  const [courses, setCourses] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [formOpen, setFormOpen] = useState(false)
+  const [editing, setEditing] = useState(null)
+  const [details, setDetails] = useState(null)
+  const reload = useCallback(async () => {
+    setLoading(true)
+    try {
+      const { data } = await api.get('/courses')
+      setCourses(data)
+      setError('')
+    } catch (failure) {
+      setError(getErrorMessage(failure))
+    } finally { setLoading(false) }
+  }, [])
+  useEffect(() => { void reload() }, [reload])
+  const view = async (course) => {
+    try { const { data } = await api.get(`/courses/${course._id}`); setDetails(data) }
+    catch (failure) { toast.error(getErrorMessage(failure)) }
+  }
+  const columns = [
+    { accessorKey: 'code', header: 'Code', cell: ({ getValue }) => <span className="font-mono">{getValue()}</span> },
+    { accessorKey: 'name', header: 'Course' },
+    { accessorKey: 'courseType', header: 'Type', cell: ({ getValue }) => COURSE_TYPE_LABELS[getValue()] },
+    { accessorKey: 'creditHours', header: 'Credits' },
+    { id: 'majors', accessorFn: (course) => course.curriculum.map((item) => item.major), header: 'Majors', cell: ({ getValue }) => getValue().join(', ') },
+    { id: 'actions', header: 'Actions', enableSorting: false, cell: ({ row }) => <div className="flex gap-1">
+      <Button variant="ghost" size="sm" onClick={() => view(row.original)}>View</Button>
+      <Button variant="ghost" size="sm" onClick={() => { setEditing(row.original); setFormOpen(true) }}>Edit</Button>
+    </div> },
+  ]
+  return <div className="flex flex-col gap-8">
+    <PageHeader title="Course catalogue" meta={`${FACULTIES.MET} faculty · Core, elective and humanities courses`} actions={<Button onClick={() => { setEditing(null); setFormOpen(true) }}><Plus />Create course</Button>} />
+    {error ? <EmptyState title="Could not load courses" description={error} action={<Button variant="outline" onClick={reload}>Try again</Button>} /> : <DataTable columns={columns} data={courses} loading={loading} searchPlaceholder="Search courses by code or name" filters={[
+      { column: 'courseType', label: 'Types', options: Object.values(COURSE_TYPES).map((value) => ({ value, label: COURSE_TYPE_LABELS[value] })) },
+      { column: 'majors', label: 'Majors', options: [MAJORS.CSEN, MAJORS.DMET].map((value) => ({ value, label: value })) },
+    ]} emptyState={{ title: 'No courses yet', description: 'Create a course to start the catalogue.' }} />}
+    <CourseForm open={formOpen} onOpenChange={setFormOpen} course={editing} courses={courses} onSaved={reload} />
+    <CourseDetails course={details} onClose={() => setDetails(null)} />
+  </div>
 }
