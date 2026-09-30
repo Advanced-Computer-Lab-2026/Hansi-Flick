@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CalendarRange, Plus, RefreshCw } from 'lucide-react'
+import { CalendarRange, Pencil, Plus, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import DataTable from '@/components/DataTable'
@@ -153,13 +153,40 @@ const columns = [
   })),
 ]
 
-// Owner: Layal. Requirement 16.
+const inputFormatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Africa/Cairo',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
+function termFormValues(term) {
+  const values = { academicYear: term.academicYear, season: term.season }
+  for (const field of Object.keys(EMPTY_FORM).filter(
+    (name) => !['academicYear', 'season'].includes(name),
+  )) {
+    const p = Object.fromEntries(
+      inputFormatter.formatToParts(new Date(term[field])).map(({ type, value }) => [type, value]),
+    )
+    const date = `${p.year}-${p.month}-${p.day}`
+    values[field] = field.endsWith('Deadline') ? `${date}T${p.hour}:${p.minute}` : date
+  }
+  return values
+}
+
+// Owner: Layal. Requirements 16 and 17.
 export default function TermsPage() {
   const [terms, setTerms] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [attempt, setAttempt] = useState(0)
   const [open, setOpen] = useState(false)
+  const [editing, setEditing] = useState(null)
+  const [openingId, setOpeningId] = useState(null)
+  const defaults = editing ? termFormValues(editing) : EMPTY_FORM
 
   useEffect(() => {
     let cancelled = false
@@ -188,9 +215,33 @@ export default function TermsPage() {
     setError(null)
     setAttempt((value) => value + 1)
   }
-  const startCreate = () => setOpen(true)
+  const startCreate = () => {
+    setEditing(null)
+    setOpen(true)
+  }
+  const startEdit = async (term) => {
+    setOpeningId(term._id)
+    try {
+      const { data } = await api.get(`/terms/${term._id}`)
+      setEditing(data)
+      setOpen(true)
+    } catch (failure) {
+      toast.error(getErrorMessage(failure))
+    } finally {
+      setOpeningId(null)
+    }
+  }
   const save = async (values) => {
     // Keep the entered Cairo wall times; conversion happens on the backend.
+    if (editing) {
+      // Omit untouched fields, preserving expired deadlines and saved seconds.
+      const changes = Object.fromEntries(
+        Object.entries(values).filter(([field, value]) => value !== defaults[field]),
+      )
+      const { data } = await api.patch(`/terms/${editing._id}`, changes)
+      setTerms((current) => current.map((term) => (term._id === data._id ? data : term)))
+      return
+    }
     const { data } = await api.post('/terms', values)
     setTerms((current) => [data, ...current])
   }
@@ -201,7 +252,7 @@ export default function TermsPage() {
         title="Academic terms"
         meta="Term dates and registration deadlines · Cairo time"
         actions={
-          <Button onClick={startCreate} disabled={loading || Boolean(error)}>
+          <Button onClick={startCreate} disabled={loading || Boolean(error) || Boolean(openingId)}>
             <Plus aria-hidden="true" />
             Create term
           </Button>
@@ -229,7 +280,26 @@ export default function TermsPage() {
         </div>
       ) : (
         <DataTable
-          columns={columns}
+          columns={[
+            ...columns,
+            {
+              id: 'actions',
+              header: 'Actions',
+              enableSorting: false,
+              cell: ({ row }) => (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={Boolean(openingId)}
+                  onClick={() => startEdit(row.original)}
+                  aria-label={`Edit ${SEASON_LABELS[row.original.season]} ${row.original.academicYear}`}
+                >
+                  <Pencil aria-hidden="true" />
+                  {openingId === row.original._id ? 'Loading…' : 'Edit'}
+                </Button>
+              ),
+            },
+          ]}
           data={terms}
           loading={loading}
           initialSorting={[{ id: 'termStart', desc: true }]}
@@ -258,30 +328,47 @@ export default function TermsPage() {
         />
       )}
       <FormSheet
-        key={open ? 'create' : 'closed'}
+        key={open ? (editing?._id ?? 'create') : 'closed'}
         open={open}
         onOpenChange={setOpen}
-        title="Create term"
+        title={editing ? 'Edit term' : 'Create term'}
         description="All dates and times use Cairo time (Africa/Cairo). End dates include the entire selected day."
         schema={schema}
-        defaultValues={EMPTY_FORM}
+        defaultValues={defaults}
         onSubmit={save}
-        submitLabel="Create term"
-        successMessage="Term created"
+        submitLabel={editing ? 'Save changes' : 'Create term'}
+        successMessage={editing ? 'Term updated' : 'Term created'}
       >
         {(form) => (
           <>
+            {editing?.identityLocked && (
+              <p className="rounded-lg border bg-muted p-3 text-sm text-muted-foreground">
+                Academic year and season are locked because offerings or schedules use this term.
+                You can still update its dates.
+              </p>
+            )}
             <FormField
               form={form}
               name="academicYear"
               label="Academic year"
               description="Two consecutive years, for example 2026/2027. Term and teaching dates must fall within these years."
             >
-              {(field) => <Input {...field} placeholder="2026/2027" className="font-mono" />}
+              {(field) => (
+                <Input
+                  {...field}
+                  readOnly={Boolean(editing?.identityLocked)}
+                  placeholder="2026/2027"
+                  className="font-mono"
+                />
+              )}
             </FormField>
             <FormField form={form} name="season" label="Season">
               {({ value, onChange, ...field }) => (
-                <Select value={value} onValueChange={onChange}>
+                <Select
+                  value={value}
+                  onValueChange={onChange}
+                  disabled={Boolean(editing?.identityLocked)}
+                >
                   <SelectTrigger {...field} className="w-full">
                     <SelectValue placeholder="Choose a season" />
                   </SelectTrigger>
@@ -305,8 +392,10 @@ export default function TermsPage() {
             <div className="mt-2 border-t pt-4">
               <h2 className="font-display text-lg font-semibold">Registration deadlines</h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Both deadlines must be in the future and on or before the term end date. Advising
-                may close before the term starts.
+                {editing
+                  ? 'Changed deadlines must be in the future. Unchanged expired deadlines may stay. Both deadlines must be on or before the term end date.'
+                  : 'Both deadlines must be in the future and on or before the term end date.'}{' '}
+                Advising may close before the term starts.
               </p>
             </div>
             <FormField

@@ -99,6 +99,14 @@ function parseDeadline(value, field) {
 }
 
 export function prepareNewTerm(body, now = new Date()) {
+  return prepareTerm(body, null, now)
+}
+
+export function prepareTermUpdate(body, existing, now = new Date()) {
+  return prepareTerm(body, existing, now)
+}
+
+function prepareTerm(body, existing, now) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     throw new AppError(400, 'Send a term object')
   }
@@ -110,8 +118,8 @@ export function prepareNewTerm(body, now = new Date()) {
       unknown.map((field) => ({ field, message: 'This field cannot be supplied' })),
     )
   }
-  const inputYear = body.academicYear
-  const season = body.season
+  const inputYear = Object.hasOwn(body, 'academicYear') ? body.academicYear : existing?.academicYear
+  const season = Object.hasOwn(body, 'season') ? body.season : existing?.season
   const academicYear = typeof inputYear === 'string' ? inputYear.trim() : ''
   if (!/^\d{4}\/\d{4}$/.test(academicYear)) invalid('academicYear', 'Use the format 2026/2027')
   if (!Object.values(SEASONS).includes(season)) invalid('season', 'Choose a season')
@@ -120,8 +128,11 @@ export function prepareNewTerm(body, now = new Date()) {
   const earliestDate = `${firstYear}-01-01`
   const latestDate = `${lastYear}-12-31`
   for (const field of DATE_FIELDS) {
-    const date = body[field]
-    values[field] = calendarBoundary(date, field, field.endsWith('End'))
+    const unchanged = existing && !Object.hasOwn(body, field)
+    const date = unchanged ? cairoDate(existing[field]) : body[field]
+    values[field] = unchanged
+      ? existing[field]
+      : calendarBoundary(date, field, field.endsWith('End'))
     // Compare Cairo calendar dates, not their UTC boundaries.
     if (date < earliestDate || date > latestDate) {
       invalid(field, `Date must be between 1 January ${firstYear} and 31 December ${lastYear}`)
@@ -135,10 +146,15 @@ export function prepareNewTerm(body, now = new Date()) {
   ]) {
     if (cairoDate(values[start]) >= cairoDate(values[end])) invalid(end, message)
   }
+  // Older seeded terms may store an end date at midnight. The agreed limit
+  // still includes that entire Cairo day without rewriting the saved date.
   const deadlineLimit = calendarBoundary(cairoDate(values.termEnd), 'termEnd', true)
   for (const field of DEADLINE_FIELDS) {
-    values[field] = parseDeadline(body[field], field)
-    if (values[field] <= now) invalid(field, 'Choose a deadline in the future (Cairo time)')
+    values[field] =
+      existing && !Object.hasOwn(body, field) ? existing[field] : parseDeadline(body[field], field)
+    const changed = !existing || Number(values[field]) !== Number(existing[field])
+    if (changed && values[field] <= now)
+      invalid(field, 'Choose a deadline in the future (Cairo time)')
     if (values[field] > deadlineLimit) {
       invalid(field, 'Deadline must be on or before the term end date (Cairo time)')
     }
