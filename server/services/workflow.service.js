@@ -84,9 +84,10 @@ export function deriveWorkflowStatus(student, schedule) {
   return { ...result, updatedAt: latestUpdate(student, schedule) }
 }
 
-export async function getWorkflowStatus(student, schedule = null) {
+export async function getWorkflowStatus(student, schedule) {
   const resolvedSchedule =
-    schedule ??
-    (await StudentSchedule.findOne({ student: student._id }).sort({ updatedAt: -1 }).lean())
+    schedule === undefined
+      ? await StudentSchedule.findOne({ student: student._id }).sort({ updatedAt: -1 }).lean()
+      : schedule
   return deriveWorkflowStatus(student, resolvedSchedule)
 }

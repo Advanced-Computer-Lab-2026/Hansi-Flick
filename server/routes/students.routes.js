@@ -44,7 +44,7 @@ async function latestSchedulesFor(students) {
 }
 
 async function toStudentSummary(student, schedules) {
-  const workflow = await getWorkflowStatus(student, schedules.get(String(student._id)))
+  const workflow = await getWorkflowStatus(student, schedules.get(String(student._id)) ?? null)
   return {
     _id: student._id,
     fullName: student.fullName,
