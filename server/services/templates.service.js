@@ -1,0 +1,257 @@
+import mongoose from 'mongoose'
+import {
+  MAJORS,
+  PUBLICATION_STATUS,
+  SEASON_LABELS,
+  SLOT_TYPE_LABELS,
+  SLOT_TYPES,
+} from '../constants/index.js'
+import { CourseOffering, ScheduleTemplate, Slot, Term } from '../models/index.js'
+import AppError from '../utils/app-error.js'
+
+// Owner: Goda. Standard schedule templates for normal students (reqs 28-30).
+
+// Templates are for normal students, who always have a declared major.
+const TEMPLATE_MAJORS = [MAJORS.CSEN, MAJORS.DMET]
+
+const isId = (value) => mongoose.isValidObjectId(value)
+const termLabel = (term) => `${SEASON_LABELS[term.season]} ${term.academicYear}`
+
+// The slot types a course needs, from its curriculum hours (2 hours = 1 slot).
+const requiredSlotTypes = (course) =>
+  [
+    [SLOT_TYPES.LECTURE, course.lectureHours],
+    [SLOT_TYPES.TUTORIAL, course.tutorialHours],
+    [SLOT_TYPES.LAB, course.labHours],
+  ]
+    .filter(([, hours]) => hours > 0)
+    .map(([type]) => type)
+
+// Two slots clash when they share a day and their times overlap ("HH:mm" strings).
+const overlaps = (a, b) => a.day === b.day && a.startTime < b.endTime && b.startTime < a.endTime
+
+const describeSlot = (code, slot) =>
+  `${code} ${SLOT_TYPE_LABELS[slot.slotType].toLowerCase()} ${slot.groupNumber}`
+
+const populateTemplate = (query) =>
+  query
+    .populate('term', 'academicYear season')
+    .populate('entries.course', 'code name creditHours')
+    .populate('entries.slots', 'slotType groupNumber day startTime endTime room')
+
+// ---------------------------------------------------------------------------
+// Validation
+// ---------------------------------------------------------------------------
+
+// Checks the group fields; collects every problem so the form can show them all.
+function validateGroupFields({ term, major, semester, studyGroup, status }) {
+  const errors = []
+  if (!isId(term)) errors.push({ field: 'term', message: 'Choose a term' })
+  if (!TEMPLATE_MAJORS.includes(major))
+    errors.push({ field: 'major', message: 'Choose CSEN or DMET' })
+  if (!Number.isInteger(semester) || semester < 1 || semester > 10) {
+    errors.push({ field: 'semester', message: 'Choose a semester from 1 to 10' })
+  }
+  if (!Number.isInteger(studyGroup) || studyGroup < 1) {
+    errors.push({ field: 'studyGroup', message: 'Enter a group number of 1 or more' })
+  }
+  if (!Object.values(PUBLICATION_STATUS).includes(status)) {
+    errors.push({ field: 'status', message: 'Choose draft or published' })
+  }
+  if (errors.length) throw new AppError(400, 'Some fields are invalid', errors)
+}
+
+// Turns [{ offering, slots: [slotId] }] into template entries, enforcing the
+// scheduling rules: only published offerings of this term that are meant for this
+// major and semester (reqs 22, 27), each course once, slots from that offering, at
+// most one slot per type, and no timetable clashes. A published template must also
+// give every course all the slot types it needs.
+export async function resolveEntries(entries, { term, major, semester, requireComplete }) {
+  if (!Array.isArray(entries)) throw new AppError(400, 'Courses must be a list')
+  if (entries.some((entry) => !isId(entry?.offering) || !Array.isArray(entry.slots))) {
+    throw new AppError(400, 'Each course needs an offering and a list of slots')
+  }
+  if (entries.some((entry) => entry.slots.some((slotId) => !isId(slotId)))) {
+    throw new AppError(400, 'One of the chosen slots is not valid')
+  }
+
+  const offeringIds = entries.map((entry) => entry.offering)
+  const [offerings, slots] = await Promise.all([
+    CourseOffering.find({ _id: { $in: offeringIds } }).populate(
+      'course',
+      'code name lectureHours tutorialHours labHours',
+    ),
+    Slot.find({ _id: { $in: entries.flatMap((entry) => entry.slots) } }),
+  ])
+  const offeringById = new Map(offerings.map((offering) => [String(offering._id), offering]))
+  const slotById = new Map(slots.map((slot) => [String(slot._id), slot]))
+
+  const seenCourses = new Set()
+  const chosen = []
+  const resolved = entries.map((entry) => {
+    const offering = offeringById.get(String(entry.offering))
+    if (!offering || !offering.term.equals(term._id)) {
+      throw new AppError(400, `A chosen course is not offered in ${termLabel(term)}`)
+    }
+    const { code } = offering.course
+    if (offering.publicationStatus !== PUBLICATION_STATUS.PUBLISHED) {
+      throw new AppError(
+        400,
+        `${code} is not published in ${termLabel(term)}, so it can't be scheduled yet`,
+      )
+    }
+    const eligible = offering.eligibleGroups.some(
+      (group) => group.major === major && group.semester === semester,
+    )
+    if (!eligible) {
+      throw new AppError(
+        400,
+        `${code} is not offered to ${major} semester ${semester} in ${termLabel(term)}`,
+      )
+    }
+    if (seenCourses.has(code)) throw new AppError(400, `${code} is added more than once`)
+    seenCourses.add(code)
+
+    const entrySlots = [...new Set(entry.slots.map(String))].map((slotId) => {
+      const slot = slotById.get(slotId)
+      if (!slot || !slot.offering.equals(offering._id)) {
+        throw new AppError(400, `A chosen slot does not belong to ${code}`)
+      }
+      return slot
+    })
+    for (const type of Object.values(SLOT_TYPES)) {
+      if (entrySlots.filter((slot) => slot.slotType === type).length > 1) {
+        throw new AppError(
+          400,
+          `Choose only one ${SLOT_TYPE_LABELS[type].toLowerCase()} group for ${code}`,
+        )
+      }
+    }
+    if (requireComplete) {
+      const missing = requiredSlotTypes(offering.course).filter(
+        (type) => !entrySlots.some((slot) => slot.slotType === type),
+      )
+      if (missing.length) {
+        const names = missing.map((type) => SLOT_TYPE_LABELS[type].toLowerCase()).join(' and ')
+        throw new AppError(
+          400,
+          `${code} needs a ${names} group before the template can be published`,
+        )
+      }
+    }
+
+    entrySlots.forEach((slot) => chosen.push({ code, slot }))
+    return {
+      course: offering.course._id,
+      offering: offering._id,
+      slots: entrySlots.map((s) => s._id),
+    }
+  })
+
+  for (let i = 0; i < chosen.length; i += 1) {
+    for (let j = i + 1; j < chosen.length; j += 1) {
+      if (overlaps(chosen[i].slot, chosen[j].slot)) {
+        throw new AppError(
+          400,
+          `${describeSlot(chosen[i].code, chosen[i].slot)} clashes with ${describeSlot(chosen[j].code, chosen[j].slot)}`,
+        )
+      }
+    }
+  }
+  return resolved
+}
+
+// ---------------------------------------------------------------------------
+// Queries
+// ---------------------------------------------------------------------------
+
+// Terms for the term picker, newest first, plus the current one as the default.
+export async function getTemplateOptions() {
+  const [terms, current] = await Promise.all([
+    Term.find().sort({ termStart: -1 }).select('academicYear season termStart'),
+    Term.findCurrent(),
+  ])
+  return {
+    terms: terms.map((term) => ({ _id: term._id, label: termLabel(term) })),
+    currentTerm: current?._id ?? null,
+  }
+}
+
+// Published offerings a template for this group may use, with their slots.
+export async function getEligibleOfferings({ term, major, semester }) {
+  if (!isId(term)) throw new AppError(400, 'Choose a term')
+  const offerings = await CourseOffering.find({
+    term,
+    publicationStatus: PUBLICATION_STATUS.PUBLISHED,
+    eligibleGroups: { $elemMatch: { major, semester: Number(semester) } },
+  })
+    .populate('course', 'code name creditHours lectureHours tutorialHours labHours')
+    .lean()
+
+  const slots = await Slot.find({ offering: { $in: offerings.map((o) => o._id) } })
+    .select('offering slotType groupNumber day startTime endTime room')
+    .sort({ slotType: 1, groupNumber: 1 })
+    .lean()
+
+  return offerings
+    .map((offering) => ({
+      _id: offering._id,
+      course: offering.course,
+      requiredSlotTypes: requiredSlotTypes(offering.course),
+      slots: slots.filter((slot) => slot.offering.equals(offering._id)),
+    }))
+    .sort((a, b) => a.course.code.localeCompare(b.course.code))
+}
+
+export async function listTemplates({ term }) {
+  if (!isId(term)) throw new AppError(400, 'Choose a term')
+  return populateTemplate(
+    ScheduleTemplate.find({ term }).sort({ major: 1, semester: 1, studyGroup: 1 }),
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Create (req 28)
+// ---------------------------------------------------------------------------
+
+export async function createTemplate(input) {
+  const fields = {
+    term: input.term,
+    major: input.major,
+    semester: Number(input.semester),
+    studyGroup: Number(input.studyGroup),
+    status: input.status ?? PUBLICATION_STATUS.DRAFT,
+  }
+  validateGroupFields(fields)
+
+  const term = await Term.findById(fields.term)
+  if (!term)
+    throw new AppError(404, 'That term no longer exists', [
+      { field: 'term', message: 'Choose another term' },
+    ])
+
+  const taken = await ScheduleTemplate.exists({
+    term: term._id,
+    major: fields.major,
+    semester: fields.semester,
+    studyGroup: fields.studyGroup,
+  })
+  if (taken) {
+    const message = `Group ${fields.studyGroup} already has a template for ${fields.major} semester ${fields.semester} in ${termLabel(term)}`
+    throw new AppError(409, message, [{ field: 'studyGroup', message }])
+  }
+
+  const isPublished = fields.status === PUBLICATION_STATUS.PUBLISHED
+  const entries = await resolveEntries(input.entries ?? [], {
+    term,
+    major: fields.major,
+    semester: fields.semester,
+    requireComplete: isPublished,
+  })
+  if (isPublished && entries.length === 0) {
+    throw new AppError(400, 'Add at least one course before publishing the template')
+  }
+
+  const template = await ScheduleTemplate.create({ ...fields, term: term._id, entries })
+  return populateTemplate(ScheduleTemplate.findById(template._id))
+}
