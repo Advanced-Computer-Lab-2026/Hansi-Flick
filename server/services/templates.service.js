@@ -1,12 +1,22 @@
 import mongoose from 'mongoose'
 import {
+  ACCOUNT_STATUS,
   MAJORS,
   PUBLICATION_STATUS,
+  ROLES,
+  SCHEDULE_STATUS,
   SEASON_LABELS,
   SLOT_TYPE_LABELS,
   SLOT_TYPES,
 } from '../constants/index.js'
-import { CourseOffering, ScheduleTemplate, Slot, StudentSchedule, Term } from '../models/index.js'
+import {
+  CourseOffering,
+  ScheduleTemplate,
+  Slot,
+  StudentSchedule,
+  Term,
+  User,
+} from '../models/index.js'
 import AppError from '../utils/app-error.js'
 
 // Owner: Goda. Standard schedule templates for normal students (reqs 28-30).
@@ -405,4 +415,125 @@ export async function updateTemplate(id, input, coordinator) {
     }
   })
   return getTemplate(template._id)
+}
+
+// ---------------------------------------------------------------------------
+// Assign and reassign students (req 30)
+// ---------------------------------------------------------------------------
+
+// Normal students who match the group's major and semester, with the group they
+// are in this term (if any).
+export async function getAssignableStudents(id) {
+  const template = await findTemplate(id)
+  const students = await User.find({
+    role: ROLES.NORMAL_STUDENT,
+    accountStatus: ACCOUNT_STATUS.ACTIVE,
+    major: template.major,
+    currentSemester: template.semester,
+  })
+    .select('studentId fullName email')
+    .sort({ studentId: 1 })
+    .lean()
+
+  const schedules = await StudentSchedule.find({
+    term: template.term,
+    student: { $in: students.map((s) => s._id) },
+  })
+    .populate('template', 'studyGroup')
+    .lean()
+  const scheduleOf = new Map(schedules.map((s) => [String(s.student), s]))
+
+  return students.map((student) => {
+    const schedule = scheduleOf.get(String(student._id))
+    return {
+      ...student,
+      currentGroup: schedule?.template?.studyGroup ?? null,
+      inThisGroup: Boolean(schedule?.template?._id.equals(template._id)),
+    }
+  })
+}
+
+// Creates or replaces each student's processed schedule from the group's published
+// template, moving their seats, all in one transaction.
+export async function assignStudents(id, { studentIds } = {}, coordinator) {
+  const template = await findTemplate(id)
+  if (template.status !== PUBLICATION_STATUS.PUBLISHED) {
+    throw new AppError(409, 'Publish the template before assigning students to its group')
+  }
+  if (!Array.isArray(studentIds) || studentIds.length === 0 || !studentIds.every(isId)) {
+    throw new AppError(400, 'Choose at least one student')
+  }
+
+  const ids = [...new Set(studentIds.map(String))]
+  const students = await User.find({ _id: { $in: ids } })
+  if (students.length !== ids.length)
+    throw new AppError(404, 'One of the chosen students was not found')
+  for (const student of students) {
+    if (student.role !== ROLES.NORMAL_STUDENT) {
+      throw new AppError(
+        400,
+        `${student.fullName} is not a normal student. Advising students get individual schedules`,
+      )
+    }
+    if (student.accountStatus !== ACCOUNT_STATUS.ACTIVE) {
+      throw new AppError(400, `${student.fullName}'s account is deactivated`)
+    }
+    if (student.major !== template.major || student.currentSemester !== template.semester) {
+      throw new AppError(
+        400,
+        `${student.fullName} is a ${student.major} semester ${student.currentSemester} student, but this group is ${template.major} semester ${template.semester}`,
+      )
+    }
+  }
+
+  const schedules = await StudentSchedule.find({ term: template.term, student: { $in: ids } })
+  const scheduleOf = new Map(schedules.map((s) => [String(s.student), s]))
+  const moving = students.filter(
+    (s) => !scheduleOf.get(String(s._id))?.template?.equals(template._id),
+  )
+  if (moving.length === 0) throw new AppError(400, 'The chosen students are already in this group')
+
+  const newSlots = slotIdsOf(template.entries)
+  const changes = new Map()
+  for (const student of moving) {
+    const existing = scheduleOf.get(String(student._id))
+    addSeatChanges(changes, { from: existing ? slotIdsOf(existing.entries) : [], to: newSlots })
+  }
+
+  const now = new Date()
+  await inTransaction(async (session) => {
+    await applySeatChanges(changes, session)
+    for (const student of moving) {
+      const existing = scheduleOf.get(String(student._id))
+      const fromTemplate = {
+        template: template._id,
+        entries: template.entries.map((entry) => entry.toObject()),
+        status: SCHEDULE_STATUS.PROCESSED,
+        processedAt: now,
+        processedBy: coordinator._id,
+      }
+      if (existing) {
+        existing.set(fromTemplate)
+        existing.version += 1
+        await existing.save({ session })
+      } else {
+        await new StudentSchedule({
+          ...fromTemplate,
+          student: student._id,
+          term: template.term,
+          createdBy: coordinator._id,
+        }).save({ session })
+      }
+      student.studyGroup = template.studyGroup
+      await student.save({ session })
+    }
+  })
+
+  const moved = moving.filter((s) => scheduleOf.has(String(s._id))).length
+  const added = moving.length - moved
+  const parts = [
+    added && `${added} ${added === 1 ? 'student' : 'students'} assigned`,
+    moved && `${moved} moved from another group`,
+  ].filter(Boolean)
+  return { assigned: added, moved, message: `${parts.join(', ')} to group ${template.studyGroup}` }
 }

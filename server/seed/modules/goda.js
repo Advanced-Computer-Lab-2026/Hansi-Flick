@@ -1,13 +1,21 @@
-import { MAJORS, PUBLICATION_STATUS, SLOT_TYPES } from '../../constants/index.js'
-import { ScheduleTemplate } from '../../models/index.js'
+import {
+  EMAIL_DOMAINS,
+  MAJORS,
+  PUBLICATION_STATUS,
+  ROLES,
+  SLOT_TYPES,
+} from '../../constants/index.js'
+import { ScheduleTemplate, User } from '../../models/index.js'
 
 // Owner: Goda. Extra seed data for schedule templates and schedules (reqs 28–34, 49).
 // Runs after seed/base.js; `base` holds everything base created (see the end of
 // base.js): users, terms, courses, offerings, templates, schedules and wallets.
 // Add only what your pages need that base doesn't already provide.
 //
-// Base already seeds the Winter 2026 semester 7 templates. This adds a published
-// Spring 2026 template, so the templates page has a second term to switch to.
+// Base already seeds the Winter 2026 semester 7 templates and assigns every normal
+// student to one. This adds:
+// - a published Spring 2026 template, so the templates page has a second term;
+// - two CSEN semester 7 normal students with no group yet, to assign (req 30).
 export default async function seed(base) {
   const { spring } = base.offerings
   const entry = (code, slotTypes) => {
@@ -32,4 +40,23 @@ export default async function seed(base) {
       entry('CSEN 604', [SLOT_TYPES.LECTURE, SLOT_TYPES.LAB]),
     ],
   })
+
+  // Same password as every seeded user.
+  const { passwordHash } = base.users.normalStudents[0]
+  await User.create(
+    [
+      ['Kareem Sameh', 'kareem.sameh', '58-24001'],
+      ['Lina Fouad', 'lina.fouad', '58-24017'],
+    ].map(([fullName, emailName, studentId]) => ({
+      fullName,
+      email: `${emailName}${EMAIL_DOMAINS.STUDENT}`,
+      passwordHash,
+      role: ROLES.NORMAL_STUDENT,
+      studentId,
+      major: MAJORS.CSEN,
+      currentSemester: 7,
+      gpa: 2.3,
+      completedHours: 170,
+    })),
+  )
 }

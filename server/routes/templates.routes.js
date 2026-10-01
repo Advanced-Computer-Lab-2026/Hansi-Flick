@@ -21,5 +21,8 @@ router.post('/', controller.create)
 router.get('/:id', controller.getOne)
 // Req 29: update a template (students in the group follow it).
 router.put('/:id', controller.update)
+// Req 30: normal students who can join this group, and assigning or moving them.
+router.get('/:id/students/assignable', controller.getAssignableStudents)
+router.post('/:id/students', controller.assignStudents)
 
 export default router

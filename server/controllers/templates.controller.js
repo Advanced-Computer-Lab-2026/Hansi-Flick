@@ -30,3 +30,13 @@ export async function update(req, res) {
   const data = await templates.updateTemplate(req.params.id, req.body, req.user)
   respond.success(res, { data, message: 'Template updated' })
 }
+
+// Req 30
+export async function getAssignableStudents(req, res) {
+  respond.success(res, { data: await templates.getAssignableStudents(req.params.id) })
+}
+
+export async function assignStudents(req, res) {
+  const { message, ...data } = await templates.assignStudents(req.params.id, req.body, req.user)
+  respond.success(res, { data, message })
+}
