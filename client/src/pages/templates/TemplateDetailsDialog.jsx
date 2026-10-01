@@ -1,4 +1,4 @@
-import { Pencil, Users } from 'lucide-react'
+import { Pencil, UserPlus, Users } from 'lucide-react'
 import EmptyState from '@/components/EmptyState'
 import StatCard, { StatGroup } from '@/components/StatCard'
 import StatusBadge from '@/components/StatusBadge'
@@ -16,8 +16,8 @@ import { PUBLICATION_STATUS, SEASON_LABELS } from '@/constants'
 import { templateCalendarSlots, templateTitle } from './template-helpers'
 
 // One template: its week, its numbers and the students in its group, with the
-// edit action (req 29). `details` is { template, students }.
-export default function TemplateDetailsDialog({ open, onOpenChange, details, onEdit }) {
+// edit (req 29) and assign (req 30) actions. `details` is { template, students }.
+export default function TemplateDetailsDialog({ open, onOpenChange, details, onEdit, onAssign }) {
   const template = details?.template
   const students = details?.students ?? []
   const isPublished = template?.status === PUBLICATION_STATUS.PUBLISHED
@@ -50,6 +50,15 @@ export default function TemplateDetailsDialog({ open, onOpenChange, details, onE
                 <Pencil data-icon="inline-start" aria-hidden="true" />
                 Edit template
               </Button>
+              <Button onClick={onAssign} disabled={!isPublished}>
+                <UserPlus data-icon="inline-start" aria-hidden="true" />
+                Assign students
+              </Button>
+              {!isPublished && (
+                <span className="text-sm text-muted-foreground">
+                  Publish this template to assign students to its group.
+                </span>
+              )}
             </div>
 
             <StatGroup>

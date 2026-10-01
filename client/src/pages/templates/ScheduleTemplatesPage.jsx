@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/select'
 import { PUBLICATION_STATUS, PUBLICATION_STATUS_LABELS } from '@/constants'
 import api, { getErrorMessage } from '@/lib/api'
+import AssignStudentsDialog from './AssignStudentsDialog'
 import TemplateDetailsDialog from './TemplateDetailsDialog'
 import TemplateFormSheet from './TemplateFormSheet'
 import { TEMPLATE_MAJORS } from './template-helpers'
@@ -81,6 +82,7 @@ export default function ScheduleTemplatesPage() {
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [detailsLoaded, setDetailsLoaded] = useState({ id: null, data: null })
   const [detailsReload, setDetailsReload] = useState(0)
+  const [assignOpen, setAssignOpen] = useState(false)
 
   const term = chosenTerm || options?.currentTerm || ''
   const termLabel = options?.terms.find((t) => t._id === term)?.label ?? 'this term'
@@ -165,6 +167,10 @@ export default function ScheduleTemplatesPage() {
       setDetailsOpen(true)
     }
   }
+  const handleAssigned = () => {
+    reloadList()
+    setDetailsReload((count) => count + 1)
+  }
 
   return (
     <>
@@ -233,6 +239,14 @@ export default function ScheduleTemplatesPage() {
         onOpenChange={setDetailsOpen}
         details={details}
         onEdit={openEdit}
+        onAssign={() => setAssignOpen(true)}
+      />
+
+      <AssignStudentsDialog
+        open={assignOpen}
+        onOpenChange={setAssignOpen}
+        template={details?.template}
+        onAssigned={handleAssigned}
       />
     </>
   )

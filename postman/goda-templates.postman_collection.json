@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Goda - Schedule templates (reqs 28-30)",
-    "description": "Run with the API on port 5001 after `npm run seed`. Each run creates a published CSEN semester 7 template for a random high group number; `npm run seed` clears it.",
+    "description": "Run with the API on port 5001 right after `npm run seed` (req 30 assigns a seeded student who has no group yet). Each run creates a CSEN semester 7 template for a random high group number; `npm run seed` clears it.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -19,6 +19,18 @@
     },
     {
       "key": "studyGroup",
+      "value": ""
+    },
+    {
+      "key": "templateId",
+      "value": ""
+    },
+    {
+      "key": "templateBody",
+      "value": ""
+    },
+    {
+      "key": "studentId",
       "value": ""
     }
   ],
@@ -135,6 +147,7 @@
               "    pm.expect(body.data.entries.length).to.eql(JSON.parse(pm.collectionVariables.get('entries')).length)",
               "    body.data.entries.forEach((entry) => pm.expect(entry.slots.length).to.be.above(0))",
               "  })",
+              "  pm.collectionVariables.set(\"templateId\", body.data._id)",
               "}"
             ]
           }
@@ -168,6 +181,157 @@
               "    pm.response.to.have.status(409)",
               "    pm.expect(body.success).to.eql(false)",
               "    pm.expect(body.errors[0].field).to.eql('studyGroup')",
+              "  })",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Load the template to update (req 29)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/schedule-templates/{{templateId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  const { template, students } = pm.response.json().data",
+              "  pm.test(\"Loads the template with its (empty) student list\", () => {",
+              "    pm.response.to.have.status(200)",
+              "    pm.expect(students).to.eql([])",
+              "  })",
+              "  // The same template as an update body, renumbered by one.",
+              "  const body = { major: template.major, semester: template.semester, studyGroup: template.studyGroup + 1, status: \"published\",",
+              "    entries: template.entries.map((e) => ({ offering: e.offering, slots: e.slots.map((s) => s._id) })) }",
+              "  pm.collectionVariables.set(\"templateBody\", JSON.stringify(body))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Update template (req 29)",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/schedule-templates/{{templateId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{templateBody}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  const body = pm.response.json()",
+              "  pm.test(\"Updates the template\", () => {",
+              "    pm.response.to.have.status(200)",
+              "    pm.expect(body.message).to.eql(\"Template updated\")",
+              "    pm.expect(body.data.template.studyGroup).to.eql(JSON.parse(pm.collectionVariables.get(\"templateBody\")).studyGroup)",
+              "  })",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Students who can join the group (req 30)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/schedule-templates/{{templateId}}/students/assignable"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  const { data } = pm.response.json()",
+              "  pm.test(\"Lists CSEN semester 7 normal students\", () => {",
+              "    pm.response.to.have.status(200)",
+              "    pm.expect(data.length).to.be.above(0)",
+              "  })",
+              "  const free = data.find((s) => s.currentGroup === null) ?? data.find((s) => !s.inThisGroup)",
+              "  pm.collectionVariables.set(\"studentId\", free._id)",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Assign a student to the group (req 30)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/schedule-templates/{{templateId}}/students",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"studentIds\": [\"{{studentId}}\"] }"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  const body = pm.response.json()",
+              "  pm.test(\"Assigns the student\", () => {",
+              "    pm.response.to.have.status(200)",
+              "    pm.expect(body.data.assigned + body.data.moved).to.eql(1)",
+              "  })",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Assigning the same student again is rejected",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/schedule-templates/{{templateId}}/students",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"studentIds\": [\"{{studentId}}\"] }"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  pm.test(\"Already in this group -> 400\", () => {",
+              "    pm.response.to.have.status(400)",
+              "    pm.expect(pm.response.json().message).to.include(\"already in this group\")",
               "  })",
               "}"
             ]
