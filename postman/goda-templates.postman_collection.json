@@ -1,0 +1,179 @@
+{
+  "info": {
+    "name": "Goda - Schedule templates (reqs 28-30)",
+    "description": "Run with the API on port 5001 after `npm run seed`. Each run creates a published CSEN semester 7 template for a random high group number; `npm run seed` clears it.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "termId",
+      "value": ""
+    },
+    {
+      "key": "entries",
+      "value": "[]"
+    },
+    {
+      "key": "studyGroup",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Log in as coordinator (development only)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/dev/login-as/coordinator"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  pm.test('Logged in as the coordinator', () => {",
+              "    pm.response.to.have.status(200)",
+              "    pm.expect(pm.response.json().data.role).to.eql('coordinator')",
+              "  })",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get template options (terms)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/schedule-templates/options"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  const { data } = pm.response.json()",
+              "  pm.test('Returns terms and the current term', () => {",
+              "    pm.response.to.have.status(200)",
+              "    pm.expect(data.terms.length).to.be.above(0)",
+              "    pm.expect(data.currentTerm).to.be.a('string')",
+              "  })",
+              "  pm.collectionVariables.set('termId', data.currentTerm)",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get offerings for CSEN semester 7",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/schedule-templates/offerings?term={{termId}}&major=CSEN&semester=7"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  const { data } = pm.response.json()",
+              "  pm.test('Returns the published semester 7 courses with slots', () => {",
+              "    pm.response.to.have.status(200)",
+              "    pm.expect(data.length).to.be.above(0)",
+              "  })",
+              "  // Lecture group 1 plus tutorial and lab group 2 of every course: a clash-free, complete week.",
+              "  const pick = (offering, type, group) => offering.slots.find((s) => s.slotType === type && s.groupNumber === group)",
+              "  const entries = data.map((offering) => ({",
+              "    offering: offering._id,",
+              "    slots: [pick(offering, 'lecture', 1), pick(offering, 'tutorial', 2), pick(offering, 'lab', 2)].filter(Boolean).map((s) => s._id),",
+              "  }))",
+              "  pm.collectionVariables.set('entries', JSON.stringify(entries))",
+              "  pm.collectionVariables.set('studyGroup', String(50 + Math.floor(Math.random() * 900)))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create template (req 28)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/schedule-templates",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"term\": \"{{termId}}\",\n  \"major\": \"CSEN\",\n  \"semester\": 7,\n  \"studyGroup\": {{studyGroup}},\n  \"status\": \"published\",\n  \"entries\": {{entries}}\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  const body = pm.response.json()",
+              "  pm.test('Creates the template (201)', () => {",
+              "    pm.response.to.have.status(201)",
+              "    pm.expect(body.success).to.eql(true)",
+              "    pm.expect(body.message).to.eql('Template created')",
+              "  })",
+              "  pm.test('Saved as published with every course and its slots', () => {",
+              "    pm.expect(body.data.status).to.eql('published')",
+              "    pm.expect(body.data.studyGroup).to.eql(Number(pm.collectionVariables.get('studyGroup')))",
+              "    pm.expect(body.data.entries.length).to.eql(JSON.parse(pm.collectionVariables.get('entries')).length)",
+              "    body.data.entries.forEach((entry) => pm.expect(entry.slots.length).to.be.above(0))",
+              "  })",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create the same group again is rejected",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/schedule-templates",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"term\": \"{{termId}}\",\n  \"major\": \"CSEN\",\n  \"semester\": 7,\n  \"studyGroup\": {{studyGroup}},\n  \"status\": \"published\",\n  \"entries\": {{entries}}\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  const body = pm.response.json()",
+              "  pm.test('Duplicate group gets 409 with a field error', () => {",
+              "    pm.response.to.have.status(409)",
+              "    pm.expect(body.success).to.eql(false)",
+              "    pm.expect(body.errors[0].field).to.eql('studyGroup')",
+              "  })",
+              "}"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
