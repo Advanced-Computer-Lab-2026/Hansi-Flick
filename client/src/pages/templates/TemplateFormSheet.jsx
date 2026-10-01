@@ -19,52 +19,80 @@ import {
   SEMESTERS,
   TEMPLATE_MAJORS,
   buildTemplateSchema,
+  templateToFormValues,
   toTemplatePayload,
 } from './template-helpers'
 
-// Req 28: create a standard schedule template for a major, semester and study group.
-export default function CreateTemplateSheet({ open, onOpenChange, terms, defaultTerm, onCreated }) {
+const groupKeyOf = ({ term, major, semester } = {}) =>
+  term && major && semester ? `${term}|${major}|${semester}` : null
+
+// Req 28 (create) and req 29 (edit, when `template` is given).
+// While students are in the group (`studentCount` > 0) its major, semester and
+// number are locked and it stays published; the server enforces the same rules.
+export default function TemplateFormSheet({
+  open,
+  onOpenChange,
+  terms,
+  defaultTerm,
+  template,
+  studentCount = 0,
+  onSaved,
+}) {
+  const isEdit = Boolean(template)
   const schema = useMemo(() => buildTemplateSchema(), [])
   const defaultValues = useMemo(
-    () => ({ ...EMPTY_TEMPLATE, term: defaultTerm ?? '' }),
-    [defaultTerm],
+    () =>
+      isEdit ? templateToFormValues(template) : { ...EMPTY_TEMPLATE, term: defaultTerm ?? '' },
+    [isEdit, template, defaultTerm],
   )
 
   const submit = async (values) => {
-    const { data } = await api.post('/schedule-templates', toTemplatePayload(values))
-    onCreated(data)
+    const payload = toTemplatePayload(values)
+    const { data } = isEdit
+      ? await api.put(`/schedule-templates/${template._id}`, payload)
+      : await api.post('/schedule-templates', payload)
+    onSaved(isEdit ? data.template : data)
   }
 
   return (
     <FormSheet
       open={open}
       onOpenChange={onOpenChange}
-      title="Create template"
-      description="A standard weekly schedule for normal students in one major, semester and study group."
+      title={isEdit ? 'Edit template' : 'Create template'}
+      description={
+        isEdit
+          ? 'Changes apply to every student already in this group.'
+          : 'A standard weekly schedule for normal students in one major, semester and study group.'
+      }
       schema={schema}
       defaultValues={defaultValues}
-      submitLabel="Create template"
-      successMessage="Template created"
+      submitLabel={isEdit ? 'Save changes' : 'Create template'}
+      successMessage={isEdit ? 'Template updated' : 'Template created'}
       onSubmit={submit}
     >
-      {(form) => <TemplateFields form={form} terms={terms} />}
+      {(form) => (
+        <TemplateFields form={form} terms={terms} template={template} studentCount={studentCount} />
+      )}
     </FormSheet>
   )
 }
 
-function TemplateFields({ form, terms }) {
+function TemplateFields({ form, terms, template, studentCount }) {
+  const isEdit = Boolean(template)
+  const locked = studentCount > 0
   const [term, major, semester] = useWatch({
     control: form.control,
     name: ['term', 'major', 'semester'],
   })
-  const groupKey = term && major && semester ? `${term}|${major}|${semester}` : null
+  const groupKey = groupKeyOf({ term, major, semester })
   const [loaded, setLoaded] = useState({ key: null, list: [] })
 
-  // A new term, major or semester means a new set of courses to choose from.
+  // A new term, major or semester means a new set of courses to choose from. The
+  // group the form opened with keeps its chosen courses (editing).
   useEffect(() => {
     if (!groupKey) return undefined
     let cancelled = false
-    form.setValue('courses', {})
+    if (groupKey !== groupKeyOf(form.formState.defaultValues)) form.setValue('courses', {})
     form.setValue('availableOfferings', [])
     api
       .get('/schedule-templates/offerings', { params: { term, major, semester } })
@@ -82,11 +110,26 @@ function TemplateFields({ form, terms }) {
 
   const offerings = loaded.key === groupKey ? loaded.list : []
 
+  // Courses in the saved template that can no longer be scheduled (e.g. unpublished).
+  const unavailable =
+    isEdit && loaded.key === groupKey && groupKey === groupKeyOf(templateToFormValues(template))
+      ? template.entries.filter((entry) => !offerings.some((o) => o._id === entry.offering))
+      : []
+
+  const lockedHint = locked
+    ? `${studentCount} ${studentCount === 1 ? 'student is' : 'students are'} in this group, so this can't change.`
+    : undefined
+
   return (
     <>
-      <FormField form={form} name="term" label="Term">
+      <FormField
+        form={form}
+        name="term"
+        label="Term"
+        description={isEdit ? 'A template stays in its term.' : undefined}
+      >
         {({ value, onChange, ...field }) => (
-          <Select value={value} onValueChange={onChange}>
+          <Select value={value} onValueChange={onChange} disabled={isEdit}>
             <SelectTrigger className="h-9 w-full min-w-0 bg-card" {...field}>
               <SelectValue placeholder="Choose a term" />
             </SelectTrigger>
@@ -104,7 +147,7 @@ function TemplateFields({ form, terms }) {
       <div className="grid grid-cols-3 gap-4">
         <FormField form={form} name="major" label="Major">
           {({ value, onChange, ...field }) => (
-            <Select value={value} onValueChange={onChange}>
+            <Select value={value} onValueChange={onChange} disabled={locked}>
               <SelectTrigger className="h-9 w-full min-w-0 bg-card" {...field}>
                 <SelectValue placeholder="Choose" />
               </SelectTrigger>
@@ -120,7 +163,11 @@ function TemplateFields({ form, terms }) {
         </FormField>
         <FormField form={form} name="semester" label="Semester">
           {({ value, onChange, ...field }) => (
-            <Select value={value === '' ? '' : String(value)} onValueChange={onChange}>
+            <Select
+              value={value === '' ? '' : String(value)}
+              onValueChange={onChange}
+              disabled={locked}
+            >
               <SelectTrigger className="h-9 w-full min-w-0 bg-card" {...field}>
                 <SelectValue placeholder="Choose" />
               </SelectTrigger>
@@ -136,16 +183,28 @@ function TemplateFields({ form, terms }) {
         </FormField>
         <FormField form={form} name="studyGroup" label="Study group">
           {(field) => (
-            <Input type="number" min={1} inputMode="numeric" placeholder="e.g. 4" {...field} />
+            <Input
+              type="number"
+              min={1}
+              inputMode="numeric"
+              placeholder="e.g. 4"
+              disabled={locked}
+              {...field}
+            />
           )}
         </FormField>
       </div>
+      {lockedHint && <p className="-mt-2 text-xs text-muted-foreground">{lockedHint}</p>}
 
       <FormField
         form={form}
         name="status"
         label="Status"
-        description="Drafts can be incomplete. Published templates need every course's lecture, tutorial and lab groups."
+        description={
+          locked
+            ? 'Stays published while students are in this group.'
+            : "Drafts can be incomplete. Published templates need every course's lecture, tutorial and lab groups."
+        }
       >
         {({ value, onChange, ...field }) => (
           <Select value={value} onValueChange={onChange}>
@@ -154,7 +213,11 @@ function TemplateFields({ form, terms }) {
             </SelectTrigger>
             <SelectContent>
               {Object.values(PUBLICATION_STATUS).map((status) => (
-                <SelectItem key={status} value={status}>
+                <SelectItem
+                  key={status}
+                  value={status}
+                  disabled={locked && status !== PUBLICATION_STATUS.PUBLISHED}
+                >
                   {PUBLICATION_STATUS_LABELS[status]}
                 </SelectItem>
               ))}
@@ -165,6 +228,16 @@ function TemplateFields({ form, terms }) {
 
       <div className="flex flex-col gap-3 pt-2">
         <h3 className="text-lg font-semibold">Courses</h3>
+        {unavailable.length > 0 && (
+          <p
+            role="status"
+            className="rounded-lg bg-warning px-3 py-2 text-sm text-warning-foreground"
+          >
+            {unavailable.map((entry) => entry.course.code).join(', ')}{' '}
+            {unavailable.length === 1 ? 'is' : 'are'} no longer published for this group and will be
+            removed when you save.
+          </p>
+        )}
         <TemplateCoursePicker
           form={form}
           offerings={offerings}

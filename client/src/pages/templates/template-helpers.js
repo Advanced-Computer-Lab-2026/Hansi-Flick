@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { DAY_LABELS, MAJORS, PUBLICATION_STATUS, SLOT_TYPE_LABELS, SLOT_TYPES } from '@/constants'
 
-// Shared by the templates page and its create sheet (reqs 28-30).
+// Shared by the templates page, its form sheet and its dialogs (reqs 28-30).
 
 export const TEMPLATE_MAJORS = [MAJORS.CSEN, MAJORS.DMET]
 export const SEMESTERS = Array.from({ length: 10 }, (_, i) => String(i + 1))
@@ -22,6 +22,42 @@ export const EMPTY_TEMPLATE = {
   // The offerings shown in the picker, set by the form when they load.
   availableOfferings: [],
 }
+
+// A saved template (with populated slots) as form values, for editing (req 29).
+export function templateToFormValues(template) {
+  const courses = {}
+  for (const entry of template.entries) {
+    const picks = { included: true }
+    for (const type of SLOT_TYPE_ORDER) {
+      picks[type] = entry.slots.find((slot) => slot.slotType === type)?._id ?? NOT_CHOSEN
+    }
+    courses[entry.offering] = picks
+  }
+  return {
+    term: template.term._id,
+    major: template.major,
+    semester: String(template.semester),
+    studyGroup: String(template.studyGroup),
+    status: template.status,
+    courses,
+    availableOfferings: [],
+  }
+}
+
+// "CSEN semester 7 · group 2"
+export const templateTitle = (template) =>
+  `${template.major} semester ${template.semester} · group ${template.studyGroup}`
+
+// The template's slots in the shape WeekCalendar expects.
+export const templateCalendarSlots = (template) =>
+  template.entries.flatMap((entry) =>
+    entry.slots.map((slot) => ({
+      ...slot,
+      id: slot._id,
+      courseCode: entry.course.code,
+      courseName: entry.course.name,
+    })),
+  )
 
 // The chosen courses as { offering, course, slots } using the loaded offerings.
 export function chosenCourses(courses = {}, offerings = []) {

@@ -15,7 +15,8 @@ import {
 } from '@/components/ui/select'
 import { PUBLICATION_STATUS, PUBLICATION_STATUS_LABELS } from '@/constants'
 import api, { getErrorMessage } from '@/lib/api'
-import CreateTemplateSheet from './CreateTemplateSheet'
+import TemplateDetailsDialog from './TemplateDetailsDialog'
+import TemplateFormSheet from './TemplateFormSheet'
 import { TEMPLATE_MAJORS } from './template-helpers'
 
 // Owner: Goda (reqs 28–30). Standard schedule templates for normal students.
@@ -51,6 +52,11 @@ const COLUMNS = [
     cell: ({ getValue }) => <span className="font-mono">{getValue()}</span>,
   },
   {
+    accessorKey: 'studentCount',
+    header: 'Students',
+    cell: ({ getValue }) => <span className="font-mono">{getValue()}</span>,
+  },
+  {
     accessorKey: 'status',
     header: 'Status',
     cell: ({ getValue }) => <StatusBadge status={getValue()} />,
@@ -67,10 +73,18 @@ export default function ScheduleTemplatesPage() {
   const [chosenTerm, setChosenTerm] = useState('')
   const [loaded, setLoaded] = useState({ term: null, templates: [] })
   const [reloadCount, setReloadCount] = useState(0)
-  const [createOpen, setCreateOpen] = useState(false)
+
+  // Create (template: null) or edit the given template.
+  const [form, setForm] = useState({ open: false, template: null, studentCount: 0 })
+  // The template whose details dialog is open, and its loaded { template, students }.
+  const [detailsId, setDetailsId] = useState(null)
+  const [detailsOpen, setDetailsOpen] = useState(false)
+  const [detailsLoaded, setDetailsLoaded] = useState({ id: null, data: null })
+  const [detailsReload, setDetailsReload] = useState(0)
 
   const term = chosenTerm || options?.currentTerm || ''
   const termLabel = options?.terms.find((t) => t._id === term)?.label ?? 'this term'
+  const reloadList = () => setReloadCount((count) => count + 1)
 
   useEffect(() => {
     api
@@ -91,8 +105,21 @@ export default function ScheduleTemplatesPage() {
     }
   }, [term, reloadCount])
 
+  useEffect(() => {
+    if (!detailsId) return undefined
+    let cancelled = false
+    api
+      .get(`/schedule-templates/${detailsId}`)
+      .then(({ data }) => !cancelled && setDetailsLoaded({ id: detailsId, data }))
+      .catch((error) => !cancelled && toast.error(getErrorMessage(error)))
+    return () => {
+      cancelled = true
+    }
+  }, [detailsId, detailsReload])
+
   const loading = !options || loaded.term !== term || loaded.reloadCount !== reloadCount
   const templates = useMemo(() => (loaded.term === term ? loaded.templates : []), [loaded, term])
+  const details = detailsLoaded.id === detailsId ? detailsLoaded.data : null
 
   const filters = useMemo(
     () => [
@@ -120,9 +147,23 @@ export default function ScheduleTemplatesPage() {
     [templates],
   )
 
-  const handleCreated = (template) => {
+  const openCreate = () => setForm({ open: true, template: null, studentCount: 0 })
+  const openDetails = (template) => {
+    setDetailsId(template._id)
+    setDetailsOpen(true)
+  }
+  const openEdit = () => {
+    setDetailsOpen(false)
+    setForm({ open: true, template: details.template, studentCount: details.students.length })
+  }
+  const handleSaved = (template) => {
     setChosenTerm(template.term._id)
-    setReloadCount((count) => count + 1)
+    reloadList()
+    // After editing, show the updated template again.
+    if (form.template) {
+      setDetailsReload((count) => count + 1)
+      setDetailsOpen(true)
+    }
   }
 
   return (
@@ -133,7 +174,7 @@ export default function ScheduleTemplatesPage() {
           <span>Standard weekly schedules for normal students, by major, semester and group</span>
         }
         actions={
-          <Button onClick={() => setCreateOpen(true)} disabled={!options}>
+          <Button onClick={openCreate} disabled={!options}>
             <Plus data-icon="inline-start" aria-hidden="true" />
             Create template
           </Button>
@@ -163,11 +204,12 @@ export default function ScheduleTemplatesPage() {
         searchPlaceholder="Search by course code"
         filters={filters}
         initialSorting={[{ id: 'semester', desc: false }]}
+        onRowClick={openDetails}
         emptyState={{
           title: `No templates in ${termLabel}`,
           description: 'Create one for each major, semester and study group of normal students.',
           action: (
-            <Button variant="outline" onClick={() => setCreateOpen(true)}>
+            <Button variant="outline" onClick={openCreate}>
               Create template
             </Button>
           ),
@@ -175,14 +217,23 @@ export default function ScheduleTemplatesPage() {
       />
 
       {options && (
-        <CreateTemplateSheet
-          open={createOpen}
-          onOpenChange={setCreateOpen}
+        <TemplateFormSheet
+          open={form.open}
+          onOpenChange={(open) => setForm((current) => ({ ...current, open }))}
           terms={options.terms}
           defaultTerm={term}
-          onCreated={handleCreated}
+          template={form.template}
+          studentCount={form.studentCount}
+          onSaved={handleSaved}
         />
       )}
+
+      <TemplateDetailsDialog
+        open={detailsOpen}
+        onOpenChange={setDetailsOpen}
+        details={details}
+        onEdit={openEdit}
+      />
     </>
   )
 }
