@@ -6,7 +6,7 @@ import {
   SLOT_TYPE_LABELS,
   SLOT_TYPES,
 } from '../constants/index.js'
-import { CourseOffering, ScheduleTemplate, Slot, Term } from '../models/index.js'
+import { CourseOffering, ScheduleTemplate, Slot, StudentSchedule, Term } from '../models/index.js'
 import AppError from '../utils/app-error.js'
 
 // Owner: Goda. Standard schedule templates for normal students (reqs 28-30).
@@ -203,44 +203,72 @@ export async function getEligibleOfferings({ term, major, semester }) {
     .sort((a, b) => a.course.code.localeCompare(b.course.code))
 }
 
+// Templates in a term, each with how many students are assigned to its group.
 export async function listTemplates({ term }) {
   if (!isId(term)) throw new AppError(400, 'Choose a term')
-  return populateTemplate(
+  const templates = await populateTemplate(
     ScheduleTemplate.find({ term }).sort({ major: 1, semester: 1, studyGroup: 1 }),
   )
+  const counts = await StudentSchedule.aggregate([
+    { $match: { template: { $in: templates.map((t) => t._id) } } },
+    { $group: { _id: '$template', count: { $sum: 1 } } },
+  ])
+  const countOf = new Map(counts.map(({ _id, count }) => [String(_id), count]))
+  return templates.map((t) => ({ ...t.toJSON(), studentCount: countOf.get(String(t._id)) ?? 0 }))
+}
+
+// One template with the students assigned to its group.
+export async function getTemplate(id) {
+  const template = await findTemplate(id, populateTemplate)
+  const schedules = await StudentSchedule.find({ template: template._id })
+    .populate('student', 'studentId fullName email accountStatus')
+    .lean()
+  const students = schedules
+    .map((schedule) => schedule.student)
+    .filter(Boolean)
+    .sort((a, b) => a.studentId.localeCompare(b.studentId))
+  return { template, students }
 }
 
 // ---------------------------------------------------------------------------
-// Create (req 28)
+// Shared helpers for create, update and assign
 // ---------------------------------------------------------------------------
 
-export async function createTemplate(input) {
+async function findTemplate(id, wrap = (query) => query) {
+  if (!isId(id)) throw new AppError(404, 'Template not found')
+  const template = await wrap(ScheduleTemplate.findById(id))
+  if (!template) throw new AppError(404, 'Template not found')
+  return template
+}
+
+function readGroupFields(input, termId) {
   const fields = {
-    term: input.term,
+    term: termId,
     major: input.major,
     semester: Number(input.semester),
     studyGroup: Number(input.studyGroup),
     status: input.status ?? PUBLICATION_STATUS.DRAFT,
   }
   validateGroupFields(fields)
+  return fields
+}
 
-  const term = await Term.findById(fields.term)
-  if (!term)
-    throw new AppError(404, 'That term no longer exists', [
-      { field: 'term', message: 'Choose another term' },
-    ])
-
+// Each major, semester and group has one template per term.
+async function assertGroupIsFree(term, fields, exceptId) {
   const taken = await ScheduleTemplate.exists({
     term: term._id,
     major: fields.major,
     semester: fields.semester,
     studyGroup: fields.studyGroup,
+    ...(exceptId && { _id: { $ne: exceptId } }),
   })
   if (taken) {
     const message = `Group ${fields.studyGroup} already has a template for ${fields.major} semester ${fields.semester} in ${termLabel(term)}`
     throw new AppError(409, message, [{ field: 'studyGroup', message }])
   }
+}
 
+async function resolveTemplateEntries(input, term, fields) {
   const isPublished = fields.status === PUBLICATION_STATUS.PUBLISHED
   const entries = await resolveEntries(input.entries ?? [], {
     term,
@@ -251,7 +279,130 @@ export async function createTemplate(input) {
   if (isPublished && entries.length === 0) {
     throw new AppError(400, 'Add at least one course before publishing the template')
   }
+  return entries
+}
+
+const slotIdsOf = (entries) => entries.flatMap((entry) => entry.slots.map(String))
+
+// Seat changes per slot: +1 for every slot a student gains, -1 for every one they lose.
+function addSeatChanges(changes, { from = [], to = [] }) {
+  for (const id of from) changes.set(id, (changes.get(id) ?? 0) - 1)
+  for (const id of to) changes.set(id, (changes.get(id) ?? 0) + 1)
+  return changes
+}
+
+// Applies seat changes inside a transaction. A slot only gains seats while it has
+// room (checked by MongoDB itself, so two coordinators can't overfill it).
+async function applySeatChanges(changes, session) {
+  const sorted = [...changes].filter(([, delta]) => delta !== 0).sort((a, b) => a[1] - b[1])
+  for (const [slotId, delta] of sorted) {
+    const filter = { _id: slotId }
+    if (delta > 0) {
+      filter.$expr = { $lte: [{ $add: ['$assignedCount', delta] }, '$maxCapacity'] }
+    }
+    const result = await Slot.updateOne(filter, { $inc: { assignedCount: delta } }, { session })
+    if (result.modifiedCount === 0) {
+      const slot = await Slot.findById(slotId)
+        .populate({
+          path: 'offering',
+          select: 'course',
+          populate: { path: 'course', select: 'code' },
+        })
+        .session(session)
+      const left = slot.maxCapacity - slot.assignedCount
+      throw new AppError(
+        409,
+        `${describeSlot(slot.offering.course.code, slot)} has ${left} ${left === 1 ? 'seat' : 'seats'} left, but ${delta} more ${delta === 1 ? 'is' : 'are'} needed`,
+      )
+    }
+  }
+}
+
+// Runs `work` in a MongoDB transaction: either every change is saved or none is.
+async function inTransaction(work) {
+  const session = await mongoose.startSession()
+  try {
+    let result
+    await session.withTransaction(async () => {
+      result = await work(session)
+    })
+    return result
+  } finally {
+    await session.endSession()
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Create (req 28)
+// ---------------------------------------------------------------------------
+
+export async function createTemplate(input) {
+  const fields = readGroupFields(input, input.term)
+  const term = await Term.findById(fields.term)
+  if (!term) {
+    throw new AppError(404, 'That term no longer exists', [
+      { field: 'term', message: 'Choose another term' },
+    ])
+  }
+  await assertGroupIsFree(term, fields)
+  const entries = await resolveTemplateEntries(input, term, fields)
 
   const template = await ScheduleTemplate.create({ ...fields, term: term._id, entries })
   return populateTemplate(ScheduleTemplate.findById(template._id))
+}
+
+// ---------------------------------------------------------------------------
+// Update (req 29)
+// ---------------------------------------------------------------------------
+
+// The term stays fixed (its offerings are term-specific). While students are in
+// the group, it keeps its major, semester and number and stays published, and
+// their processed schedules follow the template's new slots.
+export async function updateTemplate(id, input, coordinator) {
+  const template = await findTemplate(id)
+  const term = await Term.findById(template.term)
+  const fields = readGroupFields(input, String(template.term))
+
+  const schedules = await StudentSchedule.find({ template: template._id })
+  const assigned = schedules.length
+  if (assigned) {
+    const studentsText = `${assigned} ${assigned === 1 ? 'student is' : 'students are'} assigned to this group`
+    const identityChanged =
+      fields.major !== template.major ||
+      fields.semester !== template.semester ||
+      fields.studyGroup !== template.studyGroup
+    if (identityChanged) {
+      throw new AppError(
+        409,
+        `${studentsText}, so its major, semester and group number can't change`,
+      )
+    }
+    if (fields.status !== PUBLICATION_STATUS.PUBLISHED) {
+      throw new AppError(
+        409,
+        `${studentsText}. Reassign them before moving the template back to draft`,
+      )
+    }
+  }
+  await assertGroupIsFree(term, fields, template._id)
+  const entries = await resolveTemplateEntries(input, term, fields)
+
+  const before = slotIdsOf(template.entries)
+  const after = slotIdsOf(entries)
+  const changes = new Map()
+  for (let i = 0; i < assigned; i += 1) addSeatChanges(changes, { from: before, to: after })
+
+  await inTransaction(async (session) => {
+    await applySeatChanges(changes, session)
+    template.set({ ...fields, term: template.term, entries })
+    await template.save({ session })
+    for (const schedule of schedules) {
+      schedule.entries = entries
+      schedule.version += 1
+      schedule.processedAt = new Date()
+      schedule.processedBy = coordinator._id
+      await schedule.save({ session })
+    }
+  })
+  return getTemplate(template._id)
 }

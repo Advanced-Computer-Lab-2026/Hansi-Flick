@@ -13,9 +13,13 @@ router.use(authenticate, requireRole(ROLES.COORDINATOR))
 router.get('/options', controller.getOptions)
 // Published offerings (with slots) a group may use: ?term=&major=&semester=
 router.get('/offerings', controller.getOfferings)
-// Templates in a term: ?term=
+// Templates in a term, with their student counts: ?term=
 router.get('/', controller.list)
 // Req 28: create a template for a major, semester and study group.
 router.post('/', controller.create)
+// One template and the students in its group.
+router.get('/:id', controller.getOne)
+// Req 29: update a template (students in the group follow it).
+router.put('/:id', controller.update)
 
 export default router

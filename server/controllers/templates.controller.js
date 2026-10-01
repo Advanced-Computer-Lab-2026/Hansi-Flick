@@ -15,8 +15,18 @@ export async function list(req, res) {
   respond.success(res, { data: await templates.listTemplates(req.query) })
 }
 
+export async function getOne(req, res) {
+  respond.success(res, { data: await templates.getTemplate(req.params.id) })
+}
+
 // Req 28
 export async function create(req, res) {
   const template = await templates.createTemplate(req.body)
   respond.success(res, { data: template, message: 'Template created', status: 201 })
+}
+
+// Req 29
+export async function update(req, res) {
+  const data = await templates.updateTemplate(req.params.id, req.body, req.user)
+  respond.success(res, { data, message: 'Template updated' })
 }
