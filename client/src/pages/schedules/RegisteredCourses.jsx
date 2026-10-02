@@ -1,5 +1,12 @@
+import { useState } from 'react'
+import { Button } from '@/components/ui/button'
+import CourseDetailsDialog from './CourseDetailsDialog'
+
 // Registered courses with each course's credit hours and the total (req 32).
+// Selecting a course opens its lecture, tutorial and lab details (req 33).
 export default function RegisteredCourses({ schedule }) {
+  const [selected, setSelected] = useState(null)
+
   return (
     <section className="flex flex-col gap-3">
       <h2 className="text-xl font-semibold">Registered courses</h2>
@@ -27,7 +34,15 @@ export default function RegisteredCourses({ schedule }) {
           {schedule.entries.map((entry) => (
             <tr key={entry.course._id} className="border-b">
               <td className="py-3 pr-4 font-mono">{entry.course.code}</td>
-              <td className="py-3 pr-4">{entry.course.name}</td>
+              <td className="py-3 pr-4">
+                <Button
+                  variant="link"
+                  className="h-auto p-0 text-left whitespace-normal text-foreground underline decoration-border underline-offset-4"
+                  onClick={() => setSelected(entry)}
+                >
+                  {entry.course.name}
+                </Button>
+              </td>
               <td className="py-3 text-right font-mono">{entry.course.creditHours}</td>
             </tr>
           ))}
@@ -41,6 +56,10 @@ export default function RegisteredCourses({ schedule }) {
           </tr>
         </tfoot>
       </table>
+      <p className="text-xs text-muted-foreground">
+        Select a course to see its lecture, tutorial and lab details.
+      </p>
+      <CourseDetailsDialog entry={selected} onOpenChange={(open) => !open && setSelected(null)} />
     </section>
   )
 }
