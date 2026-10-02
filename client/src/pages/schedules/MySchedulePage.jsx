@@ -1,17 +1,21 @@
 import { useEffect, useState } from 'react'
-import { CalendarClock, CalendarX } from 'lucide-react'
+import { CalendarClock, CalendarX, Printer } from 'lucide-react'
 import { toast } from 'sonner'
 import EmptyState from '@/components/EmptyState'
 import PageHeader from '@/components/PageHeader'
 import StatusBadge from '@/components/StatusBadge'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { SCHEDULE_STATUS } from '@/constants'
+import { useAuth } from '@/context/auth-context'
 import api, { getErrorMessage } from '@/lib/api'
+import { printSchedule } from './print-schedule'
 import ScheduleOverview from './ScheduleOverview'
 import { formatDate } from './schedule-helpers'
 
 // Owner: Goda (reqs 31–33, 49). The logged-in student's schedule for the current term.
 export default function MySchedulePage() {
+  const { user } = useAuth()
   const [data, setData] = useState(null)
   const [failed, setFailed] = useState(false)
 
@@ -28,10 +32,32 @@ export default function MySchedulePage() {
   const schedule = data?.schedule
   const isFinal = schedule?.status === SCHEDULE_STATUS.PROCESSED
 
+  // Req 49: only a processed (final) schedule can be printed or downloaded.
+  const print = () => {
+    if (!printSchedule({ schedule, term: data.term, student: user })) {
+      toast.error('Allow pop-ups for this site to print or save your schedule')
+    }
+  }
+
   return (
     <>
       <PageHeader
         title="My schedule"
+        actions={
+          schedule && (
+            <div className="flex flex-col items-end gap-1">
+              <Button variant="outline" onClick={print} disabled={!isFinal}>
+                <Printer data-icon="inline-start" aria-hidden="true" />
+                Print or save as PDF
+              </Button>
+              {!isFinal && (
+                <span className="text-xs text-muted-foreground">
+                  Available once your schedule is final
+                </span>
+              )}
+            </div>
+          )
+        }
         meta={
           data && (
             <>
