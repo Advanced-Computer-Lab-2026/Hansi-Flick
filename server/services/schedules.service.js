@@ -1,9 +1,15 @@
 import mongoose from 'mongoose'
-import { ROLES, SCHEDULE_STATUS, SEASON_LABELS, STUDENT_ROLES } from '../constants/index.js'
-import { StudentSchedule, Term, User } from '../models/index.js'
+import {
+  PUBLICATION_STATUS,
+  ROLES,
+  SCHEDULE_STATUS,
+  SEASON_LABELS,
+  STUDENT_ROLES,
+} from '../constants/index.js'
+import { ScheduleTemplate, StudentSchedule, Term, User } from '../models/index.js'
 import AppError from '../utils/app-error.js'
 
-// Owner: Goda. Viewing student schedules (reqs 31–33, 49).
+// Owner: Goda. Viewing student schedules (reqs 31–33, 49) and swap groups (req 34).
 
 const isId = (value) => mongoose.isValidObjectId(value)
 const termLabel = (term) => `${SEASON_LABELS[term.season]} ${term.academicYear}`
@@ -95,4 +101,48 @@ export async function getStudentSchedule(viewer, studentId, { term: termId } = {
     visibility: schedule ? 'visible' : 'none',
     schedule: schedule ? formatSchedule(schedule) : null,
   }
+}
+
+// ---------------------------------------------------------------------------
+// Req 34: groups a normal student could swap into
+// ---------------------------------------------------------------------------
+
+const courseCodeSet = (entries) =>
+  entries
+    .map((entry) => entry.course.code)
+    .sort()
+    .join('|')
+
+// Published standard groups in the same term whose course codes exactly match the
+// student's processed schedule (nothing extra, nothing missing), each with its
+// complete weekly schedule. The student's own group is left out.
+export async function getSwapGroups(user, { term: termId } = {}) {
+  const term = await resolveTerm(termId)
+  const schedule = await loadSchedule(user._id, term._id)
+  if (!schedule || schedule.status !== SCHEDULE_STATUS.PROCESSED) {
+    return { term: termSummary(term), eligible: false, current: null, groups: [] }
+  }
+
+  const templates = await ScheduleTemplate.find({
+    term: term._id,
+    status: PUBLICATION_STATUS.PUBLISHED,
+    ...(schedule.template && { _id: { $ne: schedule.template._id } }),
+  })
+    .populate('entries.course', 'code name creditHours lectureHours tutorialHours labHours')
+    .populate('entries.offering', 'instructors')
+    .populate('entries.slots', 'slotType groupNumber day startTime endTime room')
+    .sort({ studyGroup: 1 })
+    .lean()
+
+  const mine = courseCodeSet(schedule.entries)
+  const groups = templates
+    .filter((template) => courseCodeSet(template.entries) === mine)
+    .map((template) => ({
+      templateId: template._id,
+      major: template.major,
+      semester: template.semester,
+      ...formatSchedule({ ...template, template: { studyGroup: template.studyGroup } }),
+    }))
+
+  return { term: termSummary(term), eligible: true, current: formatSchedule(schedule), groups }
 }
