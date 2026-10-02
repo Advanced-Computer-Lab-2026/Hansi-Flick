@@ -94,6 +94,11 @@ export default function AdvisingStudentsPage() {
       },
       { accessorKey: 'currentSemester', header: 'Semester' },
       {
+        accessorKey: 'academicStanding',
+        header: 'Academic standing',
+        cell: ({ getValue }) => <StatusBadge status={getValue()} />,
+      },
+      {
         id: 'assignedAdvisor',
         accessorFn: (student) => student.assignedAdvisor?._id ?? 'unassigned',
         header: 'Advisor',
