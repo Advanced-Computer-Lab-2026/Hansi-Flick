@@ -1,0 +1,192 @@
+{
+  "info": {
+    "name": "Goda - My schedule (reqs 31-33, 49)",
+    "description": "Run with the API on port 5001 after `npm run seed`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "studentId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Log in as a normal student (development only)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/dev/login-as/normalStudent"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  pm.test(\"Logged in\", () => pm.response.to.have.status(200))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "My schedule: normal student, processed (reqs 31-33)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/schedules/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  const { data } = pm.response.json()",
+              "  pm.test(\"Processed schedule is visible\", () => {",
+              "    pm.response.to.have.status(200)",
+              "    pm.expect(data.visibility).to.eql(\"visible\")",
+              "    pm.expect(data.schedule.status).to.eql(\"processed\")",
+              "  })",
+              "  pm.test(\"Courses with credit hours and the total (req 32)\", () => {",
+              "    const sum = data.schedule.entries.reduce((total, e) => total + e.course.creditHours, 0)",
+              "    pm.expect(data.schedule.totalCreditHours).to.eql(sum)",
+              "  })",
+              "  pm.test(\"Each course has its slots with day, time and room (reqs 31, 33)\", () => {",
+              "    data.schedule.entries.forEach((e) => e.slots.forEach((s) => pm.expect(s).to.include.keys(\"slotType\", \"groupNumber\", \"day\", \"startTime\", \"endTime\", \"room\")))",
+              "  })",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as an advising student",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/dev/login-as/advisingStudent"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  pm.test(\"Logged in\", () => pm.response.to.have.status(200))",
+              "  pm.collectionVariables.set(\"studentId\", pm.response.json().data._id)",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "My schedule: advising student (req 31)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/schedules/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  const { data } = pm.response.json()",
+              "  pm.test(\"Shown only when ready for review or processed\", () => {",
+              "    pm.response.to.have.status(200)",
+              "    if (data.visibility === \"visible\") pm.expect([\"readyForStudentReview\", \"processed\"]).to.include(data.schedule.status)",
+              "    else pm.expect(data.schedule).to.eql(null)",
+              "  })",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as an advisor",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/dev/login-as/advisor"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  pm.test(\"Logged in\", () => pm.response.to.have.status(200))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Staff view of an advising student (req 31)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/schedules/students/{{studentId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  pm.test(\"Advisor can view the advising student's schedule\", () => {",
+              "    pm.response.to.have.status(200)",
+              "    pm.expect(pm.response.json().data.student._id).to.eql(pm.collectionVariables.get(\"studentId\"))",
+              "  })",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as a normal student again",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/dev/login-as/normalStudent"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  pm.test(\"Logged in\", () => pm.response.to.have.status(200))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A student cannot use the staff view",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/schedules/students/{{studentId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  pm.test(\"403 for students\", () => pm.response.to.have.status(403))",
+              "}"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
