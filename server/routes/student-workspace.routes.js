@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { ROLES } from '../constants/index.js'
 import {
   getWorkspaceStudent,
+  getSchedulingPreferences,
   listMandatoryCourseCandidates,
 } from '../controllers/student-workspace.controller.js'
 import authenticate from '../middleware/authenticate.js'
@@ -16,6 +17,13 @@ router.get(
   authenticate,
   requireRole(ROLES.ADVISOR, ROLES.COORDINATOR, ROLES.ADMINISTRATOR),
   getWorkspaceStudent,
+)
+
+router.get(
+  '/:id/preferences',
+  authenticate,
+  requireRole(ROLES.ADVISOR, ROLES.COORDINATOR),
+  getSchedulingPreferences,
 )
 
 router.get(

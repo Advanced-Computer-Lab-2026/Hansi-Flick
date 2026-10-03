@@ -17,6 +17,7 @@ import {
 import { useAuth } from '@/context/auth-context'
 import api, { getErrorMessage } from '@/lib/api'
 import StudentScheduleView from '@/pages/schedules/StudentScheduleView'
+import SchedulingPreferences from './SchedulingPreferences'
 
 const columns = [
   {
@@ -62,7 +63,7 @@ const columns = [
   },
 ]
 
-// Owner: Mohy. Advising candidates (req 61), with Goda's schedule view (req 31).
+// Owner: Mohy. Advising preferences (req 58) and candidates (req 61), with Goda's schedule view (req 31).
 export default function StudentWorkspacePage() {
   const { id } = useParams()
   const { user } = useAuth()
@@ -75,7 +76,7 @@ function StudentWorkspace({ id, role }) {
   const [student, setStudent] = useState(null)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
-  const canViewCandidates =
+  const canViewAdvisingTabs =
     [ROLES.ADVISOR, ROLES.COORDINATOR].includes(role) && student?.role === ROLES.ADVISING_STUDENT
 
   useEffect(() => {
@@ -137,19 +138,30 @@ function StudentWorkspace({ id, role }) {
         />
       ) : (
         <Tabs defaultValue="schedule">
-          <TabsList aria-label="Student workspace">
+          <TabsList
+            aria-label="Student workspace"
+            className="h-auto max-w-full flex-wrap justify-start gap-y-3"
+          >
             <TabsTrigger value="schedule">Schedule</TabsTrigger>
-            {canViewCandidates && (
-              <TabsTrigger value="mandatory-courses">Mandatory-course candidates</TabsTrigger>
+            {canViewAdvisingTabs && (
+              <>
+                <TabsTrigger value="preferences">Preferences</TabsTrigger>
+                <TabsTrigger value="mandatory-courses">Mandatory-course candidates</TabsTrigger>
+              </>
             )}
           </TabsList>
           <TabsContent value="schedule" className="pt-5">
             <StudentScheduleView studentId={id} />
           </TabsContent>
-          {canViewCandidates && (
-            <TabsContent value="mandatory-courses" className="pt-5">
-              <MandatoryCourses id={id} />
-            </TabsContent>
+          {canViewAdvisingTabs && (
+            <>
+              <TabsContent value="preferences" className="pt-5">
+                <SchedulingPreferences studentId={id} />
+              </TabsContent>
+              <TabsContent value="mandatory-courses" className="pt-5">
+                <MandatoryCourses id={id} />
+              </TabsContent>
+            </>
           )}
         </Tabs>
       )}
