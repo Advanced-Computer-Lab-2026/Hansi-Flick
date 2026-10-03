@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import api, { getErrorMessage } from '@/lib/api'
+import StatusBadge from '@/components/StatusBadge'
 
 const roleLabels = {
   normalStudent: 'Normal Student',
@@ -27,9 +28,9 @@ const academicStandingLabels = {
 
 function ProfileField({ label, value }) {
   return (
-    <div>
+    <div className="flex flex-col">
       <p className="text-sm text-gray-500">{label}</p>
-      <p className="font-medium text-gray-900">{value ?? '—'}</p>
+      <div className="font-medium text-gray-900">{value ?? '—'}</div>
     </div>
   )
 }
@@ -140,10 +141,26 @@ export default function ProfilePage() {
               }
             />
 
+            <div className="flex flex-col">
+              <p className="text-sm text-gray-500">Schedule Status</p>
+              <div className="mt-1 flex items-center gap-2">
+                <StatusBadge status={profile.workflowStatus?.status} />
+                {profile.workflowStatus?.blockingStep && (
+                  <span className="text-xs text-gray-500">
+                    Blocking: {profile.workflowStatus.blockingStep}
+                  </span>
+                )}
+              </div>
+            </div>
+
             {profile.role === 'advisingStudent' && (
               <ProfileField
                 label="Assigned Advisor"
-                value={profile.assignedAdvisor}
+                value={
+                  profile.assignedAdvisor
+                    ? `${profile.assignedAdvisor.fullName} (${profile.assignedAdvisor.email})`
+                    : '—'
+                }
               />
             )}
           </div>
