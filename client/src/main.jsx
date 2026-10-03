@@ -5,6 +5,7 @@ import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import AuthProvider from '@/context/AuthProvider'
 import ThemeProvider from '@/context/ThemeProvider'
+import { NotificationProvider } from '@/context/notification-context.jsx'
 import router from '@/router'
 // Fonts are bundled (not loaded from Google), so they work offline at evaluation.
 import '@fontsource/fraunces/400.css'
@@ -21,8 +22,10 @@ createRoot(document.getElementById('root')).render(
     <ThemeProvider>
       <TooltipProvider>
         <AuthProvider>
-          <RouterProvider router={router} />
-          <Toaster position="bottom-right" />
+          <NotificationProvider>
+            <RouterProvider router={router} />
+            <Toaster position="bottom-right" />
+          </NotificationProvider>
         </AuthProvider>
       </TooltipProvider>
     </ThemeProvider>
