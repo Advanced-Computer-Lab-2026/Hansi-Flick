@@ -13,3 +13,8 @@ export async function getForStudent(req, res) {
   const data = await schedules.getStudentSchedule(req.user, req.params.studentId, req.query)
   respond.success(res, { data })
 }
+
+// Req 34: groups the student could swap into, with their weekly schedules.
+export async function getSwapGroups(req, res) {
+  respond.success(res, { data: await schedules.getSwapGroups(req.user, req.query) })
+}
