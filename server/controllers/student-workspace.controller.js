@@ -1,9 +1,21 @@
 import mongoose from 'mongoose'
-import { ROLES } from '../constants/index.js'
+import { ROLES, STUDENT_ROLES } from '../constants/index.js'
 import { AcademicRecord, User } from '../models/index.js'
 import { getMandatoryCourseCandidates } from '../services/student-workspace.service.js'
 import AppError from '../utils/app-error.js'
 import respond from '../utils/respond.js'
+
+export async function getWorkspaceStudent(req, res) {
+  if (!mongoose.isObjectIdOrHexString(req.params.id)) {
+    throw new AppError(400, 'Invalid student ID')
+  }
+  const student = await User.findById(req.params.id).select('fullName studentId role').lean()
+  if (!student || !STUDENT_ROLES.includes(student.role)) {
+    throw new AppError(404, 'Student not found')
+  }
+
+  respond.success(res, { data: { student } })
+}
 
 export async function listMandatoryCourseCandidates(req, res) {
   if (!mongoose.isObjectIdOrHexString(req.params.id)) {

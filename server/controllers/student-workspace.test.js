@@ -59,7 +59,12 @@ users.set(String(studentId), {
   accountStatus: ACCOUNT_STATUS.ACTIVE,
 })
 users.set(String(emptyStudentId), { ...users.get(String(studentId)), _id: emptyStudentId })
-users.set(String(normalId), { _id: normalId, role: ROLES.NORMAL_STUDENT })
+users.set(String(normalId), {
+  _id: normalId,
+  role: ROLES.NORMAL_STUDENT,
+  studentId: '64-12346',
+  fullName: 'Normal test student',
+})
 
 test('groups unresolved attempts and excludes passed retakes and current-only courses', () => {
   const result = getMandatoryCourseCandidates(records)
@@ -156,13 +161,56 @@ after(async () => {
   if (server) await new Promise((resolve) => server.close(resolve))
 })
 
-async function request(targetId = studentId, user = staff[ROLES.ADVISOR], cookie) {
+async function request(
+  targetId = studentId,
+  user = staff[ROLES.ADVISOR],
+  cookie,
+  resource = 'mandatory-course-candidates',
+) {
   const token = user && jwt.sign({ sub: String(user._id) }, process.env.JWT_SECRET)
-  const response = await fetch(`${baseUrl}/api/students/${targetId}/mandatory-course-candidates`, {
+  const response = await fetch(`${baseUrl}/api/students/${targetId}/${resource}`, {
     headers: cookie ? { Cookie: cookie } : token ? { Cookie: `token=${token}` } : {},
   })
   return { status: response.status, body: await response.json() }
 }
+
+for (const role of [ROLES.ADVISOR, ROLES.COORDINATOR, ROLES.ADMINISTRATOR]) {
+  test(`${role} can check normal and advising student roles before loading advising tabs`, async () => {
+    for (const targetId of [normalId, studentId]) {
+      const { status, body } = await request(targetId, staff[role], undefined, 'workspace')
+      const student = users.get(String(targetId))
+      assert.equal(status, 200)
+      assert.equal(body.success, true)
+      assert.deepEqual(body.data, {
+        student: {
+          _id: String(targetId),
+          fullName: student.fullName,
+          studentId: student.studentId,
+          role: student.role,
+        },
+      })
+    }
+  })
+}
+
+test('workspace lookup rejects malformed, missing, and staff targets', async () => {
+  assert.equal((await request('not-an-object-id', undefined, undefined, 'workspace')).status, 400)
+  for (const targetId of [missingId, staff[ROLES.ADVISOR]._id]) {
+    const { status, body } = await request(targetId, undefined, undefined, 'workspace')
+    assert.equal(status, 404)
+    assert.equal(body.message, 'Student not found')
+  }
+})
+
+test('workspace lookup requires an active staff session', async () => {
+  assert.equal((await request(normalId, null, undefined, 'workspace')).status, 401)
+  for (const role of [ROLES.NORMAL_STUDENT, ROLES.ADVISING_STUDENT]) {
+    assert.equal((await request(normalId, staff[role], undefined, 'workspace')).status, 403)
+  }
+  const inactive = { _id: id(), role: ROLES.ADMINISTRATOR, accountStatus: ACCOUNT_STATUS.INACTIVE }
+  users.set(String(inactive._id), inactive)
+  assert.equal((await request(normalId, inactive, undefined, 'workspace')).status, 403)
+})
 
 for (const role of [ROLES.ADVISOR, ROLES.COORDINATOR]) {
   test(`${role} can read any advising student, including another advisor's student`, async () => {

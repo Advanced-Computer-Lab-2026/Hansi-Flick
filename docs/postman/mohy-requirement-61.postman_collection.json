@@ -59,6 +59,80 @@
       ]
     },
     {
+      "name": "Normal student workspace lookup",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{normalStudentId}}/workspace"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get('normalStudentId') || '')) throw new Error('Set normalStudentId to an existing MongoDB _id');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Student role is available before loading advising tabs', () => {",
+              " pm.expect(body.success).to.eql(true);",
+              " pm.expect(body.data.student.role).to.eql('normalStudent');",
+              " pm.expect(body.data.student.fullName).to.be.a('string');",
+              " pm.expect(body.data.student.studentId).to.be.a('string');",
+              " pm.expect(Object.keys(body.data.student).sort()).to.eql(['_id', 'fullName', 'role', 'studentId']);",
+              " pm.expect(body.data).not.to.have.property('candidates');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Advising student workspace lookup",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{failedStudentId}}/workspace"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get('failedStudentId') || '')) throw new Error('Set failedStudentId to an existing MongoDB _id');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Student role is available before loading advising tabs', () => {",
+              " pm.expect(body.success).to.eql(true);",
+              " pm.expect(body.data.student.role).to.eql('advisingStudent');",
+              " pm.expect(body.data.student.fullName).to.be.a('string');",
+              " pm.expect(body.data.student.studentId).to.be.a('string');",
+              " pm.expect(Object.keys(body.data.student).sort()).to.eql(['_id', 'fullName', 'role', 'studentId']);",
+              " pm.expect(body.data).not.to.have.property('candidates');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "Failed candidates and passed-retake exclusion",
       "request": {
         "method": "GET",
@@ -352,6 +426,43 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Administrator can open a normal student workspace",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{normalStudentId}}/workspace"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get('normalStudentId') || '')) throw new Error('Set normalStudentId to an existing MongoDB _id');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Student role is available before loading advising tabs', () => {",
+              " pm.expect(body.success).to.eql(true);",
+              " pm.expect(body.data.student.role).to.eql('normalStudent');",
+              " pm.expect(body.data.student.fullName).to.be.a('string');",
+              " pm.expect(body.data.student.studentId).to.be.a('string');",
+              " pm.expect(Object.keys(body.data.student).sort()).to.eql(['_id', 'fullName', 'role', 'studentId']);",
+              " pm.expect(body.data).not.to.have.property('candidates');",
+              "});"
             ]
           }
         }
