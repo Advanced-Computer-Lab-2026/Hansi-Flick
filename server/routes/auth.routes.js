@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import authenticate from '../middleware/authenticate.js'
 import respond from '../utils/respond.js'
-import { login } from '../controllers/authController.js'
+import { login } from '../controllers/auth.controller.js'
 
 // Owner: Arwa (req 1). Mounted at /api/auth in app.js.
 const router = Router()
