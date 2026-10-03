@@ -1,0 +1,129 @@
+{
+  "info": {
+    "name": "Galaby - Student Self Service",
+    "description": "Smoke tests for Req 15 (advisor), Req 57 (preferences), and Req 89 (wallet history). Run in order while the development server is running.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Login as advising student",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/advisingStudent"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Login succeeds', function () { pm.response.to.have.status(200); });",
+              "pm.test('Logged-in user is an advising student', function () { pm.expect(pm.response.json().data.role).to.eql('advisingStudent'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. View my advisor (Req 15)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/me/advisor"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('Advisor request succeeds', function () { pm.response.to.have.status(200); });",
+              "pm.test('Advisor name and GUC email are returned', function () { pm.expect(body.data.fullName).to.be.a('string').and.not.empty; pm.expect(body.data.email).to.match(/@guc\\.edu\\.eg$/); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Read scheduling preferences (Req 57)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/me/preferences"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('Preferences request succeeds', function () { pm.response.to.have.status(200); });",
+              "pm.test('Current term and deadline are returned', function () { pm.expect(body.data.term.code).to.be.a('string'); pm.expect(body.data.term.advisingDeadline).to.match(/^\\d{4}-\\d{2}-\\d{2}/); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Save scheduling preferences (Req 57)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"preferredDays\": [\"sunday\", \"tuesday\"],\n  \"avoidedDays\": [],\n  \"desiredDaysOff\": [\"thursday\"],\n  \"preferredTimeRanges\": [{\"startTime\": \"08:15\", \"endTime\": \"13:15\"}],\n  \"avoidedTimeRanges\": [],\n  \"preferredGroups\": [1, 2],\n  \"priorities\": [\"desiredDaysOff\", \"preferredDays\", \"preferredGroups\"],\n  \"note\": \"Postman smoke test\"\n}"
+        },
+        "url": "{{baseUrl}}/me/preferences"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('Preferences save succeeds', function () { pm.response.to.have.status(200); });",
+              "pm.test('Saved preferences are returned', function () { pm.expect(body.data.preference.note).to.eql('Postman smoke test'); pm.expect(body.data.preference.preferredDays).to.include('sunday'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. View wallet and transaction history (Req 89)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/me/wallet"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('Wallet request succeeds', function () { pm.response.to.have.status(200); });",
+              "pm.test('Balance and transaction history are returned', function () { pm.expect(body.data.balance).to.be.a('number'); pm.expect(body.data.currency).to.eql('EGP'); pm.expect(body.data.transactions).to.be.an('array'); });",
+              "pm.test('Transactions expose amount, date, and resulting balance', function () { if (body.data.transactions.length) { pm.expect(body.data.transactions[0].amount).to.be.a('number'); pm.expect(body.data.transactions[0].createdAt).to.be.a('string'); pm.expect(body.data.transactions[0].resultingBalance).to.be.a('number'); } });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

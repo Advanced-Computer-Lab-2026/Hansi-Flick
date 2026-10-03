@@ -1,0 +1,172 @@
+{
+  "info": {
+    "name": "Hansi-Flick – Abdelrahman student directory",
+    "description": "Smoke tests for requirements 6–10 and 50–53. Set baseUrl to the local API URL before running.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5001/api" },
+    { "key": "studentId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Coordinator login",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/dev/login-as/coordinator"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "pm.test('coordinator login succeeds', () => pm.response.to.have.status(200));"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "List all students",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/students"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "const body = pm.response.json();",
+            "pm.test('directory returns an array', () => { pm.response.to.have.status(200); pm.expect(body.data).to.be.an('array').that.is.not.empty; });",
+            "pm.test('directory rows expose workflow fields', () => { pm.expect(body.data[0]).to.have.property('status'); pm.expect(body.data[0]).to.have.property('blockingStep'); pm.expect(body.data[0]).to.have.property('accountStatus'); });",
+            "pm.collectionVariables.set('studentId', body.data[0]._id);"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Filter advising students",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/students?studentType=advising&accountStatus=active"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "const body = pm.response.json();",
+            "pm.test('filters return active advising students', () => { pm.response.to.have.status(200); body.data.forEach((student) => { pm.expect(student.studentType).to.eql('advising'); pm.expect(student.accountStatus).to.eql('active'); }); });"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Open selected student",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/students/{{studentId}}"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "const body = pm.response.json();",
+            "pm.test('selected student includes directory summary', () => { pm.response.to.have.status(200); pm.expect(body.data._id).to.eql(pm.collectionVariables.get('studentId')); pm.expect(body.data).to.have.property('assignedAdvisor'); });"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Administrator login",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/dev/login-as/administrator"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "pm.test('administrator login succeeds', () => pm.response.to.have.status(200));"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Deactivate selected student account",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"accountStatus\": \"inactive\"\n}" },
+        "url": "{{baseUrl}}/students/{{studentId}}/account-status"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "const body = pm.response.json();",
+            "pm.test('administrator can deactivate a student account', () => { pm.response.to.have.status(200); pm.expect(body.data.accountStatus).to.eql('inactive'); });"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Reactivate selected student account",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"accountStatus\": \"active\"\n}" },
+        "url": "{{baseUrl}}/students/{{studentId}}/account-status"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "const body = pm.response.json();",
+            "pm.test('administrator can reactivate a student account', () => { pm.response.to.have.status(200); pm.expect(body.data.accountStatus).to.eql('active'); });"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Advisor login",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/dev/login-as/advisor"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "pm.test('advisor login succeeds', () => pm.response.to.have.status(200));"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Advisor student list",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/students/advising"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "const body = pm.response.json();",
+            "pm.test('advisor list exposes advising workflow data', () => { pm.response.to.have.status(200); body.data.forEach((student) => { pm.expect(student.studentType).to.eql('advising'); pm.expect(student).to.have.property('status'); pm.expect(student).to.have.property('blockingStep'); pm.expect(student).to.have.property('updatedAt'); }); });"
+          ]
+        }
+      }]
+    }
+  ]
+}
