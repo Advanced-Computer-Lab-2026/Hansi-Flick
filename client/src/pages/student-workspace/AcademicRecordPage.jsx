@@ -1,13 +1,17 @@
-import PagePlaceholder from '@/components/PagePlaceholder'
+import PageHeader from '@/components/PageHeader'
+import { useAuth } from '@/context/auth-context'
+import Transcript from './Transcript'
 
-// Owner: Mohy (reqs 54–56). Replace this placeholder with the real page.
+// Owner: Mohy (req 55). Server resolves "me" to the authenticated student.
 export default function AcademicRecordPage() {
+  const { user } = useAuth()
   return (
-    <PagePlaceholder
-      title="Academic record"
-      owner="Mohy"
-      reqs="54–56"
-      file="client/src/pages/student-workspace/AcademicRecordPage.jsx"
-    />
+    <div className="flex flex-col gap-8">
+      <PageHeader
+        title="Academic record"
+        breadcrumbs={[{ label: 'My schedule', to: '/my-schedule' }]}
+      />
+      <Transcript key={user._id} studentId="me" />
+    </div>
   )
 }
