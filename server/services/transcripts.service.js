@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { RECORD_SEASONS } from '../constants/index.js'
 import { AcademicRecord, Course } from '../models/index.js'
 
@@ -46,5 +47,8 @@ export async function getTranscript(student, academicYear) {
   const seasons = Object.values(RECORD_SEASONS)
   records.sort((a, b) => seasons.indexOf(a.season) - seasons.indexOf(b.season))
   // Keep every attempt and its recorded grade/status for req 56's eventual export.
-  return { student, academicYear, records, issues }
+  const transcript = { student, academicYear, records, issues }
+  // Hash the authoritative displayed fields, including catalogue and identity changes.
+  const revision = createHash('sha256').update(JSON.stringify(transcript)).digest('hex')
+  return { ...transcript, revision }
 }

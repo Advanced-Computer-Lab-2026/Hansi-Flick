@@ -2,7 +2,11 @@ import { Router } from 'express'
 import { ROLES } from '../constants/index.js'
 import authenticate from '../middleware/authenticate.js'
 import requireRole from '../middleware/require-role.js'
-import { listTranscriptYears, readTranscript } from '../controllers/transcripts.controller.js'
+import {
+  downloadTranscript,
+  listTranscriptYears,
+  readTranscript,
+} from '../controllers/transcripts.controller.js'
 
 // Owner: Mohy. Requirement 55 transcript endpoints, mounted at /api/students.
 const router = Router()
@@ -16,5 +20,11 @@ router.get(
   listTranscriptYears,
 )
 router.get('/:id/transcripts', authenticate, requireRole(...TRANSCRIPT_ROLES), readTranscript)
+router.get(
+  '/:id/transcripts/pdf',
+  authenticate,
+  requireRole(...TRANSCRIPT_ROLES),
+  downloadTranscript,
+)
 
 export default router

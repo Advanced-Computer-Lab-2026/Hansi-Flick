@@ -4,6 +4,7 @@ import mongoose from 'mongoose'
 import {
   ACCOUNT_STATUS,
   COURSE_RECORD_STATUS,
+  COURSE_TYPES,
   MAJORS,
   RECORD_SEASONS,
   ROLES,
@@ -84,7 +85,71 @@ export async function seedTranscriptFixtures() {
     populatedStudentId: students[0]._id,
     emptyStudentId: students[1]._id,
     inactiveStudentId: students[2]._id,
+    longStudentId: await seedTranscriptPdfFixtures(passwordHash, advisors[0]?._id),
   }
+}
+
+// Req 56: isolated Unicode/long-text history; no updates to existing fixtures.
+async function seedTranscriptPdfFixtures(passwordHash, assignedAdvisor) {
+  const email = 'req56.long@student.guc.edu.eg'
+  let student = await User.findOne({ email })
+  if (!student)
+    student = await User.create({
+      fullName: 'José Müller — محمد أحمد علي '.repeat(8).trim(),
+      email,
+      passwordHash,
+      studentId: '56-56001',
+      role: ROLES.ADVISING_STUDENT,
+      accountStatus: ACCOUNT_STATUS.ACTIVE,
+      major: MAJORS.CSEN,
+      currentSemester: 3,
+      assignedAdvisor,
+    })
+  if (student.role !== ROLES.ADVISING_STUDENT || student.studentId !== '56-56001') {
+    throw new Error('Req 56 fixture email is already used by another account')
+  }
+  const courseId = new mongoose.Types.ObjectId('560000000000000000000001')
+  let course = await Course.findById(courseId)
+  if (!course)
+    course = await Course.create({
+      _id: courseId,
+      code: 'CSEN 956',
+      name: 'Advanced distributed systems — Études, Δοκιμή and قواعد البيانات with practical applications '
+        .repeat(3)
+        .trim(),
+      creditHours: 6,
+      courseType: COURSE_TYPES.CORE,
+      curriculum: [{ major: MAJORS.CSEN, semester: 3 }],
+    })
+  if (course.code !== 'CSEN 956') throw new Error('Req 56 fixture course ID is already in use')
+  const statuses = Object.values(COURSE_RECORD_STATUS)
+  for (let index = 0; index < 56; index++) {
+    const _id = new mongoose.Types.ObjectId(
+      `5600000000000000000001${String(index).padStart(2, '0')}`,
+    )
+    const existing = await AcademicRecord.findById(_id)
+    if (existing) {
+      if (String(existing.student) !== String(student._id))
+        throw new Error('Req 56 fixture record ID is already in use')
+      continue
+    }
+    const status = statuses[index % statuses.length]
+    await AcademicRecord.create({
+      _id,
+      student: student._id,
+      course: course._id,
+      academicYear: '2025/2026',
+      season: Object.values(RECORD_SEASONS)[Math.floor(index / 12)],
+      status,
+      grade:
+        status === COURSE_RECORD_STATUS.PASSED
+          ? 1.3
+          : status === COURSE_RECORD_STATUS.FAILED
+            ? 5
+            : null,
+    })
+  }
+  return student._id
 }
 
 // Run only Mohy's additive fixture, without invoking the database reset runner.

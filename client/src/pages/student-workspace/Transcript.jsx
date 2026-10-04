@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Download, LoaderCircle } from 'lucide-react'
 import { toast } from 'sonner'
 import DataTable from '@/components/DataTable'
 import EmptyState from '@/components/EmptyState'
@@ -13,33 +14,32 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { RECORD_SEASONS, SEASON_LABELS } from '@/constants'
 import api, { getErrorMessage } from '@/lib/api'
-import { formatTranscriptGrade } from './transcript-format'
+import { transcriptCells, transcriptFilename, transcriptSections } from './transcript-format'
+import { fetchTranscriptPdf, saveTranscriptPdf } from './transcript-download'
 
 const columns = [
   {
     id: 'code',
     header: 'Course code',
-    accessorFn: (record) => record.course?.code ?? 'Missing course',
+    accessorFn: (record) => transcriptCells(record)[0],
     cell: ({ getValue }) => <span className="font-mono">{getValue()}</span>,
   },
   {
     id: 'name',
     header: 'Course name',
-    accessorFn: (record) =>
-      record.course?.name ?? `Missing catalogue reference: ${record.courseId ?? 'unknown'}`,
+    accessorFn: (record) => transcriptCells(record)[1],
     cell: ({ getValue }) => <span className="block max-w-sm break-words">{getValue()}</span>,
   },
   {
     id: 'credits',
     header: 'Credit hours',
-    accessorFn: (record) => record.course?.creditHours ?? 'Not available',
+    accessorFn: (record) => transcriptCells(record)[2],
   },
   {
     id: 'grade',
     header: 'Recorded grade',
-    accessorFn: (record) => formatTranscriptGrade(record.grade),
+    accessorFn: (record) => transcriptCells(record)[3],
   },
   {
     accessorKey: 'status',
@@ -94,6 +94,9 @@ function TranscriptYears({ studentId }) {
   const [year, setYear] = useState('')
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
+  const updateIdentity = useCallback((student) => {
+    setHistory((current) => current && { ...current, student })
+  }, [])
   useEffect(() => {
     const controller = new AbortController()
     api
@@ -169,7 +172,12 @@ function TranscriptYears({ studentId }) {
                   </SelectContent>
                 </Select>
               </div>
-              <YearTranscript key={`${studentId}:${year}`} studentId={studentId} year={year} />
+              <YearTranscript
+                key={`${studentId}:${year}`}
+                studentId={studentId}
+                year={year}
+                onLoadedIdentity={updateIdentity}
+              />
             </>
           )}
         </>
@@ -178,10 +186,15 @@ function TranscriptYears({ studentId }) {
   )
 }
 
-function YearTranscript({ studentId, year }) {
+function YearTranscript({ studentId, year, onLoadedIdentity }) {
   const [transcript, setTranscript] = useState(null)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
+  const [downloading, setDownloading] = useState(false)
+  const [downloadError, setDownloadError] = useState('')
+  const [changed, setChanged] = useState(false)
+  const downloadRequest = useRef(null)
+  useEffect(() => () => downloadRequest.current?.abort(), [])
   useEffect(() => {
     const controller = new AbortController()
     api
@@ -190,7 +203,10 @@ function YearTranscript({ studentId, year }) {
         signal: controller.signal,
       })
       .then(({ data }) => {
-        if (!controller.signal.aborted) setTranscript(data)
+        if (!controller.signal.aborted) {
+          setTranscript(data)
+          onLoadedIdentity(data.student)
+        }
       })
       .catch((error) => {
         if (controller.signal.aborted) return
@@ -199,10 +215,40 @@ function YearTranscript({ studentId, year }) {
         toast.error(message)
       })
     return () => controller.abort()
-  }, [studentId, year, reload])
+  }, [studentId, year, reload, onLoadedIdentity])
   const retry = () => {
+    downloadRequest.current?.abort()
+    downloadRequest.current = null
+    setDownloading(false)
+    setTranscript(null)
     setError('')
+    setDownloadError('')
+    setChanged(false)
     setReload((value) => value + 1)
+  }
+  const download = async () => {
+    // The ref locks synchronously, before React renders the disabled button.
+    if (downloadRequest.current || !transcript?.records.length || changed) return
+    const controller = new AbortController()
+    downloadRequest.current = controller
+    setDownloading(true)
+    setDownloadError('')
+    try {
+      const blob = await fetchTranscriptPdf(api, studentId, transcript, controller.signal)
+      if (controller.signal.aborted) return
+      saveTranscriptPdf(blob, transcriptFilename(transcript))
+      toast.success('Transcript PDF downloaded')
+    } catch (error) {
+      if (controller.signal.aborted) return
+      setDownloadError(error.message)
+      setChanged(error.status === 409)
+      toast.error(error.message)
+    } finally {
+      if (!controller.signal.aborted) {
+        downloadRequest.current = null
+        setDownloading(false)
+      }
+    }
   }
   if (error) return <LoadError message={error} retry={retry} />
   if (!transcript)
@@ -211,17 +257,36 @@ function YearTranscript({ studentId, year }) {
         <Skeleton className="h-64 w-full" />
       </div>
     )
-  const seasons = [
-    ...new Set([
-      ...Object.values(RECORD_SEASONS),
-      ...transcript.records.map((record) => record.season),
-    ]),
-  ]
   return (
     <div className="space-y-6" aria-label={`Transcript for ${transcript.academicYear}`}>
-      <h3 className="font-display text-lg font-semibold">
-        Academic year {transcript.academicYear}
-      </h3>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="font-display text-lg font-semibold">
+          Academic year {transcript.academicYear}
+        </h3>
+        <Button
+          variant="outline"
+          onClick={download}
+          disabled={downloading || changed || !transcript.records.length || !transcript.revision}
+          aria-busy={downloading}
+        >
+          {downloading ? (
+            <LoaderCircle className="size-4 animate-spin" />
+          ) : (
+            <Download className="size-4" />
+          )}
+          {downloading ? 'Generating PDF…' : 'Download PDF'}
+        </Button>
+      </div>
+      {downloadError && (
+        <div role="alert" className="space-y-2 text-sm">
+          <p>{downloadError}</p>
+          {changed && (
+            <Button variant="outline" onClick={retry}>
+              Refresh transcript
+            </Button>
+          )}
+        </div>
+      )}
       <Issues issues={transcript.issues} />
       {!transcript.records.length ? (
         <EmptyState
@@ -229,25 +294,16 @@ function YearTranscript({ studentId, year }) {
           description={`No academic records were found for ${transcript.academicYear}. Select another year or refresh the year list.`}
         />
       ) : (
-        seasons.map((season) => {
-          const records = transcript.records.filter((record) => record.season === season)
-          return records.length ? (
-            <section
-              key={season}
-              aria-label={SEASON_LABELS[season] ?? season}
-              className="min-w-0 space-y-3"
-            >
-              <h4 className="font-display text-lg font-semibold">
-                {SEASON_LABELS[season] ?? season}
-              </h4>
-              <DataTable
-                columns={columns}
-                data={records}
-                searchPlaceholder={`Search ${SEASON_LABELS[season] ?? season} results`}
-              />
-            </section>
-          ) : null
-        })
+        transcriptSections(transcript).map(({ season, label, records }) => (
+          <section key={season} aria-label={label} className="min-w-0 space-y-3">
+            <h4 className="font-display text-lg font-semibold">{label}</h4>
+            <DataTable
+              columns={columns}
+              data={records}
+              searchPlaceholder={`Search ${label} results`}
+            />
+          </section>
+        ))
       )}
     </div>
   )

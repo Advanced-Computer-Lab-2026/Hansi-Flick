@@ -15,13 +15,14 @@ try {
   }
   await connectDB()
   const find = (email) => User.findOne({ email }).lean()
-  const [populated, empty, inactive, normal] = await Promise.all([
+  const [populated, empty, inactive, normal, long] = await Promise.all([
     find('req55.full@student.guc.edu.eg'),
     find('req55.empty@student.guc.edu.eg'),
     find('req55.inactive@student.guc.edu.eg'),
     User.findOne({ role: ROLES.NORMAL_STUDENT }).lean(),
+    find('req56.long@student.guc.edu.eg'),
   ])
-  if (!populated || !empty || !inactive || !normal)
+  if (!populated || !empty || !inactive || !normal || !long)
     throw new Error('Run Mohy’s --transcripts fixture command first')
   const sign = (id, expiresIn) => jwt.sign({ sub: String(id) }, env.jwtSecret, { expiresIn })
   const values = {
@@ -29,6 +30,7 @@ try {
     populatedStudentId: String(populated._id),
     emptyStudentId: String(empty._id),
     normalStudentId: String(normal._id),
+    longStudentId: String(long._id),
     expiredToken: sign(populated._id, -1),
     inactiveToken: sign(inactive._id, 600),
     deletedToken: sign(new mongoose.Types.ObjectId(), 600),

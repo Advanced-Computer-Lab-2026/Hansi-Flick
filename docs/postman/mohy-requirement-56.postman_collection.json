@@ -1,0 +1,874 @@
+{
+  "info": {
+    "name": "Mohy — Requirement 56 transcript PDFs",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Only requirement 56 and its transcript dependencies. Prepare additive fixtures with node server/seed/modules/mohy.js --transcripts, then node server/seed/modules/mohy-transcript-postman.js. Run with that temporary environment. No records are modified by this collection. PDF requests require the displayed revision; stale revisions return JSON 409."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "populatedStudentId",
+      "value": ""
+    },
+    {
+      "key": "emptyStudentId",
+      "value": ""
+    },
+    {
+      "key": "normalStudentId",
+      "value": ""
+    },
+    {
+      "key": "staffId",
+      "value": ""
+    },
+    {
+      "key": "ownStudentId",
+      "value": ""
+    },
+    {
+      "key": "expiredToken",
+      "value": ""
+    },
+    {
+      "key": "inactiveToken",
+      "value": ""
+    },
+    {
+      "key": "deletedToken",
+      "value": ""
+    },
+    {
+      "key": "latestYear",
+      "value": "2025/2026"
+    },
+    {
+      "key": "makeupYear",
+      "value": "2024/2025"
+    },
+    {
+      "key": "revision",
+      "value": ""
+    },
+    {
+      "key": "longStudentId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Log in as advisor",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/advisor"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Load displayed transcript {{populatedStudentId}}/ 2025%2F2026",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts?academicYear=2025%2F2026"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Transcript revision', () => pm.expect(pm.response.json().data.revision).to.match(/^[a-f0-9]{64}$/));",
+              "pm.collectionVariables.set('revision', pm.response.json().data.revision);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Download {{populatedStudentId}}",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts/pdf?academicYear=2025%2F2026&revision={{revision}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Real PDF content', () => { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'); pm.expect(pm.response.text().slice(0,5)).to.eql('%PDF-'); });",
+              "pm.test('Safe attachment filename', () => pm.expect(pm.response.headers.get('Content-Disposition')).to.match(/^attachment; filename=\"transcript-[A-Za-z0-9_-]+-202[45]-202[56]\\.pdf\"$/));",
+              "pm.test('No public caching', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('private, no-store')); "
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Load displayed transcript {{longStudentId}}/ 2025%2F2026",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{longStudentId}}/transcripts?academicYear=2025%2F2026"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Transcript revision', () => pm.expect(pm.response.json().data.revision).to.match(/^[a-f0-9]{64}$/));",
+              "pm.collectionVariables.set('revision', pm.response.json().data.revision);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "advisor downloads Unicode multi-page history",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{longStudentId}}/transcripts/pdf?academicYear=2025%2F2026&revision={{revision}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Real PDF content', () => { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'); pm.expect(pm.response.text().slice(0,5)).to.eql('%PDF-'); });",
+              "pm.test('Safe attachment filename', () => pm.expect(pm.response.headers.get('Content-Disposition')).to.match(/^attachment; filename=\"transcript-[A-Za-z0-9_-]+-202[45]-202[56]\\.pdf\"$/));",
+              "pm.test('No public caching', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('private, no-store')); "
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as coordinator",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/coordinator"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Load displayed transcript {{populatedStudentId}}/ 2025%2F2026",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts?academicYear=2025%2F2026"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Transcript revision', () => pm.expect(pm.response.json().data.revision).to.match(/^[a-f0-9]{64}$/));",
+              "pm.collectionVariables.set('revision', pm.response.json().data.revision);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Download {{populatedStudentId}}",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts/pdf?academicYear=2025%2F2026&revision={{revision}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Real PDF content', () => { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'); pm.expect(pm.response.text().slice(0,5)).to.eql('%PDF-'); });",
+              "pm.test('Safe attachment filename', () => pm.expect(pm.response.headers.get('Content-Disposition')).to.match(/^attachment; filename=\"transcript-[A-Za-z0-9_-]+-202[45]-202[56]\\.pdf\"$/));",
+              "pm.test('No public caching', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('private, no-store')); "
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Load displayed transcript {{longStudentId}}/ 2025%2F2026",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{longStudentId}}/transcripts?academicYear=2025%2F2026"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Transcript revision', () => pm.expect(pm.response.json().data.revision).to.match(/^[a-f0-9]{64}$/));",
+              "pm.collectionVariables.set('revision', pm.response.json().data.revision);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "coordinator downloads Unicode multi-page history",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{longStudentId}}/transcripts/pdf?academicYear=2025%2F2026&revision={{revision}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Real PDF content', () => { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'); pm.expect(pm.response.text().slice(0,5)).to.eql('%PDF-'); });",
+              "pm.test('Safe attachment filename', () => pm.expect(pm.response.headers.get('Content-Disposition')).to.match(/^attachment; filename=\"transcript-[A-Za-z0-9_-]+-202[45]-202[56]\\.pdf\"$/));",
+              "pm.test('No public caching', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('private, no-store')); "
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as advising student",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"req55.full@student.guc.edu.eg\", \"password\": \"Password123\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Load displayed transcript me/ 2025%2F2026",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/me/transcripts?academicYear=2025%2F2026"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Transcript revision', () => pm.expect(pm.response.json().data.revision).to.match(/^[a-f0-9]{64}$/));",
+              "pm.collectionVariables.set('revision', pm.response.json().data.revision);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Download me",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/me/transcripts/pdf?academicYear=2025%2F2026&revision={{revision}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Real PDF content', () => { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'); pm.expect(pm.response.text().slice(0,5)).to.eql('%PDF-'); });",
+              "pm.test('Safe attachment filename', () => pm.expect(pm.response.headers.get('Content-Disposition')).to.match(/^attachment; filename=\"transcript-[A-Za-z0-9_-]+-202[45]-202[56]\\.pdf\"$/));",
+              "pm.test('No public caching', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('private, no-store')); "
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student downloads own explicit ID",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts/pdf?academicYear=2025%2F2026&revision={{revision}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Real PDF content', () => { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'); pm.expect(pm.response.text().slice(0,5)).to.eql('%PDF-'); });",
+              "pm.test('Safe attachment filename', () => pm.expect(pm.response.headers.get('Content-Disposition')).to.match(/^attachment; filename=\"transcript-[A-Za-z0-9_-]+-202[45]-202[56]\\.pdf\"$/));",
+              "pm.test('No public caching', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('private, no-store')); "
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student cannot export another student",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{emptyStudentId}}/transcripts/pdf?academicYear=2025%2F2026&revision={{revision}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "pm.test('Error stays JSON without attachment', () => { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'); pm.expect(pm.response.headers.has('Content-Disposition')).to.eql(false); pm.expect(pm.response.json().success).to.eql(false); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as administrator",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/administrator"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "administrator cannot export transcripts",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts/pdf?academicYear=2025%2F2026&revision={{revision}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "pm.test('Error stays JSON without attachment', () => { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'); pm.expect(pm.response.headers.has('Content-Disposition')).to.eql(false); pm.expect(pm.response.json().success).to.eql(false); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as normalStudent",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/normalStudent"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "normalStudent cannot export transcripts",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts/pdf?academicYear=2025%2F2026&revision={{revision}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "pm.test('Error stays JSON without attachment', () => { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'); pm.expect(pm.response.headers.has('Content-Disposition')).to.eql(false); pm.expect(pm.response.json().success).to.eql(false); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Restore advisor session",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/advisor"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject session missing",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts/pdf?academicYear=2025%2F2026&revision={{revision}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+              "pm.test('Error stays JSON without attachment', () => { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'); pm.expect(pm.response.headers.has('Content-Disposition')).to.eql(false); pm.expect(pm.response.json().success).to.eql(false); });"
+            ]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      }
+    },
+    {
+      "name": "Reject session expiredToken",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "token={{expiredToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts/pdf?academicYear=2025%2F2026&revision={{revision}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+              "pm.test('Error stays JSON without attachment', () => { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'); pm.expect(pm.response.headers.has('Content-Disposition')).to.eql(false); pm.expect(pm.response.json().success).to.eql(false); });"
+            ]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      }
+    },
+    {
+      "name": "Reject session inactiveToken",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "token={{inactiveToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts/pdf?academicYear=2025%2F2026&revision={{revision}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "pm.test('Error stays JSON without attachment', () => { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'); pm.expect(pm.response.headers.has('Content-Disposition')).to.eql(false); pm.expect(pm.response.json().success).to.eql(false); });"
+            ]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      }
+    },
+    {
+      "name": "Reject session deletedToken",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "token={{deletedToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts/pdf?academicYear=2025%2F2026&revision={{revision}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+              "pm.test('Error stays JSON without attachment', () => { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'); pm.expect(pm.response.headers.has('Content-Disposition')).to.eql(false); pm.expect(pm.response.json().success).to.eql(false); });"
+            ]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      }
+    },
+    {
+      "name": "Reject target invalid",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/invalid/transcripts/pdf?academicYear=2025%2F2026&revision={{revision}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Error stays JSON without attachment', () => { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'); pm.expect(pm.response.headers.has('Content-Disposition')).to.eql(false); pm.expect(pm.response.json().success).to.eql(false); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject target 55ffff000000000000000002",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/55ffff000000000000000002/transcripts/pdf?academicYear=2025%2F2026&revision={{revision}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+              "pm.test('Error stays JSON without attachment', () => { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'); pm.expect(pm.response.headers.has('Content-Disposition')).to.eql(false); pm.expect(pm.response.json().success).to.eql(false); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject target {{normalStudentId}}",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{normalStudentId}}/transcripts/pdf?academicYear=2025%2F2026&revision={{revision}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+              "pm.test('Error stays JSON without attachment', () => { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'); pm.expect(pm.response.headers.has('Content-Disposition')).to.eql(false); pm.expect(pm.response.json().success).to.eql(false); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject year ",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts/pdf?academicYear=&revision={{revision}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Error stays JSON without attachment', () => { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'); pm.expect(pm.response.headers.has('Content-Disposition')).to.eql(false); pm.expect(pm.response.json().success).to.eql(false); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject year 2025",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts/pdf?academicYear=2025&revision={{revision}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Error stays JSON without attachment', () => { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'); pm.expect(pm.response.headers.has('Content-Disposition')).to.eql(false); pm.expect(pm.response.json().success).to.eql(false); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject year 2025%2F2027",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts/pdf?academicYear=2025%2F2027&revision={{revision}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Error stays JSON without attachment', () => { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'); pm.expect(pm.response.headers.has('Content-Disposition')).to.eql(false); pm.expect(pm.response.json().success).to.eql(false); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject year 2025%2F2026&academicYear=2024%2F2025",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts/pdf?academicYear=2025%2F2026&academicYear=2024%2F2025&revision={{revision}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Error stays JSON without attachment', () => { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'); pm.expect(pm.response.headers.has('Content-Disposition')).to.eql(false); pm.expect(pm.response.json().success).to.eql(false); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Missing displayed revision",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts/pdf?academicYear=2025%2F2026&revision="
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Error stays JSON without attachment', () => { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'); pm.expect(pm.response.headers.has('Content-Disposition')).to.eql(false); pm.expect(pm.response.json().success).to.eql(false); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invalid displayed revision",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts/pdf?academicYear=2025%2F2026&revision=invalid"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Error stays JSON without attachment', () => { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'); pm.expect(pm.response.headers.has('Content-Disposition')).to.eql(false); pm.expect(pm.response.json().success).to.eql(false); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Changed transcript must be refreshed",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts/pdf?academicYear=2025%2F2026&revision=0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+              "pm.test('Error stays JSON without attachment', () => { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'); pm.expect(pm.response.headers.has('Content-Disposition')).to.eql(false); pm.expect(pm.response.json().success).to.eql(false); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Load displayed transcript {{emptyStudentId}}/ 2025%2F2026",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{emptyStudentId}}/transcripts?academicYear=2025%2F2026"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Transcript revision', () => pm.expect(pm.response.json().data.revision).to.match(/^[a-f0-9]{64}$/));",
+              "pm.collectionVariables.set('revision', pm.response.json().data.revision);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Empty history cannot be exported",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{emptyStudentId}}/transcripts/pdf?academicYear=2025%2F2026&revision={{revision}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+              "pm.test('Error stays JSON without attachment', () => { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'); pm.expect(pm.response.headers.has('Content-Disposition')).to.eql(false); pm.expect(pm.response.json().success).to.eql(false); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Load displayed transcript {{populatedStudentId}}/ 2024%2F2025",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts?academicYear=2024%2F2025"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Transcript revision', () => pm.expect(pm.response.json().data.revision).to.match(/^[a-f0-9]{64}$/));",
+              "pm.collectionVariables.set('revision', pm.response.json().data.revision);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Makeup-only year download",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts/pdf?academicYear=2024%2F2025&revision={{revision}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Real PDF content', () => { pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'); pm.expect(pm.response.text().slice(0,5)).to.eql('%PDF-'); });",
+              "pm.test('Safe attachment filename', () => pm.expect(pm.response.headers.get('Content-Disposition')).to.match(/^attachment; filename=\"transcript-[A-Za-z0-9_-]+-202[45]-202[56]\\.pdf\"$/));",
+              "pm.test('No public caching', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('private, no-store')); "
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

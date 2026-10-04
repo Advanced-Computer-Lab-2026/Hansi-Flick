@@ -8,6 +8,8 @@ import {
 } from '../services/transcripts.service.js'
 import AppError from '../utils/app-error.js'
 import respond from '../utils/respond.js'
+import { generateTranscriptPdf } from '../services/transcript-pdf.service.js'
+import { transcriptFilename } from '../../client/src/pages/student-workspace/transcript-format.js'
 
 async function transcriptStudent(req) {
   const id = req.params.id === 'me' ? req.user._id : req.params.id
@@ -33,4 +35,27 @@ export async function readTranscript(req, res) {
     throw new AppError(400, 'Academic year must be consecutive years in YYYY/YYYY format')
   }
   respond.success(res, { data: await getTranscript(student, req.query.academicYear) })
+}
+
+export async function downloadTranscript(req, res) {
+  const student = await transcriptStudent(req)
+  if (!isAcademicYear(req.query.academicYear)) {
+    throw new AppError(400, 'Academic year must be consecutive years in YYYY/YYYY format')
+  }
+  if (typeof req.query.revision !== 'string' || !/^[a-f0-9]{64}$/.test(req.query.revision)) {
+    throw new AppError(400, 'Load the transcript before downloading its PDF')
+  }
+  const transcript = await getTranscript(student, req.query.academicYear)
+  if (transcript.revision !== req.query.revision) {
+    throw new AppError(409, 'The transcript has changed. Refresh it before downloading')
+  }
+  if (!transcript.records.length) {
+    throw new AppError(422, 'There are no academic records for this year to export')
+  }
+  const buffer = await generateTranscriptPdf(transcript)
+  respond.attachment(res, {
+    buffer,
+    filename: transcriptFilename(transcript),
+    contentType: 'application/pdf',
+  })
 }
