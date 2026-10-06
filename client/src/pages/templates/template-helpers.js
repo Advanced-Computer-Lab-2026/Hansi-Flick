@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { DAY_LABELS, MAJORS, PUBLICATION_STATUS, SLOT_TYPE_LABELS, SLOT_TYPES } from '@/constants'
+import { MAJORS, PUBLICATION_STATUS, SLOT_TYPE_LABELS, SLOT_TYPES } from '@/constants'
+import { describeMeeting, entryCalendarItems } from '@/pages/schedules/schedule-helpers'
 
 // Shared by the templates page, its form sheet and its dialogs (reqs 28-30).
 
@@ -8,9 +9,10 @@ export const SEMESTERS = Array.from({ length: 10 }, (_, i) => String(i + 1))
 export const SLOT_TYPE_ORDER = [SLOT_TYPES.LECTURE, SLOT_TYPES.TUTORIAL, SLOT_TYPES.LAB]
 export const NOT_CHOSEN = 'none'
 
-// "Group 2 · Monday 11:45–13:15 · C7.202"
+// "Group 1 · Saturday 08:15–09:45, H12 + Saturday 15:45–17:15, H12 (every other week)"
+// A group can meet more than once; choosing it means attending every meeting.
 export const describeSlot = (slot) =>
-  `Group ${slot.groupNumber} · ${DAY_LABELS[slot.day]} ${slot.startTime}–${slot.endTime} · ${slot.room}`
+  `Group ${slot.groupNumber} · ${slot.meetings.map(describeMeeting).join(' + ')}`
 
 export const EMPTY_TEMPLATE = {
   term: '',
@@ -48,16 +50,9 @@ export function templateToFormValues(template) {
 export const templateTitle = (template) =>
   `${template.major} semester ${template.semester} · group ${template.studyGroup}`
 
-// The template's slots in the shape WeekCalendar expects.
+// The template's meetings in the shape WeekCalendar expects (one item per meeting).
 export const templateCalendarSlots = (template) =>
-  template.entries.flatMap((entry) =>
-    entry.slots.map((slot) => ({
-      ...slot,
-      id: slot._id,
-      courseCode: entry.course.code,
-      courseName: entry.course.name,
-    })),
-  )
+  template.entries.flatMap((entry) => entryCalendarItems(entry.course, entry.slots))
 
 // The chosen courses as { offering, course, slots } using the loaded offerings.
 export function chosenCourses(courses = {}, offerings = []) {
