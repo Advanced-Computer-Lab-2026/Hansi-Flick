@@ -143,7 +143,8 @@ export const DAYS = Object.freeze({
 })
 export const DAY_ORDER = Object.freeze(Object.values(DAYS))
 
-// The five daily GUC slots, used by the weekly calendar grid. Times are "HH:mm".
+// The five daily GUC slots. Every lecture, tutorial and lab meeting is exactly one
+// of these 90-minute slots. Times are "HH:mm".
 export const TIME_SLOTS = Object.freeze([
   Object.freeze({ number: 1, startTime: '08:15', endTime: '09:45' }),
   Object.freeze({ number: 2, startTime: '10:00', endTime: '11:30' }),
@@ -152,6 +153,35 @@ export const TIME_SLOTS = Object.freeze([
   Object.freeze({ number: 5, startTime: '15:45', endTime: '17:15' }),
 ])
 export const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
+
+// How often a group's meeting happens. A lecture, tutorial or lab group can have
+// several meetings; a student who picks the group attends all of them.
+export const MEETING_FREQUENCIES = Object.freeze({
+  WEEKLY: 'weekly',
+  BIWEEKLY: 'biweekly',
+})
+
+// Curriculum sheet: "2 hours = 1 lecture or 1 tutorial or 1 lab". A weekly meeting
+// counts 2 hours and an every-other-week meeting 1, so 3 lecture hours = one weekly
+// plus one every-other-week lecture, and 1 hour = one every-other-week lecture.
+export const MEETING_HOURS = Object.freeze({
+  [MEETING_FREQUENCIES.WEEKLY]: 2,
+  [MEETING_FREQUENCIES.BIWEEKLY]: 1,
+})
+
+// Hours a group's meetings add up to.
+export const meetingHours = (meetings = []) =>
+  meetings.reduce(
+    (total, meeting) => total + MEETING_HOURS[meeting.frequency ?? MEETING_FREQUENCIES.WEEKLY],
+    0,
+  )
+
+// The meetings a course's lecture, tutorial or lab hours call for, for example
+// 4 -> { weekly: 2, biweekly: 0 } and 3 -> { weekly: 1, biweekly: 1 }.
+export const expectedMeetings = (hours) => ({
+  [MEETING_FREQUENCIES.WEEKLY]: Math.floor(hours / 2),
+  [MEETING_FREQUENCIES.BIWEEKLY]: hours % 2,
+})
 
 export const PUBLICATION_STATUS = Object.freeze({
   DRAFT: 'draft',
@@ -303,6 +333,11 @@ export const SLOT_TYPE_LABELS = Object.freeze({
   [SLOT_TYPES.LECTURE]: 'Lecture',
   [SLOT_TYPES.TUTORIAL]: 'Tutorial',
   [SLOT_TYPES.LAB]: 'Lab',
+})
+
+export const MEETING_FREQUENCY_LABELS = Object.freeze({
+  [MEETING_FREQUENCIES.WEEKLY]: 'Weekly',
+  [MEETING_FREQUENCIES.BIWEEKLY]: 'Every other week',
 })
 
 export const DAY_LABELS = Object.freeze({
