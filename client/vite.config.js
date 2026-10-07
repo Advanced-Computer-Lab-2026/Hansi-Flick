@@ -20,9 +20,7 @@ export default defineConfig(({ mode }) => {
       strictPort: true,
       // Same origin in development, so the httpOnly auth cookie just works.
       proxy: {
-        '/api': {
-          target: `http://localhost:${apiPort}`,
-        },
+        '/api': `http://localhost:${apiPort}`,
       },
     },
   }
