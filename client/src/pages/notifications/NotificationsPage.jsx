@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { BellOff } from 'lucide-react'
+import { BellOff, Loader2 } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import EmptyState from '@/components/EmptyState'
@@ -10,6 +10,10 @@ import { useNotifications } from '@/context/notification-context'
 import api, { getErrorMessage } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
+// Day first, as dates are written in Egypt: "24 Sep 2026".
+const formatDate = (value) =>
+  new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+
 // Req 5: every role sees its in-app notifications and marks them as read.
 export default function NotificationsPage() {
   const { refreshUnreadCount } = useNotifications()
@@ -17,14 +21,33 @@ export default function NotificationsPage() {
   const [notifications, setNotifications] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [hasMore, setHasMore] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
 
   useEffect(() => {
     api
       .get('/notifications')
-      .then(({ data }) => setNotifications(data.notifications))
+      .then(({ data }) => {
+        setNotifications(data.notifications)
+        setHasMore(data.hasMore)
+      })
       .catch((err) => setError(getErrorMessage(err, 'Unable to load notifications.')))
       .finally(() => setLoading(false))
   }, [])
+
+  async function loadMore() {
+    setLoadingMore(true)
+    try {
+      const before = notifications.at(-1)._id
+      const { data } = await api.get('/notifications', { params: { before } })
+      setNotifications((list) => [...list, ...data.notifications])
+      setHasMore(data.hasMore)
+    } catch (err) {
+      toast.error(getErrorMessage(err))
+    } finally {
+      setLoadingMore(false)
+    }
+  }
 
   async function openNotification(notification) {
     if (!notification.read) {
@@ -115,9 +138,7 @@ export default function NotificationsPage() {
                     )}
                     <span className="text-sm font-semibold">{n.title}</span>
                   </span>
-                  <span className="text-xs text-muted-foreground">
-                    {new Date(n.createdAt).toLocaleDateString()}
-                  </span>
+                  <span className="text-xs text-muted-foreground">{formatDate(n.createdAt)}</span>
                 </span>
                 <span className="block text-sm text-muted-foreground">{n.message}</span>
                 {n.link && (
@@ -127,6 +148,12 @@ export default function NotificationsPage() {
             </li>
           ))}
         </ul>
+      )}
+      {hasMore && (
+        <Button variant="outline" className="self-center" onClick={loadMore} disabled={loadingMore}>
+          {loadingMore && <Loader2 className="animate-spin" aria-hidden="true" />}
+          Load more
+        </Button>
       )}
     </>
   )

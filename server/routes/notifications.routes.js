@@ -7,21 +7,41 @@ import AppError from '../utils/app-error.js'
 // Owner: Nour (req 5). Mounted at /api/notifications in app.js.
 const router = Router()
 
-// GET /api/notifications - Fetch user notifications
-router.get('/', authenticate, async (req, res) => {
-  const notifications = await Notification.find({ user: req.user._id })
-    .sort({ createdAt: -1 })
-    .limit(50)
+const DEFAULT_PAGE_SIZE = 20
+const MAX_PAGE_SIZE = 50
 
-  const unreadCount = await Notification.countDocuments({
-    user: req.user._id,
-    read: false,
-  })
+// GET /api/notifications?limit=20&before=<notificationId>
+// Newest first, one page at a time. To load more, pass the last notification's _id
+// as `before`; hasMore says whether there is another page.
+router.get('/', authenticate, async (req, res) => {
+  const limit = req.query.limit === undefined ? DEFAULT_PAGE_SIZE : Number(req.query.limit)
+  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_PAGE_SIZE) {
+    throw new AppError(400, `limit must be a whole number from 1 to ${MAX_PAGE_SIZE}`)
+  }
+
+  const filter = { user: req.user._id }
+  if (req.query.before) {
+    const last = await Notification.findOne({ _id: req.query.before, user: req.user._id })
+    if (!last) throw new AppError(404, 'Notification not found')
+    // Older than the last one shown; _id breaks ties between equal times.
+    filter.$or = [
+      { createdAt: { $lt: last.createdAt } },
+      { createdAt: last.createdAt, _id: { $lt: last._id } },
+    ]
+  }
+
+  const [page, unreadCount] = await Promise.all([
+    Notification.find(filter)
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(limit + 1),
+    Notification.countDocuments({ user: req.user._id, read: false }),
+  ])
 
   return respond.success(res, {
     data: {
-      notifications,
+      notifications: page.slice(0, limit),
       unreadCount,
+      hasMore: page.length > limit,
     },
   })
 })
