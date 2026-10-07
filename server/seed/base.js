@@ -9,6 +9,7 @@ import {
   EMAIL_DOMAINS,
   GRADE_SCALE,
   MAJORS,
+  MEETING_FREQUENCIES,
   NOTIFICATION_TYPES,
   PREFERENCE_CATEGORIES,
   PUBLICATION_STATUS,
@@ -19,6 +20,7 @@ import {
   SLOT_TYPES,
   TIME_SLOTS,
   TRANSACTION_TYPES,
+  meetingHours,
 } from '../constants/index.js'
 import {
   AcademicRecord,
@@ -364,84 +366,97 @@ const INSTRUCTORS = [
 ]
 const CAPACITY = { [LECTURE]: 250, [TUTORIAL]: 25, [LAB]: 20 }
 
-// Each row: [slot type, group number, day, GUC slot 1-5]. Semester 7 groups are
-// clash-free: CSEN groups 1-3 share the lectures, and DMET group 1 takes CSEN 701
-// in tutorial group 4. Everyone has Thursday off.
+// A meeting: [day, GUC slot 1-5], weekly unless marked every other week.
+const weekly = (day, slotNumber) => [day, slotNumber, MEETING_FREQUENCIES.WEEKLY]
+const everyOtherWeek = (day, slotNumber) => [day, slotNumber, MEETING_FREQUENCIES.BIWEEKLY]
+
+// Each row: [slot type, group number, [meetings]]. A group meets as often as its
+// course's hours need (MEETING_HOURS): 2 hours = 1 weekly meeting, 3 lecture hours =
+// 1 weekly + 1 every other week, 4 hours = 2 weekly. Semester 7 groups are
+// clash-free: CSEN groups 1-3 share the lectures, and DMET group 1 takes CSEN 701 in
+// tutorial group 4. Everyone has Thursday off.
 const WINTER_SLOTS = {
+  // 3 lecture hours, 2 tutorial
   'CSEN 701': [
-    [LECTURE, 1, SAT, 1],
-    [TUTORIAL, 1, MON, 1],
-    [TUTORIAL, 2, MON, 3],
-    [TUTORIAL, 3, SAT, 3],
-    [TUTORIAL, 4, MON, 1],
+    [LECTURE, 1, [weekly(SAT, 1), everyOtherWeek(SAT, 5)]],
+    [TUTORIAL, 1, [weekly(MON, 1)]],
+    [TUTORIAL, 2, [weekly(MON, 3)]],
+    [TUTORIAL, 3, [weekly(SAT, 3)]],
+    [TUTORIAL, 4, [weekly(MON, 1)]],
   ],
+  // 2 + 2 + 2
   'DMET 502': [
-    [LECTURE, 1, SAT, 2],
-    [TUTORIAL, 1, MON, 2],
-    [TUTORIAL, 2, MON, 4],
-    [TUTORIAL, 3, SAT, 4],
-    [LAB, 1, WED, 1],
-    [LAB, 2, WED, 3],
-    [LAB, 3, TUE, 5],
+    [LECTURE, 1, [weekly(SAT, 2)]],
+    [TUTORIAL, 1, [weekly(MON, 2)]],
+    [TUTORIAL, 2, [weekly(MON, 4)]],
+    [TUTORIAL, 3, [weekly(SAT, 4)]],
+    [LAB, 1, [weekly(WED, 1)]],
+    [LAB, 2, [weekly(WED, 3)]],
+    [LAB, 3, [weekly(TUE, 5)]],
   ],
+  // 2 + 2
   'CSEN 703': [
-    [LECTURE, 1, SUN, 1],
-    [TUTORIAL, 1, TUE, 1],
-    [TUTORIAL, 2, TUE, 3],
-    [TUTORIAL, 3, SUN, 3],
+    [LECTURE, 1, [weekly(SUN, 1)]],
+    [TUTORIAL, 1, [weekly(TUE, 1)]],
+    [TUTORIAL, 2, [weekly(TUE, 3)]],
+    [TUTORIAL, 3, [weekly(SUN, 3)]],
   ],
+  // 3 lecture hours, 2 tutorial
   'CSEN 702': [
-    [LECTURE, 1, SUN, 2],
-    [TUTORIAL, 1, TUE, 2],
-    [TUTORIAL, 2, TUE, 4],
-    [TUTORIAL, 3, SUN, 4],
+    [LECTURE, 1, [weekly(SUN, 2), everyOtherWeek(SUN, 5)]],
+    [TUTORIAL, 1, [weekly(TUE, 2)]],
+    [TUTORIAL, 2, [weekly(TUE, 4)]],
+    [TUTORIAL, 3, [weekly(SUN, 4)]],
   ],
+  // 4 lab hours: two weekly labs per group
   'CSEN 704': [
-    [LAB, 1, WED, 2],
-    [LAB, 2, WED, 4],
-    [LAB, 3, WED, 5],
+    [LAB, 1, [weekly(WED, 2), weekly(TUE, 3)]],
+    [LAB, 2, [weekly(WED, 4), weekly(SAT, 3)]],
+    [LAB, 3, [weekly(WED, 5), weekly(MON, 1)]],
   ],
+  // 3 lecture hours, 2 tutorial, 2 lab
   'DMET 702': [
-    [LECTURE, 1, SAT, 2],
-    [TUTORIAL, 1, MON, 2],
-    [LAB, 1, WED, 1],
+    [LECTURE, 1, [weekly(SAT, 2), everyOtherWeek(SUN, 5)]],
+    [TUTORIAL, 1, [weekly(MON, 2)]],
+    [LAB, 1, [weekly(WED, 1)]],
   ],
   'DMET 703': [
-    [LECTURE, 1, SUN, 1],
-    [TUTORIAL, 1, TUE, 1],
+    [LECTURE, 1, [weekly(SUN, 1)]],
+    [TUTORIAL, 1, [weekly(TUE, 1)]],
   ],
   'DMET 704': [
-    [LECTURE, 1, SUN, 2],
-    [TUTORIAL, 1, TUE, 2],
+    [LECTURE, 1, [weekly(SUN, 2)]],
+    [TUTORIAL, 1, [weekly(TUE, 2)]],
   ],
-  'DMET 706': [[LAB, 1, WED, 2]],
+  // 4 lab hours
+  'DMET 706': [[LAB, 1, [weekly(WED, 2), weekly(MON, 3)]]],
 }
 
 // Unpublished winter offerings, for publish/unpublish/delete (reqs 26, 27).
 const WINTER_DRAFT_SLOTS = {
   'CSEN 501': [
-    [LECTURE, 1, THU, 1],
-    [TUTORIAL, 1, THU, 2],
+    [LECTURE, 1, [weekly(THU, 1)]],
+    [TUTORIAL, 1, [weekly(THU, 2)]],
   ],
   'CSEN 503': [
-    [LECTURE, 1, THU, 3],
-    [TUTORIAL, 1, THU, 4],
+    [LECTURE, 1, [weekly(THU, 3)]],
+    [TUTORIAL, 1, [weekly(THU, 4)]],
   ],
 }
 
 // A previous term with offerings, for the term selector (req 23).
 const SPRING_SLOTS = {
   'CSEN 602': [
-    [LECTURE, 1, SAT, 1],
-    [TUTORIAL, 1, SUN, 1],
+    [LECTURE, 1, [weekly(SAT, 1)]],
+    [TUTORIAL, 1, [weekly(SUN, 1)]],
   ],
   'CSEN 604': [
-    [LECTURE, 1, MON, 1],
-    [LAB, 1, TUE, 1],
+    [LECTURE, 1, [weekly(MON, 1)]],
+    [LAB, 1, [weekly(TUE, 1)]],
   ],
 }
 
-// Gives every slot a room no other slot uses at the same time.
+// Gives every meeting a room no other meeting of that type uses at the same time.
 function createRoomAllocator() {
   const used = new Map()
   return (termId, slotType, day, slotNumber) => {
@@ -453,6 +468,8 @@ function createRoomAllocator() {
     return `C6.${100 + index}`
   }
 }
+
+const HOURS_FIELD = { [LECTURE]: 'lectureHours', [TUTORIAL]: 'tutorialHours', [LAB]: 'labHours' }
 
 async function seedOfferings(terms, courses) {
   const roomFor = createRoomAllocator()
@@ -471,17 +488,30 @@ async function seedOfferings(terms, courses) {
         publicationStatus === PUBLICATION_STATUS.PUBLISHED ? date(term.termStart) : undefined,
     })
     const slots = await Slot.create(
-      layout.map(([slotType, groupNumber, day, slotNumber]) => ({
-        offering: offering._id,
-        term: term._id,
-        slotType,
-        groupNumber,
-        day,
-        startTime: TIME_SLOTS[slotNumber - 1].startTime,
-        endTime: TIME_SLOTS[slotNumber - 1].endTime,
-        room: roomFor(term._id, slotType, day, slotNumber),
-        maxCapacity: CAPACITY[slotType],
-      })),
+      layout.map(([slotType, groupNumber, meetingRows]) => {
+        const meetings = meetingRows.map(([day, slotNumber, frequency]) => ({
+          day,
+          startTime: TIME_SLOTS[slotNumber - 1].startTime,
+          endTime: TIME_SLOTS[slotNumber - 1].endTime,
+          room: roomFor(term._id, slotType, day, slotNumber),
+          frequency,
+        }))
+        // The seed follows the same hours rule offerings enforce.
+        const hours = course[HOURS_FIELD[slotType]]
+        if (meetingHours(meetings) !== hours) {
+          throw new Error(
+            `${code} ${slotType} group ${groupNumber}: meetings add up to ${meetingHours(meetings)} hours, the course has ${hours}`,
+          )
+        }
+        return {
+          offering: offering._id,
+          term: term._id,
+          slotType,
+          groupNumber,
+          meetings,
+          maxCapacity: CAPACITY[slotType],
+        }
+      }),
     )
     return { offering, slots }
   }

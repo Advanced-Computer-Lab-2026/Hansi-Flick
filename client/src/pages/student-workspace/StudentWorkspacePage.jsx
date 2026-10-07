@@ -1,39 +1,262 @@
+import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
+import { toast } from 'sonner'
+import DataTable from '@/components/DataTable'
 import EmptyState from '@/components/EmptyState'
 import PageHeader from '@/components/PageHeader'
+import StatusBadge from '@/components/StatusBadge'
+import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { ROLES } from '@/constants'
+import {
+  COURSE_RECORD_STATUS,
+  COURSE_RECORD_STATUS_LABELS,
+  ROLES,
+  SEASON_LABELS,
+} from '@/constants'
 import { useAuth } from '@/context/auth-context'
+import api, { getErrorMessage } from '@/lib/api'
+import StudentScheduleView from '@/pages/schedules/StudentScheduleView'
 import AcademicHistory from './AcademicHistory'
+import SchedulingPreferences from './SchedulingPreferences'
 
-// Owner: Mohy. Req 54 has narrower access than the shared workspace route.
+const columns = [
+  {
+    accessorKey: 'course.code',
+    header: 'Course code',
+    cell: ({ getValue }) => <span className="font-mono">{getValue()}</span>,
+  },
+  { accessorKey: 'course.name', header: 'Course name' },
+  { accessorKey: 'course.creditHours', header: 'Credit hours' },
+  {
+    accessorKey: 'reasons',
+    header: 'Reason',
+    cell: ({ getValue }) => (
+      <div className="flex flex-wrap gap-2">
+        {getValue().map((status) => (
+          <StatusBadge key={status} status={status} />
+        ))}
+      </div>
+    ),
+  },
+  {
+    id: 'attempts',
+    header: 'Academic record',
+    enableSorting: false,
+    accessorFn: ({ attempts }) =>
+      attempts
+        .map(
+          (attempt) =>
+            `${attempt.academicYear} ${SEASON_LABELS[attempt.season]} ${COURSE_RECORD_STATUS_LABELS[attempt.status]}`,
+        )
+        .join(', '),
+    cell: ({ row }) => (
+      <ul className="space-y-1">
+        {row.original.attempts.map((attempt) => (
+          <li key={attempt._id}>
+            {attempt.academicYear} · {SEASON_LABELS[attempt.season]} ·{' '}
+            {COURSE_RECORD_STATUS_LABELS[attempt.status]}
+            {attempt.grade != null && ` (${attempt.grade.toFixed(1)})`}
+          </li>
+        ))}
+      </ul>
+    ),
+  },
+]
+
+// Owner: Mohy. Academic history (req 54), advising preferences (req 58) and candidates (req 61), with Goda's schedule view (req 31).
 export default function StudentWorkspacePage() {
   const { id } = useParams()
   const { user } = useAuth()
-  const allowed = [ROLES.ADVISOR, ROLES.COORDINATOR].includes(user.role)
+  // Remount on navigation/role changes so another student's data is never displayed.
+  return <StudentWorkspace key={`${id}:${user.role}`} id={id} role={user.role} />
+}
+
+function StudentWorkspace({ id, role }) {
+  const allowed = [ROLES.ADVISOR, ROLES.COORDINATOR, ROLES.ADMINISTRATOR].includes(role)
+  const [student, setStudent] = useState(null)
+  const [error, setError] = useState('')
+  const [reload, setReload] = useState(0)
+  const canViewAdvisingTabs =
+    [ROLES.ADVISOR, ROLES.COORDINATOR].includes(role) && student?.role === ROLES.ADVISING_STUDENT
+
+  useEffect(() => {
+    if (!allowed) return
+    const controller = new AbortController()
+    api
+      .get(`/students/${id}/workspace`, { signal: controller.signal })
+      .then(({ data }) => {
+        if (!controller.signal.aborted) setStudent(data.student)
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return
+        const message = getErrorMessage(error, 'Could not load student workspace')
+        setError(message)
+        toast.error(message)
+      })
+    return () => controller.abort()
+  }, [id, allowed, reload])
+
+  const retry = () => {
+    setError('')
+    setReload((value) => value + 1)
+  }
+
   return (
-    <div className="space-y-8">
+    <div className="flex flex-col gap-8">
       <PageHeader
-        title="Student workspace"
+        title={student?.fullName ?? 'Student workspace'}
         breadcrumbs={
-          user.role === ROLES.ADVISOR
+          role === ROLES.ADVISOR
             ? [{ label: 'Advising students', to: '/advising-students' }]
             : [{ label: 'Students', to: '/students' }]
         }
+        meta={student && <span className="font-mono">{student.studentId}</span>}
       />
-      {allowed ? (
-        <Tabs defaultValue="history">
-          <TabsList aria-label="Student workspace">
-            <TabsTrigger value="history">Academic history</TabsTrigger>
-          </TabsList>
-          <TabsContent value="history" className="pt-5">
-            <AcademicHistory key={`${id}:${user._id}`} studentId={id} />
-          </TabsContent>
-        </Tabs>
-      ) : (
+      {!allowed ? (
         <EmptyState
-          title="Academic history access restricted"
-          description="Only Advisors and Coordinators can view another advising student’s academic history."
+          title="Access restricted"
+          description="The student workspace is available to Advisors, Coordinators and Administrators."
+        />
+      ) : error ? (
+        <div role="alert">
+          <EmptyState
+            title="Could not load workspace"
+            description={error}
+            action={
+              <Button variant="outline" onClick={retry}>
+                Try again
+              </Button>
+            }
+          />
+        </div>
+      ) : !student ? (
+        <Skeleton className="h-40 w-full" />
+      ) : role === ROLES.ADVISOR && student.role !== ROLES.ADVISING_STUDENT ? (
+        <EmptyState
+          title="Access restricted"
+          description="Advisors can view advising students’ schedules only."
+        />
+      ) : (
+        <Tabs defaultValue="schedule">
+          <TabsList
+            aria-label="Student workspace"
+            className="h-auto max-w-full flex-wrap justify-start gap-y-3"
+          >
+            <TabsTrigger value="schedule">Schedule</TabsTrigger>
+            {canViewAdvisingTabs && (
+              <>
+                <TabsTrigger value="history">Academic history</TabsTrigger>
+                <TabsTrigger value="preferences">Preferences</TabsTrigger>
+                <TabsTrigger value="mandatory-courses">Mandatory-course candidates</TabsTrigger>
+              </>
+            )}
+          </TabsList>
+          <TabsContent value="schedule" className="pt-5">
+            <StudentScheduleView studentId={id} />
+          </TabsContent>
+          {canViewAdvisingTabs && (
+            <>
+              <TabsContent value="history" className="pt-5">
+                <AcademicHistory studentId={id} />
+              </TabsContent>
+              <TabsContent value="preferences" className="pt-5">
+                <SchedulingPreferences studentId={id} />
+              </TabsContent>
+              <TabsContent value="mandatory-courses" className="pt-5">
+                <MandatoryCourses id={id} />
+              </TabsContent>
+            </>
+          )}
+        </Tabs>
+      )}
+    </div>
+  )
+}
+
+function MandatoryCourses({ id }) {
+  const [result, setResult] = useState(null)
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [reload, setReload] = useState(0)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    api
+      .get(`/students/${id}/mandatory-course-candidates`, { signal: controller.signal })
+      .then(({ data }) => {
+        if (controller.signal.aborted) return
+        setResult(data)
+        if (reload > 0) toast.success('Mandatory-course candidates refreshed')
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return
+        const message = getErrorMessage(error, 'Could not load mandatory-course candidates')
+        setError(message)
+        toast.error(message)
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false)
+      })
+    return () => controller.abort()
+  }, [id, reload])
+
+  const refresh = () => {
+    setLoading(true)
+    setError('')
+    setResult(null)
+    setReload((value) => value + 1)
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="text-sm text-muted-foreground">
+          Failed and unattended courses are mandatory unless an approved removal applies. Courses
+          with a passing academic record are excluded.
+        </p>
+        <Button variant="outline" disabled={loading} onClick={refresh}>
+          Refresh
+        </Button>
+      </div>
+      {result && !result.approvedRemovalsChecked && (
+        <p className="rounded-lg bg-warning p-3 text-sm text-warning-foreground">
+          Approved removals have not been checked. Verify any approved removals before using these
+          candidates to prepare a schedule.
+        </p>
+      )}
+      {error ? (
+        <div role="alert">
+          <EmptyState
+            title="Could not load candidates"
+            description={error}
+            action={
+              <Button variant="outline" onClick={refresh}>
+                Try again
+              </Button>
+            }
+          />
+        </div>
+      ) : (
+        <DataTable
+          columns={columns}
+          data={result?.candidates ?? []}
+          loading={loading}
+          searchPlaceholder="Search courses or academic records"
+          filters={[
+            {
+              column: 'reasons',
+              label: 'Reasons',
+              options: [COURSE_RECORD_STATUS.FAILED, COURSE_RECORD_STATUS.UNATTENDED].map(
+                (value) => ({ value, label: COURSE_RECORD_STATUS_LABELS[value] }),
+              ),
+            },
+          ]}
+          emptyState={{
+            title: 'No mandatory-course candidates',
+            description:
+              'No unresolved failed or unattended courses were found in this student’s academic records.',
+          }}
         />
       )}
     </div>

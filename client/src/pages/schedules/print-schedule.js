@@ -1,4 +1,11 @@
-import { DAY_LABELS, DAY_ORDER, SLOT_TYPE_LABELS, TIME_SLOTS } from '@/constants'
+import {
+  DAY_LABELS,
+  DAY_ORDER,
+  MEETING_FREQUENCIES,
+  MEETING_FREQUENCY_LABELS,
+  SLOT_TYPE_LABELS,
+  TIME_SLOTS,
+} from '@/constants'
 import { formatDate } from './schedule-helpers'
 
 // Req 49: opens a printable copy of a processed schedule in a new window and
@@ -24,25 +31,40 @@ const PRINT_STYLES = `
   @page { size: landscape; margin: 12mm; }
 `
 
+// One item per meeting: a group that meets twice a week prints twice.
+const meetingsOf = (schedule) =>
+  schedule.entries.flatMap((entry) =>
+    entry.slots.flatMap((s) => s.meetings.map((meeting) => ({ entry, slot: s, meeting }))),
+  )
+
+const everyOtherWeek = (meeting) =>
+  meeting.frequency === MEETING_FREQUENCIES.BIWEEKLY
+    ? ` (${MEETING_FREQUENCY_LABELS[MEETING_FREQUENCIES.BIWEEKLY].toLowerCase()})`
+    : ''
+
 function weekGrid(schedule) {
-  const classesAt = (day, slot) =>
-    schedule.entries.flatMap((entry) =>
-      entry.slots
-        .filter((s) => s.day === day && s.startTime >= slot.startTime && s.startTime < slot.endTime)
-        .map(
-          (s) =>
-            `<div><span class="code">${escapeHtml(entry.course.code)}</span><br>${escapeHtml(SLOT_TYPE_LABELS[s.slotType])} ${escapeHtml(s.groupNumber)} · ${escapeHtml(s.room)}</div>`,
-        ),
-    )
-  const busyDays = new Set(schedule.entries.flatMap((e) => e.slots.map((s) => s.day)))
+  const all = meetingsOf(schedule)
+  const classesAt = (day, timeSlot) =>
+    all
+      .filter(
+        ({ meeting }) =>
+          meeting.day === day &&
+          meeting.startTime >= timeSlot.startTime &&
+          meeting.startTime < timeSlot.endTime,
+      )
+      .map(
+        ({ entry, slot, meeting }) =>
+          `<div><span class="code">${escapeHtml(entry.course.code)}</span><br>${escapeHtml(SLOT_TYPE_LABELS[slot.slotType])} ${escapeHtml(slot.groupNumber)} · ${escapeHtml(meeting.room)}${escapeHtml(everyOtherWeek(meeting))}</div>`,
+      )
+  const busyDays = new Set(all.map(({ meeting }) => meeting.day))
   const header = DAY_ORDER.map(
     (day) => `<th>${DAY_LABELS[day]}${busyDays.has(day) ? '' : ' (off)'}</th>`,
   ).join('')
   const rows = TIME_SLOTS.map(
-    (slot) =>
-      `<tr><th>${slot.startTime}–${slot.endTime}</th>${DAY_ORDER.map(
+    (timeSlot) =>
+      `<tr><th>${timeSlot.startTime}–${timeSlot.endTime}</th>${DAY_ORDER.map(
         (day) =>
-          `<td class="${busyDays.has(day) ? '' : 'off'}">${classesAt(day, slot).join('')}</td>`,
+          `<td class="${busyDays.has(day) ? '' : 'off'}">${classesAt(day, timeSlot).join('')}</td>`,
       ).join('')}</tr>`,
   ).join('')
   return `<table><thead><tr><th>Time</th>${header}</tr></thead><tbody>${rows}</tbody></table>`
@@ -53,9 +75,11 @@ function courseList(schedule) {
     .map(
       (entry) =>
         `<tr><td class="code">${escapeHtml(entry.course.code)}</td><td>${escapeHtml(entry.course.name)}</td><td>${entry.slots
-          .map(
-            (s) =>
-              `${escapeHtml(SLOT_TYPE_LABELS[s.slotType])} ${escapeHtml(s.groupNumber)}: ${escapeHtml(DAY_LABELS[s.day])} ${escapeHtml(s.startTime)}–${escapeHtml(s.endTime)}, ${escapeHtml(s.room)}`,
+          .flatMap((s) =>
+            s.meetings.map(
+              (meeting) =>
+                `${escapeHtml(SLOT_TYPE_LABELS[s.slotType])} ${escapeHtml(s.groupNumber)}: ${escapeHtml(DAY_LABELS[meeting.day])} ${escapeHtml(meeting.startTime)}–${escapeHtml(meeting.endTime)}, ${escapeHtml(meeting.room)}${escapeHtml(everyOtherWeek(meeting))}`,
+            ),
           )
           .join('<br>')}</td><td>${escapeHtml(entry.course.creditHours)}</td></tr>`,
     )

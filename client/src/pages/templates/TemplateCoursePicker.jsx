@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { SLOT_TYPE_LABELS } from '@/constants'
+import { entryCalendarItems } from '@/pages/schedules/schedule-helpers'
 import { NOT_CHOSEN, SLOT_TYPE_ORDER, chosenCourses, describeSlot } from './template-helpers'
 
 // The courses part of the template form: tick a course, choose its lecture,
@@ -49,14 +50,7 @@ export default function TemplateCoursePicker({ form, offerings, loading, ready }
 
   const chosen = chosenCourses(courses, offerings)
   const totalHours = chosen.reduce((sum, { course }) => sum + course.creditHours, 0)
-  const previewSlots = chosen.flatMap(({ course, slots }) =>
-    slots.map((slot) => ({
-      ...slot,
-      id: slot._id,
-      courseCode: course.code,
-      courseName: course.name,
-    })),
-  )
+  const previewSlots = chosen.flatMap(({ course, slots }) => entryCalendarItems(course, slots))
 
   // Ticking a course pre-selects any slot type that has only one group.
   const toggle = (offering, included) => {
