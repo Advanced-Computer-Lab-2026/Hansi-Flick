@@ -4,6 +4,7 @@ import { Notification } from '../models/index.js'
 import respond from '../utils/respond.js'
 import AppError from '../utils/app-error.js'
 
+// Owner: Nour (req 5). Mounted at /api/notifications in app.js.
 const router = Router()
 
 // GET /api/notifications - Fetch user notifications
@@ -14,14 +15,14 @@ router.get('/', authenticate, async (req, res) => {
 
   const unreadCount = await Notification.countDocuments({
     user: req.user._id,
-    read: false
+    read: false,
   })
 
   return respond.success(res, {
     data: {
       notifications,
-      unreadCount
-    }
+      unreadCount,
+    },
   })
 })
 
@@ -29,11 +30,11 @@ router.get('/', authenticate, async (req, res) => {
 router.get('/count', authenticate, async (req, res) => {
   const unreadCount = await Notification.countDocuments({
     user: req.user._id,
-    read: false
+    read: false,
   })
 
   return respond.success(res, {
-    data: { unreadCount }
+    data: { unreadCount },
   })
 })
 
@@ -42,7 +43,7 @@ router.patch('/:id/read', authenticate, async (req, res) => {
   const notification = await Notification.findOneAndUpdate(
     { _id: req.params.id, user: req.user._id },
     { read: true, readAt: new Date() },
-    { new: true }
+    { new: true },
   )
 
   if (!notification) {
@@ -56,7 +57,7 @@ router.patch('/:id/read', authenticate, async (req, res) => {
 router.patch('/read-all', authenticate, async (req, res) => {
   await Notification.updateMany(
     { user: req.user._id, read: false },
-    { read: true, readAt: new Date() }
+    { read: true, readAt: new Date() },
   )
 
   return respond.success(res, { message: 'All notifications marked as read' })

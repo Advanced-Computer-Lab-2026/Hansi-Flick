@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Bell } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import {
@@ -9,8 +9,9 @@ import {
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu'
 import { Button } from '@/components/ui/button'
-import { useNotifications } from '@/context/notification-context.jsx'
-import api from '@/lib/api'
+import { useNotifications } from '@/context/notification-context'
+import { toast } from 'sonner'
+import api, { getErrorMessage } from '@/lib/api'
 
 export default function NotificationBell() {
   const { unreadCount, refreshUnreadCount } = useNotifications()
@@ -55,30 +56,31 @@ export default function NotificationBell() {
     try {
       await api.patch(`/notifications/${id}/read`)
       await refreshUnreadCount()
-      if (link) {
-        navigate(link)
-      } else {
-        navigate('/notifications')
-      }
+      navigate(link || '/notifications')
     } catch (error) {
-      console.error('Failed to mark notification as read:', error)
+      toast.error(getErrorMessage(error))
     }
   }
 
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative p-2 border bg-card text-muted-foreground hover:text-foreground transition-colors" aria-label="Notifications">
-          <Bell size={20} />
+        <Button
+          variant="ghost"
+          size="icon"
+          className="relative border bg-card"
+          aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+        >
+          <Bell aria-hidden="true" />
           {unreadCount > 0 && (
-            <span className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-danger text-danger-foreground text-xs font-bold">
+            <span className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-danger text-xs font-bold text-danger-foreground">
               {unreadCount > 9 ? '9+' : unreadCount}
             </span>
           )}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-80">
-        <div className="px-4 py-2 font-semibold border-b">Notifications</div>
+        <div className="border-b px-4 py-2 font-semibold">Notifications</div>
         <div className="max-h-96 overflow-y-auto">
           {loading && notifications.length === 0 ? (
             <div className="p-4 text-center text-sm text-muted-foreground">Loading...</div>
@@ -90,16 +92,14 @@ export default function NotificationBell() {
             notifications.map((n) => (
               <DropdownMenuItem
                 key={n._id}
-                className="flex flex-col items-start p-3 cursor-pointer"
+                className="flex cursor-pointer flex-col items-start p-3"
                 onClick={() => handleNotificationClick(n._id, n.link)}
               >
-                <div className="flex justify-between w-full items-start mb-1">
-                  <span className="font-medium text-sm">{n.title}</span>
-                  {!n.read && (
-                    <span className="h-2 w-2 rounded-full bg-primary" />
-                  )}
+                <div className="mb-1 flex w-full items-start justify-between">
+                  <span className="text-sm font-medium">{n.title}</span>
+                  {!n.read && <span className="h-2 w-2 rounded-full bg-primary" />}
                 </div>
-                <p className="text-xs text-muted-foreground line-clamp-2">{n.message}</p>
+                <p className="line-clamp-2 text-xs text-muted-foreground">{n.message}</p>
               </DropdownMenuItem>
             ))
           )}
