@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs'
 import { User } from '../models/index.js'
 import { ACCOUNT_STATUS } from '../constants/index.js'
-import { setAuthCookie } from '../utils/auth-cookie.js'
+import { setAuthCookie, clearAuthCookie } from '../utils/auth-cookie.js'
 import respond from '../utils/respond.js'
 import AppError from '../utils/app-error.js'
 
@@ -23,4 +23,14 @@ export async function login(req, res) {
 
   setAuthCookie(res, user)
   respond.success(res, { data: user })
+}
+
+// POST /api/auth/logout
+export async function logout(req, res) {
+  try {
+    clearAuthCookie(res)
+    respond.success(res, { message: 'Logged out successfully' })
+  } catch (err) {
+    respond.success(res, { message: 'Logged out successfully' })
+  }
 }
