@@ -1,0 +1,368 @@
+{
+  "info": {
+    "name": "Mohy \u2014 Requirement 58 scheduling preferences",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Read-only checks with development login changes; run in order with cookies enabled. Set populatedStudentId to Yasmin Tarek (58-11562), emptyStudentId to Karim Mostafa (58-13390), and normalStudentId to any normal student, using Mongo _ids. Expected values match Mohys seed module; adjust to your actual submitted data. No database reset or submission is performed. The endpoint reads the latest current-term document saved by requirement 57."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "populatedStudentId",
+      "value": ""
+    },
+    {
+      "key": "emptyStudentId",
+      "value": ""
+    },
+    {
+      "key": "normalStudentId",
+      "value": ""
+    },
+    {
+      "key": "expectedPriorities",
+      "value": "[\"desiredDaysOff\", \"avoidedTimeRanges\", \"preferredGroups\", \"preferredDays\", \"preferredTimeRanges\", \"avoidedDays\"]"
+    },
+    {
+      "key": "expectedPreferredRangeCount",
+      "value": "2"
+    }
+  ],
+  "item": [
+    {
+      "name": "Log in as advisor (development only)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/advisor"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Advisor reads all submitted preferences",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/preferences"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"populatedStudentId\") || \"\")) throw new Error(\"Set populatedStudentId to an existing MongoDB _id\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test(\"Standard response and term\", () => { pm.expect(body.success).to.eql(true); pm.expect(body.data.term._id).to.be.a(\"string\"); pm.expect(body.data.term.academicYear).to.be.a(\"string\"); });",
+              "const preference = body.data.preference;",
+              "pm.test(\"Submitted fields\", () => { pm.expect(preference.preferredDays).to.be.an(\"array\"); pm.expect(preference.avoidedDays).to.be.an(\"array\"); pm.expect(preference.desiredDaysOff).to.be.an(\"array\"); pm.expect(preference.preferredTimeRanges).to.be.an(\"array\"); pm.expect(preference.avoidedTimeRanges).to.be.an(\"array\"); pm.expect(preference.preferredGroups).to.be.an(\"array\"); pm.expect(preference.priorities).to.be.an(\"array\"); pm.expect(preference.note).to.be.a(\"string\"); });",
+              "pm.test(\"Priority order is preserved\", () => { pm.expect(preference.priorities).to.eql(JSON.parse(pm.collectionVariables.get(\"expectedPriorities\"))); });",
+              "pm.test(\"Last update timestamp\", () => { pm.expect(preference.updatedAt).to.be.a(\"string\"); pm.expect(Number.isNaN(Date.parse(preference.updatedAt))).to.eql(false); });",
+              "pm.test(\"All preferred ranges retained\", () => { pm.expect(preference.preferredTimeRanges.length).to.eql(Number(pm.collectionVariables.get(\"expectedPreferredRangeCount\"))); preference.preferredTimeRanges.forEach(range => { pm.expect(range.startTime).to.match(/^\\d{2}:\\d{2}$/); pm.expect(range.endTime).to.match(/^\\d{2}:\\d{2}$/); }); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "No preferences is a valid empty state",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{emptyStudentId}}/preferences"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"emptyStudentId\") || \"\")) throw new Error(\"Set emptyStudentId to an existing MongoDB _id\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test(\"Standard response and term\", () => { pm.expect(body.success).to.eql(true); pm.expect(body.data.term._id).to.be.a(\"string\"); pm.expect(body.data.term.academicYear).to.be.a(\"string\"); });",
+              "pm.test(\"No submission\", () => pm.expect(body.data.preference).to.eql(null));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Malformed student ID",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/invalid/preferences"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Normal student is not an advising target",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{normalStudentId}}/preferences"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"normalStudentId\") || \"\")) throw new Error(\"Set normalStudentId to an existing MongoDB _id\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as coordinator (development only)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/coordinator"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Coordinator reads submitted preferences",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/preferences"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"populatedStudentId\") || \"\")) throw new Error(\"Set populatedStudentId to an existing MongoDB _id\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test(\"Standard response and term\", () => { pm.expect(body.success).to.eql(true); pm.expect(body.data.term._id).to.be.a(\"string\"); pm.expect(body.data.term.academicYear).to.be.a(\"string\"); });",
+              "const preference = body.data.preference;",
+              "pm.test(\"Submitted fields\", () => { pm.expect(preference.preferredDays).to.be.an(\"array\"); pm.expect(preference.avoidedDays).to.be.an(\"array\"); pm.expect(preference.desiredDaysOff).to.be.an(\"array\"); pm.expect(preference.preferredTimeRanges).to.be.an(\"array\"); pm.expect(preference.avoidedTimeRanges).to.be.an(\"array\"); pm.expect(preference.preferredGroups).to.be.an(\"array\"); pm.expect(preference.priorities).to.be.an(\"array\"); pm.expect(preference.note).to.be.a(\"string\"); });",
+              "pm.test(\"Priority order is preserved\", () => { pm.expect(preference.priorities).to.eql(JSON.parse(pm.collectionVariables.get(\"expectedPriorities\"))); });",
+              "pm.test(\"Last update timestamp\", () => { pm.expect(preference.updatedAt).to.be.a(\"string\"); pm.expect(Number.isNaN(Date.parse(preference.updatedAt))).to.eql(false); });",
+              "pm.test(\"All preferred ranges retained\", () => { pm.expect(preference.preferredTimeRanges.length).to.eql(Number(pm.collectionVariables.get(\"expectedPreferredRangeCount\"))); preference.preferredTimeRanges.forEach(range => { pm.expect(range.startTime).to.match(/^\\d{2}:\\d{2}$/); pm.expect(range.endTime).to.match(/^\\d{2}:\\d{2}$/); }); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as administrator (development only)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/administrator"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "administrator cannot read workspace preferences",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/preferences"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"populatedStudentId\") || \"\")) throw new Error(\"Set populatedStudentId to an existing MongoDB _id\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "const body = pm.response.json();",
+              "pm.test(\"No data disclosed\", () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property(\"data\"); pm.expect(body.errors).to.be.an(\"array\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as normalStudent (development only)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/normalStudent"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "normalStudent cannot read workspace preferences",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/preferences"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"populatedStudentId\") || \"\")) throw new Error(\"Set populatedStudentId to an existing MongoDB _id\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "const body = pm.response.json();",
+              "pm.test(\"No data disclosed\", () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property(\"data\"); pm.expect(body.errors).to.be.an(\"array\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as advisingStudent (development only)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/advisingStudent"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "advisingStudent cannot read workspace preferences",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/preferences"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"populatedStudentId\") || \"\")) throw new Error(\"Set populatedStudentId to an existing MongoDB _id\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "const body = pm.response.json();",
+              "pm.test(\"No data disclosed\", () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property(\"data\"); pm.expect(body.errors).to.be.an(\"array\"); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
