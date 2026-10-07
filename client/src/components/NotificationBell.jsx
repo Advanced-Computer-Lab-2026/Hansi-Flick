@@ -73,7 +73,7 @@ export default function NotificationBell() {
         >
           <Bell aria-hidden="true" />
           {unreadCount > 0 && (
-            <span className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-danger text-xs font-bold text-danger-foreground">
+            <span className="absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full bg-danger text-xs font-bold text-danger-foreground ring-2 ring-background">
               {unreadCount > 9 ? '9+' : unreadCount}
             </span>
           )}
