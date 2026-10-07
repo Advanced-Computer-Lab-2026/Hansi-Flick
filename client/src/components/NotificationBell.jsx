@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Bell } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import {
@@ -20,37 +20,20 @@ export default function NotificationBell() {
   const [loading, setLoading] = useState(false)
   const [open, setOpen] = useState(false)
 
-  async function fetchRecent() {
+  // Load the latest few only when the dropdown opens, so they're always current.
+  async function handleOpenChange(nextOpen) {
+    setOpen(nextOpen)
+    if (!nextOpen) return
+    setLoading(true)
     try {
-      setLoading(true)
-      const response = await api.get('/notifications')
-      if (response && response.data) {
-        setNotifications(response.data.notifications.slice(0, 5))
-      }
+      const { data } = await api.get('/notifications', { params: { limit: 5 } })
+      setNotifications(data.notifications)
     } catch (error) {
-      console.error('Failed to fetch recent notifications:', error)
+      toast.error(getErrorMessage(error))
     } finally {
       setLoading(false)
     }
   }
-
-  // Fetch notifications when the dropdown is opened to ensure data is current
-  useEffect(() => {
-    if (open) {
-      const update = async () => {
-        await fetchRecent()
-      }
-      update()
-    }
-  }, [open])
-
-  // Also refresh the list whenever the global unreadCount changes
-  useEffect(() => {
-    const update = async () => {
-      await fetchRecent()
-    }
-    update()
-  }, [unreadCount])
 
   const handleNotificationClick = async (id, link) => {
     try {
@@ -63,7 +46,7 @@ export default function NotificationBell() {
   }
 
   return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
+    <DropdownMenu open={open} onOpenChange={handleOpenChange}>
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
@@ -109,7 +92,7 @@ export default function NotificationBell() {
           className="justify-center text-xs font-medium text-primary"
           onClick={() => navigate('/notifications')}
         >
-          View All Notifications
+          View all notifications
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
