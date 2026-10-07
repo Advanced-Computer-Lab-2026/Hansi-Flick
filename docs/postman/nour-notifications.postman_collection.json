@@ -1,0 +1,278 @@
+{
+  "info": {
+    "name": "Nour - Notifications (req 5)",
+    "description": "Run with the API on port 5001 after `npm run seed`. It marks notifications as read, so seed again before re-running.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "firstId",
+      "value": ""
+    },
+    {
+      "key": "unreadBefore",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Logged out: no notifications",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/notifications"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  pm.test(\"Needs login\", () => pm.response.to.have.status(401))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as a normal student (development only)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/dev/login-as/normalStudent"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  pm.test(\"Logged in\", () => pm.response.to.have.status(200))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "First page, one per page",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/notifications?limit=1"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  const { data } = pm.response.json()",
+              "  pm.test(\"One notification, more to load\", () => {",
+              "    pm.response.to.have.status(200)",
+              "    pm.expect(data.notifications).to.have.length(1)",
+              "    pm.expect(data.hasMore).to.eql(true)",
+              "  })",
+              "  pm.test(\"Has title, message, read flag and date\", () => {",
+              "    const [n] = data.notifications",
+              "    pm.expect(n).to.include.keys(\"_id\", \"title\", \"message\", \"read\", \"createdAt\")",
+              "  })",
+              "  pm.collectionVariables.set(\"firstId\", data.notifications[0]._id)",
+              "  pm.collectionVariables.set(\"unreadBefore\", data.unreadCount)",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Next page (load more)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/notifications?limit=1&before={{firstId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  const { data } = pm.response.json()",
+              "  pm.test(\"The next, older notification\", () => {",
+              "    pm.response.to.have.status(200)",
+              "    pm.expect(data.notifications).to.have.length(1)",
+              "    pm.expect(data.notifications[0]._id).to.not.eql(pm.collectionVariables.get(\"firstId\"))",
+              "  })",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bad page size is rejected",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/notifications?limit=0"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  pm.test(\"400 with a message\", () => {",
+              "    pm.response.to.have.status(400)",
+              "    pm.expect(pm.response.json().success).to.eql(false)",
+              "  })",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unread count",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/notifications/count"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  pm.test(\"Matches the list\", () => {",
+              "    pm.response.to.have.status(200)",
+              "    pm.expect(pm.response.json().data.unreadCount).to.eql(Number(pm.collectionVariables.get(\"unreadBefore\")))",
+              "  })",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Mark one as read",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/notifications/{{firstId}}/read"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  pm.test(\"Now read, with the time\", () => {",
+              "    pm.response.to.have.status(200)",
+              "    const { data } = pm.response.json()",
+              "    pm.expect(data.read).to.eql(true)",
+              "    pm.expect(data.readAt).to.be.a(\"string\")",
+              "  })",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Mark with an invalid id",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/notifications/not-an-id/read"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  pm.test(\"400, not a crash\", () => pm.response.to.have.status(400))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Mark all as read",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/notifications/read-all"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  pm.test(\"Done\", () => pm.response.to.have.status(200))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unread count after mark all",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/notifications/count"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  pm.test(\"Zero unread\", () => pm.expect(pm.response.json().data.unreadCount).to.eql(0))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as an advisor (development only)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/dev/login-as/advisor"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  pm.test(\"Logged in\", () => pm.response.to.have.status(200))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Another user's notification",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/notifications/{{firstId}}/read"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  pm.test(\"Not found: users only see their own\", () => pm.response.to.have.status(404))",
+              "}"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
