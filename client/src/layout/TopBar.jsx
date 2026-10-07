@@ -1,5 +1,5 @@
 import { Fragment } from 'react'
-import { Bell, LogOut, Menu, Search, UserRound } from 'lucide-react'
+import { LogOut, Menu, Search, UserRound } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { DevRoleMenu } from '@/components/dev/DevRoleSwitcher'
@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useAuth } from '@/context/auth-context'
 import { useBreadcrumbs } from './breadcrumbs-context'
+import NotificationBell from '@/components/NotificationBell'
 
 export default function TopBar({ onOpenPalette, onOpenMenu }) {
   const { user, logout } = useAuth()
@@ -83,17 +84,7 @@ export default function TopBar({ onOpenPalette, onOpenMenu }) {
           </span>
           <kbd className="rounded-sm border px-1.5 font-mono text-xs">Ctrl K</kbd>
         </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="border bg-card"
-          aria-label="Notifications"
-          asChild
-        >
-          <Link to="/notifications">
-            <Bell aria-hidden="true" />
-          </Link>
-        </Button>
+        <NotificationBell />
         <ThemeToggle />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
