@@ -1,6 +1,7 @@
 import mongoose from 'mongoose'
 import {
   ACCOUNT_STATUS,
+  DAY_LABELS,
   MAJORS,
   PUBLICATION_STATUS,
   ROLES,
@@ -37,17 +38,22 @@ const requiredSlotTypes = (course) =>
     .filter(([, hours]) => hours > 0)
     .map(([type]) => type)
 
-// Two slots clash when they share a day and their times overlap ("HH:mm" strings).
+// Two meetings clash when they share a day and their times overlap ("HH:mm"
+// strings). Every-other-week meetings count too: we don't track which weeks.
 const overlaps = (a, b) => a.day === b.day && a.startTime < b.endTime && b.startTime < a.endTime
 
 const describeSlot = (code, slot) =>
   `${code} ${SLOT_TYPE_LABELS[slot.slotType].toLowerCase()} ${slot.groupNumber}`
 
+// "CSEN 704 lab 1 (Tuesday 11:45)": which meeting of a group, for clash messages.
+const describeMeeting = (code, slot, meeting) =>
+  `${describeSlot(code, slot)} (${DAY_LABELS[meeting.day]} ${meeting.startTime})`
+
 const populateTemplate = (query) =>
   query
     .populate('term', 'academicYear season')
     .populate('entries.course', 'code name creditHours')
-    .populate('entries.slots', 'slotType groupNumber day startTime endTime room')
+    .populate('entries.slots', 'slotType groupNumber meetings')
 
 // ---------------------------------------------------------------------------
 // Validation
@@ -158,12 +164,18 @@ export async function resolveEntries(entries, { term, major, semester, requireCo
     }
   })
 
-  for (let i = 0; i < chosen.length; i += 1) {
-    for (let j = i + 1; j < chosen.length; j += 1) {
-      if (overlaps(chosen[i].slot, chosen[j].slot)) {
+  // Every meeting of every chosen group against every meeting of the others; a
+  // group's own meetings are already kept apart by the Slot model.
+  const meetings = chosen.flatMap(({ code, slot }) =>
+    slot.meetings.map((meeting) => ({ code, slot, meeting })),
+  )
+  for (let i = 0; i < meetings.length; i += 1) {
+    for (let j = i + 1; j < meetings.length; j += 1) {
+      const [a, b] = [meetings[i], meetings[j]]
+      if (a.slot !== b.slot && overlaps(a.meeting, b.meeting)) {
         throw new AppError(
           400,
-          `${describeSlot(chosen[i].code, chosen[i].slot)} clashes with ${describeSlot(chosen[j].code, chosen[j].slot)}`,
+          `${describeMeeting(a.code, a.slot, a.meeting)} clashes with ${describeMeeting(b.code, b.slot, b.meeting)}`,
         )
       }
     }
@@ -199,7 +211,7 @@ export async function getEligibleOfferings({ term, major, semester }) {
     .lean()
 
   const slots = await Slot.find({ offering: { $in: offerings.map((o) => o._id) } })
-    .select('offering slotType groupNumber day startTime endTime room')
+    .select('offering slotType groupNumber meetings')
     .sort({ slotType: 1, groupNumber: 1 })
     .lean()
 

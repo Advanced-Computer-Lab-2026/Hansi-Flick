@@ -37,6 +37,6 @@ CSEN 999,Example elective,3,elective,MET,CSEN;DMET,,winter;spring,
 
 ## Verification
 
-Import `catalogue.postman_collection.json` into Postman and run the collection in order against your own development database. It logs in using the development role endpoint, creates a uniquely named test course, tests CRUD, verifies preview and invalid imports do not write, repeats an import without duplication, and deletes the test course. Do not run it against the evaluation database.
+Import `docs/postman/catalogue.postman_collection.json` into Postman and run the collection in order against your own development database. It logs in using the development role endpoint, creates a uniquely named test course, tests CRUD, verifies preview and invalid imports do not write, repeats an import without duplication, and deletes the test course. Do not run it against the evaluation database.
 
 Run `npm run lint` and `npm run build -w client`. Extra demo seed courses are in `server/seed/modules/7amo.js`; use the team's normal seed command only when intending to reset your own database.

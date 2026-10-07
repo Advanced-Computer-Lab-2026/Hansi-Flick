@@ -5,7 +5,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { DAY_LABELS, SLOT_TYPE_LABELS, SLOT_TYPES } from '@/constants'
+import { DAY_LABELS, MEETING_FREQUENCY_LABELS, SLOT_TYPE_LABELS, SLOT_TYPES } from '@/constants'
 
 const COMPONENTS = [
   [SLOT_TYPES.LECTURE, 'lectureHours'],
@@ -13,21 +13,31 @@ const COMPONENTS = [
   [SLOT_TYPES.LAB, 'labHours'],
 ]
 
-// One registered course's assigned lecture, tutorial and lab details (req 33).
-// A component the course needs but the schedule lacks shows as not assigned.
+// One registered course's assigned lecture, tutorial and lab details (req 33): a row
+// per meeting, so a group that meets twice a week shows both. A component the
+// course needs but the schedule lacks shows as not assigned.
 export default function CourseDetailsDialog({ entry, onOpenChange }) {
   const course = entry?.course
   const rows = course
     ? COMPONENTS.flatMap(([type, hoursField]) => {
         const slots = entry.slots.filter((slot) => slot.slotType === type)
-        if (slots.length) return slots.map((slot) => ({ type, slot }))
-        return course[hoursField] > 0 ? [{ type, slot: null }] : []
+        if (slots.length) {
+          return slots.flatMap((slot) =>
+            slot.meetings.map((meeting, index) => ({
+              key: `${slot._id}-${index}`,
+              type,
+              slot,
+              meeting,
+            })),
+          )
+        }
+        return course[hoursField] > 0 ? [{ key: type, type, slot: null }] : []
       })
     : []
 
   return (
     <Dialog open={Boolean(entry)} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="sm:max-w-3xl">
         {course && (
           <>
             <DialogHeader>
@@ -43,7 +53,7 @@ export default function CourseDetailsDialog({ entry, onOpenChange }) {
             <table className="w-full border-t border-foreground text-sm">
               <thead>
                 <tr className="border-b">
-                  {['Type', 'Group', 'Day', 'Time', 'Room'].map((heading) => (
+                  {['Type', 'Group', 'Day', 'Time', 'Room', 'How often'].map((heading) => (
                     <th
                       key={heading}
                       scope="col"
@@ -55,20 +65,21 @@ export default function CourseDetailsDialog({ entry, onOpenChange }) {
                 </tr>
               </thead>
               <tbody>
-                {rows.map(({ type, slot }) => (
-                  <tr key={slot?._id ?? type} className="border-b">
+                {rows.map(({ key, type, slot, meeting }) => (
+                  <tr key={key} className="border-b">
                     <td className="py-3 pr-4">{SLOT_TYPE_LABELS[type]}</td>
                     {slot ? (
                       <>
                         <td className="py-3 pr-4 font-mono">{slot.groupNumber}</td>
-                        <td className="py-3 pr-4">{DAY_LABELS[slot.day]}</td>
+                        <td className="py-3 pr-4">{DAY_LABELS[meeting.day]}</td>
                         <td className="py-3 pr-4 font-mono">
-                          {slot.startTime}–{slot.endTime}
+                          {meeting.startTime}–{meeting.endTime}
                         </td>
-                        <td className="py-3 font-mono">{slot.room}</td>
+                        <td className="py-3 pr-4 font-mono">{meeting.room}</td>
+                        <td className="py-3">{MEETING_FREQUENCY_LABELS[meeting.frequency]}</td>
                       </>
                     ) : (
-                      <td colSpan={4} className="py-3 text-warning-foreground">
+                      <td colSpan={5} className="py-3 text-warning-foreground">
                         Not assigned yet
                       </td>
                     )}

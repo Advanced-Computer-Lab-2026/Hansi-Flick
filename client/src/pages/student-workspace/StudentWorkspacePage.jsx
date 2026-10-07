@@ -1,17 +1,70 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
 import { toast } from 'sonner'
+import DataTable from '@/components/DataTable'
 import EmptyState from '@/components/EmptyState'
 import PageHeader from '@/components/PageHeader'
+import StatusBadge from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { ROLES } from '@/constants'
+import {
+  COURSE_RECORD_STATUS,
+  COURSE_RECORD_STATUS_LABELS,
+  ROLES,
+  SEASON_LABELS,
+} from '@/constants'
 import { useAuth } from '@/context/auth-context'
 import api, { getErrorMessage } from '@/lib/api'
+import StudentScheduleView from '@/pages/schedules/StudentScheduleView'
+import SchedulingPreferences from './SchedulingPreferences'
 import Transcript from './Transcript'
 
-// Owner: Mohy. Requirement 55: transcripts for advising students.
+const columns = [
+  {
+    accessorKey: 'course.code',
+    header: 'Course code',
+    cell: ({ getValue }) => <span className="font-mono">{getValue()}</span>,
+  },
+  { accessorKey: 'course.name', header: 'Course name' },
+  { accessorKey: 'course.creditHours', header: 'Credit hours' },
+  {
+    accessorKey: 'reasons',
+    header: 'Reason',
+    cell: ({ getValue }) => (
+      <div className="flex flex-wrap gap-2">
+        {getValue().map((status) => (
+          <StatusBadge key={status} status={status} />
+        ))}
+      </div>
+    ),
+  },
+  {
+    id: 'attempts',
+    header: 'Academic record',
+    enableSorting: false,
+    accessorFn: ({ attempts }) =>
+      attempts
+        .map(
+          (attempt) =>
+            `${attempt.academicYear} ${SEASON_LABELS[attempt.season]} ${COURSE_RECORD_STATUS_LABELS[attempt.status]}`,
+        )
+        .join(', '),
+    cell: ({ row }) => (
+      <ul className="space-y-1">
+        {row.original.attempts.map((attempt) => (
+          <li key={attempt._id}>
+            {attempt.academicYear} · {SEASON_LABELS[attempt.season]} ·{' '}
+            {COURSE_RECORD_STATUS_LABELS[attempt.status]}
+            {attempt.grade != null && ` (${attempt.grade.toFixed(1)})`}
+          </li>
+        ))}
+      </ul>
+    ),
+  },
+]
+
+// Owner: Mohy. Advising preferences (req 58), candidates (req 61) and transcripts (req 55), with Goda's schedule view (req 31).
 export default function StudentWorkspacePage() {
   const { id } = useParams()
   const { user } = useAuth()
@@ -24,16 +77,16 @@ function StudentWorkspace({ id, role }) {
   const [student, setStudent] = useState(null)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
-  const canViewTranscript =
+  const canViewAdvisingTabs =
     [ROLES.ADVISOR, ROLES.COORDINATOR].includes(role) && student?.role === ROLES.ADVISING_STUDENT
 
   useEffect(() => {
     if (!allowed) return
     const controller = new AbortController()
     api
-      .get(`/students/${id}`, { signal: controller.signal })
+      .get(`/students/${id}/workspace`, { signal: controller.signal })
       .then(({ data }) => {
-        if (!controller.signal.aborted) setStudent(data)
+        if (!controller.signal.aborted) setStudent(data.student)
       })
       .catch((error) => {
         if (controller.signal.aborted) return
@@ -79,20 +132,132 @@ function StudentWorkspace({ id, role }) {
         </div>
       ) : !student ? (
         <Skeleton className="h-40 w-full" />
-      ) : !canViewTranscript ? (
+      ) : role === ROLES.ADVISOR && student.role !== ROLES.ADVISING_STUDENT ? (
         <EmptyState
-          title="Transcript unavailable"
-          description="Transcripts are available to Advisors and Coordinators for advising students."
+          title="Access restricted"
+          description="Advisors can view advising students’ schedules only."
         />
       ) : (
-        <Tabs defaultValue="transcript">
-          <TabsList aria-label="Student workspace">
-            <TabsTrigger value="transcript">Transcript</TabsTrigger>
+        <Tabs defaultValue="schedule">
+          <TabsList
+            aria-label="Student workspace"
+            className="h-auto max-w-full flex-wrap justify-start gap-y-3"
+          >
+            <TabsTrigger value="schedule">Schedule</TabsTrigger>
+            {canViewAdvisingTabs && (
+              <>
+                <TabsTrigger value="preferences">Preferences</TabsTrigger>
+                <TabsTrigger value="mandatory-courses">Mandatory-course candidates</TabsTrigger>
+                <TabsTrigger value="transcript">Transcript</TabsTrigger>
+              </>
+            )}
           </TabsList>
-          <TabsContent value="transcript" className="pt-5">
-            <Transcript studentId={id} />
+          <TabsContent value="schedule" className="pt-5">
+            <StudentScheduleView studentId={id} />
           </TabsContent>
+          {canViewAdvisingTabs && (
+            <>
+              <TabsContent value="preferences" className="pt-5">
+                <SchedulingPreferences studentId={id} />
+              </TabsContent>
+              <TabsContent value="mandatory-courses" className="pt-5">
+                <MandatoryCourses id={id} />
+              </TabsContent>
+              <TabsContent value="transcript" className="pt-5">
+                <Transcript studentId={id} />
+              </TabsContent>
+            </>
+          )}
         </Tabs>
+      )}
+    </div>
+  )
+}
+
+function MandatoryCourses({ id }) {
+  const [result, setResult] = useState(null)
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [reload, setReload] = useState(0)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    api
+      .get(`/students/${id}/mandatory-course-candidates`, { signal: controller.signal })
+      .then(({ data }) => {
+        if (controller.signal.aborted) return
+        setResult(data)
+        if (reload > 0) toast.success('Mandatory-course candidates refreshed')
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return
+        const message = getErrorMessage(error, 'Could not load mandatory-course candidates')
+        setError(message)
+        toast.error(message)
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false)
+      })
+    return () => controller.abort()
+  }, [id, reload])
+
+  const refresh = () => {
+    setLoading(true)
+    setError('')
+    setResult(null)
+    setReload((value) => value + 1)
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="text-sm text-muted-foreground">
+          Failed and unattended courses are mandatory unless an approved removal applies. Courses
+          with a passing academic record are excluded.
+        </p>
+        <Button variant="outline" disabled={loading} onClick={refresh}>
+          Refresh
+        </Button>
+      </div>
+      {result && !result.approvedRemovalsChecked && (
+        <p className="rounded-lg bg-warning p-3 text-sm text-warning-foreground">
+          Approved removals have not been checked. Verify any approved removals before using these
+          candidates to prepare a schedule.
+        </p>
+      )}
+      {error ? (
+        <div role="alert">
+          <EmptyState
+            title="Could not load candidates"
+            description={error}
+            action={
+              <Button variant="outline" onClick={refresh}>
+                Try again
+              </Button>
+            }
+          />
+        </div>
+      ) : (
+        <DataTable
+          columns={columns}
+          data={result?.candidates ?? []}
+          loading={loading}
+          searchPlaceholder="Search courses or academic records"
+          filters={[
+            {
+              column: 'reasons',
+              label: 'Reasons',
+              options: [COURSE_RECORD_STATUS.FAILED, COURSE_RECORD_STATUS.UNATTENDED].map(
+                (value) => ({ value, label: COURSE_RECORD_STATUS_LABELS[value] }),
+              ),
+            },
+          ]}
+          emptyState={{
+            title: 'No mandatory-course candidates',
+            description:
+              'No unresolved failed or unattended courses were found in this student’s academic records.',
+          }}
+        />
       )}
     </div>
   )

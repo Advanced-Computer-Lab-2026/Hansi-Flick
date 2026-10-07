@@ -1,0 +1,600 @@
+{
+  "info": {
+    "name": "Mohy — Requirement 61 mandatory-course candidates",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Read-only checks; no seeding. Run in order with Postman cookies enabled. Set Mongo _id variables from existing data: failedStudentId = Ahmed Hossam (58-12034), unattendedStudentId = Yasmin Tarek (58-11562, assigned to another advisor), emptyStudentId = Karim Mostafa (58-13390), normalStudentId = any normal student. Adjust expected course variables if your data differs. Login requests change the session only. Approved-removal integration awaits its data contract."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "failedStudentId",
+      "value": ""
+    },
+    {
+      "key": "unattendedStudentId",
+      "value": ""
+    },
+    {
+      "key": "emptyStudentId",
+      "value": ""
+    },
+    {
+      "key": "normalStudentId",
+      "value": ""
+    },
+    {
+      "key": "expectedFailedCodes",
+      "value": "CSEN 601,CSEN 604"
+    },
+    {
+      "key": "expectedUnattendedCodes",
+      "value": "DMET 601,MNGT 601"
+    },
+    {
+      "key": "passedRetakeCode",
+      "value": "MATH 203"
+    }
+  ],
+  "item": [
+    {
+      "name": "Log in as advisor (development only)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/advisor"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Normal student workspace lookup",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{normalStudentId}}/workspace"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get('normalStudentId') || '')) throw new Error('Set normalStudentId to an existing MongoDB _id');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Student role is available before loading advising tabs', () => {",
+              " pm.expect(body.success).to.eql(true);",
+              " pm.expect(body.data.student.role).to.eql('normalStudent');",
+              " pm.expect(body.data.student.fullName).to.be.a('string');",
+              " pm.expect(body.data.student.studentId).to.be.a('string');",
+              " pm.expect(Object.keys(body.data.student).sort()).to.eql(['_id', 'fullName', 'role', 'studentId']);",
+              " pm.expect(body.data).not.to.have.property('candidates');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Advising student workspace lookup",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{failedStudentId}}/workspace"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get('failedStudentId') || '')) throw new Error('Set failedStudentId to an existing MongoDB _id');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Student role is available before loading advising tabs', () => {",
+              " pm.expect(body.success).to.eql(true);",
+              " pm.expect(body.data.student.role).to.eql('advisingStudent');",
+              " pm.expect(body.data.student.fullName).to.be.a('string');",
+              " pm.expect(body.data.student.studentId).to.be.a('string');",
+              " pm.expect(Object.keys(body.data.student).sort()).to.eql(['_id', 'fullName', 'role', 'studentId']);",
+              " pm.expect(body.data).not.to.have.property('candidates');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Failed candidates and passed-retake exclusion",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{failedStudentId}}/mandatory-course-candidates"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get('failedStudentId') || '')) throw new Error('Set failedStudentId to an existing MongoDB _id');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Standard response', () => { pm.expect(body.success).to.eql(true); pm.expect(body).to.have.property('data'); });",
+              "pm.test('Unique courses with failed or unattended evidence', () => {",
+              " const rows = body.data.candidates;",
+              " pm.expect(rows).to.be.an('array');",
+              " pm.expect(new Set(rows.map(row => row.course._id)).size).to.eql(rows.length);",
+              " rows.forEach(row => {",
+              "  pm.expect(row.course.code).to.be.a('string');",
+              "  pm.expect(row.course.name).to.be.a('string');",
+              "  pm.expect(row.course.creditHours).to.be.a('number');",
+              "  pm.expect(row.reasons.length).to.be.above(0);",
+              "  row.reasons.forEach(reason => pm.expect(['failed', 'unattended']).to.include(reason));",
+              "  pm.expect(row.attempts.length).to.be.above(0);",
+              "  row.attempts.forEach(attempt => pm.expect(['failed', 'unattended']).to.include(attempt.status));",
+              " });",
+              "});",
+              "pm.test('Exact failed courses; passed retake excluded', () => {",
+              " const codes = body.data.candidates.map(row => row.course.code).sort();",
+              " const expected = pm.collectionVariables.get('expectedFailedCodes').split(',').map(code => code.trim()).sort();",
+              " pm.expect(codes).to.eql(expected);",
+              " pm.expect(codes).not.to.include(pm.collectionVariables.get('passedRetakeCode'));",
+              " body.data.candidates.forEach(row => pm.expect(row.reasons).to.include('failed'));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Another advisor’s student — unattended candidates",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{unattendedStudentId}}/mandatory-course-candidates"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get('unattendedStudentId') || '')) throw new Error('Set unattendedStudentId to an existing MongoDB _id');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Standard response', () => { pm.expect(body.success).to.eql(true); pm.expect(body).to.have.property('data'); });",
+              "pm.test('Unique courses with failed or unattended evidence', () => {",
+              " const rows = body.data.candidates;",
+              " pm.expect(rows).to.be.an('array');",
+              " pm.expect(new Set(rows.map(row => row.course._id)).size).to.eql(rows.length);",
+              " rows.forEach(row => {",
+              "  pm.expect(row.course.code).to.be.a('string');",
+              "  pm.expect(row.course.name).to.be.a('string');",
+              "  pm.expect(row.course.creditHours).to.be.a('number');",
+              "  pm.expect(row.reasons.length).to.be.above(0);",
+              "  row.reasons.forEach(reason => pm.expect(['failed', 'unattended']).to.include(reason));",
+              "  pm.expect(row.attempts.length).to.be.above(0);",
+              "  row.attempts.forEach(attempt => pm.expect(['failed', 'unattended']).to.include(attempt.status));",
+              " });",
+              "});",
+              "pm.test('Exact unattended courses', () => {",
+              " const expected = pm.collectionVariables.get('expectedUnattendedCodes').split(',').map(code => code.trim()).sort();",
+              " pm.expect(body.data.candidates.map(row => row.course.code).sort()).to.eql(expected);",
+              " body.data.candidates.forEach(row => pm.expect(row.reasons).to.include('unattended'));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "No unresolved courses",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{emptyStudentId}}/mandatory-course-candidates"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get('emptyStudentId') || '')) throw new Error('Set emptyStudentId to an existing MongoDB _id');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Standard response', () => { pm.expect(body.success).to.eql(true); pm.expect(body).to.have.property('data'); });",
+              "pm.test('Unique courses with failed or unattended evidence', () => {",
+              " const rows = body.data.candidates;",
+              " pm.expect(rows).to.be.an('array');",
+              " pm.expect(new Set(rows.map(row => row.course._id)).size).to.eql(rows.length);",
+              " rows.forEach(row => {",
+              "  pm.expect(row.course.code).to.be.a('string');",
+              "  pm.expect(row.course.name).to.be.a('string');",
+              "  pm.expect(row.course.creditHours).to.be.a('number');",
+              "  pm.expect(row.reasons.length).to.be.above(0);",
+              "  row.reasons.forEach(reason => pm.expect(['failed', 'unattended']).to.include(reason));",
+              "  pm.expect(row.attempts.length).to.be.above(0);",
+              "  row.attempts.forEach(attempt => pm.expect(['failed', 'unattended']).to.include(attempt.status));",
+              " });",
+              "});",
+              "pm.test('Empty list', () => pm.expect(body.data.candidates).to.eql([]));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Malformed Mongo ID",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/not-an-id/mandatory-course-candidates"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "const body = pm.response.json();",
+              "pm.test('Standard error', () => { pm.expect(body.success).to.eql(false); pm.expect(body.errors).to.be.an('array'); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Missing student",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/000000000000000000000000/mandatory-course-candidates"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+              "const body = pm.response.json();",
+              "pm.test('Standard error', () => { pm.expect(body.success).to.eql(false); pm.expect(body.errors).to.be.an('array'); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Non-advising target",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{normalStudentId}}/mandatory-course-candidates"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get('normalStudentId') || '')) throw new Error('Set normalStudentId to an existing MongoDB _id');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+              "const body = pm.response.json();",
+              "pm.test('Standard error', () => { pm.expect(body.success).to.eql(false); pm.expect(body.errors).to.be.an('array'); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as coordinator (development only)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/coordinator"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Coordinator can view candidates",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{failedStudentId}}/mandatory-course-candidates"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get('failedStudentId') || '')) throw new Error('Set failedStudentId to an existing MongoDB _id');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Standard response', () => { pm.expect(body.success).to.eql(true); pm.expect(body).to.have.property('data'); });",
+              "pm.test('Unique courses with failed or unattended evidence', () => {",
+              " const rows = body.data.candidates;",
+              " pm.expect(rows).to.be.an('array');",
+              " pm.expect(new Set(rows.map(row => row.course._id)).size).to.eql(rows.length);",
+              " rows.forEach(row => {",
+              "  pm.expect(row.course.code).to.be.a('string');",
+              "  pm.expect(row.course.name).to.be.a('string');",
+              "  pm.expect(row.course.creditHours).to.be.a('number');",
+              "  pm.expect(row.reasons.length).to.be.above(0);",
+              "  row.reasons.forEach(reason => pm.expect(['failed', 'unattended']).to.include(reason));",
+              "  pm.expect(row.attempts.length).to.be.above(0);",
+              "  row.attempts.forEach(attempt => pm.expect(['failed', 'unattended']).to.include(attempt.status));",
+              " });",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as administrator (development only)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/administrator"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Administrator can open a normal student workspace",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{normalStudentId}}/workspace"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get('normalStudentId') || '')) throw new Error('Set normalStudentId to an existing MongoDB _id');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Student role is available before loading advising tabs', () => {",
+              " pm.expect(body.success).to.eql(true);",
+              " pm.expect(body.data.student.role).to.eql('normalStudent');",
+              " pm.expect(body.data.student.fullName).to.be.a('string');",
+              " pm.expect(body.data.student.studentId).to.be.a('string');",
+              " pm.expect(Object.keys(body.data.student).sort()).to.eql(['_id', 'fullName', 'role', 'studentId']);",
+              " pm.expect(body.data).not.to.have.property('candidates');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "administrator is forbidden",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{failedStudentId}}/mandatory-course-candidates"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get('failedStudentId') || '')) throw new Error('Set failedStudentId to an existing MongoDB _id');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "const body = pm.response.json();",
+              "pm.test('Standard error', () => { pm.expect(body.success).to.eql(false); pm.expect(body.errors).to.be.an('array'); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as normalStudent (development only)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/normalStudent"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "normalStudent is forbidden",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{failedStudentId}}/mandatory-course-candidates"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get('failedStudentId') || '')) throw new Error('Set failedStudentId to an existing MongoDB _id');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "const body = pm.response.json();",
+              "pm.test('Standard error', () => { pm.expect(body.success).to.eql(false); pm.expect(body.errors).to.be.an('array'); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as advisingStudent (development only)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/advisingStudent"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "advisingStudent is forbidden",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{failedStudentId}}/mandatory-course-candidates"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get('failedStudentId') || '')) throw new Error('Set failedStudentId to an existing MongoDB _id');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "const body = pm.response.json();",
+              "pm.test('Standard error', () => { pm.expect(body.success).to.eql(false); pm.expect(body.errors).to.be.an('array'); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

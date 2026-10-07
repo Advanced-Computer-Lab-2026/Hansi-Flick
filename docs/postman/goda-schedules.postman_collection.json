@@ -56,8 +56,12 @@
               "    const sum = data.schedule.entries.reduce((total, e) => total + e.course.creditHours, 0)",
               "    pm.expect(data.schedule.totalCreditHours).to.eql(sum)",
               "  })",
-              "  pm.test(\"Each course has its slots with day, time and room (reqs 31, 33)\", () => {",
-              "    data.schedule.entries.forEach((e) => e.slots.forEach((s) => pm.expect(s).to.include.keys(\"slotType\", \"groupNumber\", \"day\", \"startTime\", \"endTime\", \"room\")))",
+              "  pm.test(\"Each group has its meetings with day, time, room and frequency (reqs 31, 33)\", () => {",
+              "    data.schedule.entries.forEach((e) => e.slots.forEach((s) => {",
+              "      pm.expect(s).to.include.keys(\"slotType\", \"groupNumber\", \"meetings\")",
+              "      pm.expect(s.meetings.length).to.be.above(0)",
+              "      s.meetings.forEach((m) => pm.expect(m).to.include.keys(\"day\", \"startTime\", \"endTime\", \"room\", \"frequency\"))",
+              "    }))",
               "  })",
               "}"
             ]

@@ -1,4 +1,11 @@
-import { DAY_LABELS, DAY_ORDER, SLOT_TYPE_LABELS, TIME_SLOTS } from '@/constants'
+import {
+  DAY_LABELS,
+  DAY_ORDER,
+  MEETING_FREQUENCIES,
+  MEETING_FREQUENCY_LABELS,
+  SLOT_TYPE_LABELS,
+  TIME_SLOTS,
+} from '@/constants'
 import { cn } from '@/lib/utils'
 
 // Full class names so Tailwind generates them (course colors from theme.css).
@@ -17,10 +24,15 @@ const rowFor = (startTime) =>
 // The Saturday-Thursday week with the five GUC slots. Each course keeps one color,
 // days without classes are marked off, and two classes in one cell show as a clash.
 //
+// `slots` holds one item per class MEETING: a group that meets twice a week is two
+// items (same courseCode, slotType and groupNumber, different day or time). Give
+// every item a unique `id`, and `frequency: 'biweekly'` for every-other-week ones.
+//
 //   <WeekCalendar
 //     caption="Winter 2026 schedule"
-//     slots={[{ day: 'sunday', startTime: '10:00', endTime: '11:30', courseCode: 'CSEN 701',
-//               courseName: 'Embedded System Architecture', slotType: 'tutorial', room: 'C7.201', groupNumber: 1 }]}
+//     slots={[{ id: 'slotId-0', day: 'sunday', startTime: '10:00', endTime: '11:30', courseCode: 'CSEN 701',
+//               courseName: 'Embedded System Architecture', slotType: 'tutorial', room: 'C7.201',
+//               groupNumber: 1, frequency: 'weekly' }]}
 //   />
 //
 // size="compact" is the small "week at a glance" version for workspace pages.
@@ -121,14 +133,19 @@ export default function WeekCalendar({ slots = [], caption = 'Weekly schedule', 
 }
 
 function ClassBlock({ slot, color, compact, clash }) {
+  const everyOtherWeek = slot.frequency === MEETING_FREQUENCIES.BIWEEKLY
+  const frequencyText = everyOtherWeek
+    ? ` · ${MEETING_FREQUENCY_LABELS[MEETING_FREQUENCIES.BIWEEKLY].toLowerCase()}`
+    : ''
   return (
     <div
       className={cn(
         'flex min-h-0 flex-1 flex-col justify-between gap-0.5 rounded-md px-2 py-1.5',
         color,
+        everyOtherWeek && 'border border-dashed border-current',
         clash && 'ring-2 ring-destructive',
       )}
-      title={`${slot.courseCode} ${slot.courseName ?? ''} · ${SLOT_TYPE_LABELS[slot.slotType]} · ${slot.room}`}
+      title={`${slot.courseCode} ${slot.courseName ?? ''} · ${SLOT_TYPE_LABELS[slot.slotType]} · ${slot.room}${frequencyText}`}
     >
       <span className="font-mono font-medium">
         {slot.courseCode}
@@ -139,6 +156,11 @@ function ClassBlock({ slot, color, compact, clash }) {
         {SLOT_TYPE_LABELS[slot.slotType]}
         {!compact && slot.groupNumber != null && ` ${slot.groupNumber}`} · {slot.room}
       </span>
+      {everyOtherWeek && (
+        <span className="truncate text-xs">
+          {MEETING_FREQUENCY_LABELS[MEETING_FREQUENCIES.BIWEEKLY]}
+        </span>
+      )}
     </div>
   )
 }
