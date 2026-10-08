@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Goda - Schedule templates (reqs 28-30)",
-    "description": "Run with the API on port 5001 right after `npm run seed` (req 30 assigns a seeded student who has no group yet). Each run creates a CSEN semester 7 template for a random high group number; `npm run seed` clears it.",
+    "description": "Run with the API on port 5001 right after `npm run seed`. It creates the DMET semester 7 group 8 template (the seed leaves that group without one) and assigns a seeded DMET student to it; `npm run seed` resets it.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -31,6 +31,10 @@
     },
     {
       "key": "studentId",
+      "value": ""
+    },
+    {
+      "key": "wrongBody",
       "value": ""
     }
   ],
@@ -83,15 +87,16 @@
       ]
     },
     {
-      "name": "Get offerings for CSEN semester 7",
+      "name": "Get offerings for DMET semester 7",
       "request": {
         "method": "GET",
-        "url": "{{baseUrl}}/schedule-templates/offerings?term={{termId}}&major=CSEN&semester=7"
+        "url": "{{baseUrl}}/schedule-templates/offerings?term={{termId}}&major=DMET&semester=7"
       },
       "event": [
         {
           "listen": "test",
           "script": {
+            "type": "text/javascript",
             "exec": [
               "{",
               "  const { data } = pm.response.json()",
@@ -99,14 +104,18 @@
               "    pm.response.to.have.status(200)",
               "    pm.expect(data.length).to.be.above(0)",
               "  })",
-              "  // Lecture group 1 plus tutorial and lab group 2 of every course: a clash-free, complete week.",
-              "  const pick = (offering, type, group) => offering.slots.find((s) => s.slotType === type && s.groupNumber === group)",
+              "  // Study group 8 takes tutorial and lab 8 in every course, plus the lecture group",
+              "  // they belong to (reqs 28-30, GUC structure): a clash-free, complete week.",
+              "  const group = 8",
+              "  const own = data.flatMap((o) => o.slots).find((s) => s.slotType !== 'lecture' && s.groupNumber === group)",
+              "  pm.test('Group 8 belongs to a lecture group', () => pm.expect(own.lectureGroup).to.be.a('number'))",
+              "  const pick = (offering, type, number) => offering.slots.find((s) => s.slotType === type && s.groupNumber === number)",
               "  const entries = data.map((offering) => ({",
               "    offering: offering._id,",
-              "    slots: [pick(offering, 'lecture', 1), pick(offering, 'tutorial', 2), pick(offering, 'lab', 2)].filter(Boolean).map((s) => s._id),",
+              "    slots: [pick(offering, 'lecture', own.lectureGroup), pick(offering, 'tutorial', group), pick(offering, 'lab', group)].filter(Boolean).map((s) => s._id),",
               "  }))",
               "  pm.collectionVariables.set('entries', JSON.stringify(entries))",
-              "  pm.collectionVariables.set('studyGroup', String(50 + Math.floor(Math.random() * 900)))",
+              "  pm.collectionVariables.set('studyGroup', String(group))",
               "}"
             ]
           }
@@ -126,7 +135,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"term\": \"{{termId}}\",\n  \"major\": \"CSEN\",\n  \"semester\": 7,\n  \"studyGroup\": {{studyGroup}},\n  \"status\": \"published\",\n  \"entries\": {{entries}}\n}"
+          "raw": "{\n  \"term\": \"{{termId}}\",\n  \"major\": \"DMET\",\n  \"semester\": 7,\n  \"studyGroup\": {{studyGroup}},\n  \"status\": \"published\",\n  \"entries\": {{entries}}\n}"
         }
       },
       "event": [
@@ -167,7 +176,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"term\": \"{{termId}}\",\n  \"major\": \"CSEN\",\n  \"semester\": 7,\n  \"studyGroup\": {{studyGroup}},\n  \"status\": \"published\",\n  \"entries\": {{entries}}\n}"
+          "raw": "{\n  \"term\": \"{{termId}}\",\n  \"major\": \"DMET\",\n  \"semester\": 7,\n  \"studyGroup\": {{studyGroup}},\n  \"status\": \"published\",\n  \"entries\": {{entries}}\n}"
         }
       },
       "event": [
@@ -198,6 +207,7 @@
         {
           "listen": "test",
           "script": {
+            "type": "text/javascript",
             "exec": [
               "{",
               "  const { template, students } = pm.response.json().data",
@@ -205,9 +215,9 @@
               "    pm.response.to.have.status(200)",
               "    pm.expect(students).to.eql([])",
               "  })",
-              "  // The same template as an update body, renumbered by one.",
-              "  const body = { major: template.major, semester: template.semester, studyGroup: template.studyGroup + 1, status: \"published\",",
-              "    entries: template.entries.map((e) => ({ offering: e.offering, slots: e.slots.map((s) => s._id) })) }",
+              "  // The same template as an update body, without its last course.",
+              "  const body = { major: template.major, semester: template.semester, studyGroup: template.studyGroup, status: \"published\",",
+              "    entries: template.entries.slice(0, -1).map((e) => ({ offering: e.offering, slots: e.slots.map((s) => s._id) })) }",
               "  pm.collectionVariables.set(\"templateBody\", JSON.stringify(body))",
               "}"
             ]
@@ -235,13 +245,71 @@
         {
           "listen": "test",
           "script": {
+            "type": "text/javascript",
             "exec": [
               "{",
               "  const body = pm.response.json()",
               "  pm.test(\"Updates the template\", () => {",
               "    pm.response.to.have.status(200)",
               "    pm.expect(body.message).to.eql(\"Template updated\")",
-              "    pm.expect(body.data.template.studyGroup).to.eql(JSON.parse(pm.collectionVariables.get(\"templateBody\")).studyGroup)",
+              "    pm.expect(body.data.template.entries.length).to.eql(JSON.parse(pm.collectionVariables.get(\"templateBody\")).entries.length)",
+              "  })",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A tutorial from another group is rejected (strict study group)",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/schedule-templates/{{templateId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{{wrongBody}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  // Swap in tutorial 7 for one course: group 8 must use its own tutorial 8.",
+              "  const body = JSON.parse(pm.collectionVariables.get(\"templateBody\"))",
+              "  pm.sendRequest({ url: pm.collectionVariables.get(\"baseUrl\") + \"/schedule-templates/offerings?term=\" + pm.collectionVariables.get(\"termId\") + \"&major=DMET&semester=7\" }, (err, res) => {",
+              "    const offering = res.json().data.find((o) => o._id === body.entries[0].offering)",
+              "    const own = offering.slots.find((s) => s.slotType === \"tutorial\" && s.groupNumber === 8)",
+              "    const other = offering.slots.find((s) => s.slotType === \"tutorial\" && s.groupNumber === 7)",
+              "    body.entries[0].slots = body.entries[0].slots.map((id) => (id === own._id ? other._id : id))",
+              "    pm.collectionVariables.set(\"wrongBody\", JSON.stringify(body))",
+              "  })",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test(\"Group 8 must use tutorial 8 -> 400\", () => {",
+              "    pm.response.to.have.status(400)",
+              "    pm.expect(pm.response.json().message).to.match(/Group 8 takes .* tutorial 8, not tutorial 7/)",
               "  })",
               "}"
             ]
@@ -262,7 +330,7 @@
             "exec": [
               "{",
               "  const { data } = pm.response.json()",
-              "  pm.test(\"Lists CSEN semester 7 normal students\", () => {",
+              "  pm.test(\"Lists DMET semester 7 normal students\", () => {",
               "    pm.response.to.have.status(200)",
               "    pm.expect(data.length).to.be.above(0)",
               "  })",

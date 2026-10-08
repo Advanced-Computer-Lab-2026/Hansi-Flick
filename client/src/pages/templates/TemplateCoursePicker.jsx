@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useWatch } from 'react-hook-form'
 import EmptyState from '@/components/EmptyState'
 import WeekCalendar from '@/components/WeekCalendar'
@@ -11,15 +12,53 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { SLOT_TYPE_LABELS } from '@/constants'
+import { SLOT_TYPE_LABELS, SLOT_TYPES } from '@/constants'
 import { entryCalendarItems } from '@/pages/schedules/schedule-helpers'
-import { NOT_CHOSEN, SLOT_TYPE_ORDER, chosenCourses, describeSlot } from './template-helpers'
+import {
+  NOT_CHOSEN,
+  SLOT_TYPE_ORDER,
+  chosenCourses,
+  describeSlot,
+  followsStudyGroup,
+  lectureGroupOf,
+  studyGroupSlots,
+} from './template-helpers'
 
-// The courses part of the template form: tick a course, choose its lecture,
-// tutorial and lab groups, and see the week it makes (clashes are outlined).
+// The courses part of the template form: tick a course and see the week it makes
+// (clashes are outlined). Core courses fill in the study group's own groups: group
+// N takes tutorial and lab N and the lecture group they belong to. Electives keep
+// a choice of groups.
 export default function TemplateCoursePicker({ form, offerings, loading, ready }) {
   const courses = useWatch({ control: form.control, name: 'courses' }) ?? {}
+  const studyGroupValue = useWatch({ control: form.control, name: 'studyGroup' })
   const error = form.formState.errors.courses?.message
+
+  const parsed = Number(studyGroupValue)
+  const studyGroup = Number.isInteger(parsed) && parsed >= 1 ? parsed : null
+  const lectureGroup = studyGroup == null ? null : lectureGroupOf(offerings, studyGroup)
+
+  // The study group's picks for a core course (all "not chosen" without a group).
+  const corePicks = (offering) => {
+    const own = studyGroup == null ? {} : studyGroupSlots(offering, studyGroup, lectureGroup)
+    return Object.fromEntries(SLOT_TYPE_ORDER.map((type) => [type, own[type]?._id ?? NOT_CHOSEN]))
+  }
+
+  // Keep ticked core courses in step with the study group, also when it changes
+  // or when an existing template is opened.
+  useEffect(() => {
+    const current = form.getValues('courses') ?? {}
+    for (const offering of offerings) {
+      const picks = current[offering._id]
+      if (!picks?.included || !followsStudyGroup(offering)) continue
+      const own = studyGroup == null ? {} : studyGroupSlots(offering, studyGroup, lectureGroup)
+      for (const type of SLOT_TYPE_ORDER) {
+        const value = own[type]?._id ?? NOT_CHOSEN
+        if ((picks[type] ?? NOT_CHOSEN) !== value) {
+          form.setValue(`courses.${offering._id}.${type}`, value, { shouldDirty: true })
+        }
+      }
+    }
+  }, [form, offerings, studyGroup, lectureGroup])
 
   if (!ready) {
     return (
@@ -52,18 +91,27 @@ export default function TemplateCoursePicker({ form, offerings, loading, ready }
   const totalHours = chosen.reduce((sum, { course }) => sum + course.creditHours, 0)
   const previewSlots = chosen.flatMap(({ course, slots }) => entryCalendarItems(course, slots))
 
-  // Ticking a course pre-selects any slot type that has only one group.
+  // Ticking a core course fills in the study group's groups; ticking an elective
+  // pre-selects any slot type that has only one group.
   const toggle = (offering, included) => {
-    const picks = { included }
-    for (const type of SLOT_TYPE_ORDER) {
-      const options = offering.slots.filter((slot) => slot.slotType === type)
-      picks[type] = included && options.length === 1 ? options[0]._id : NOT_CHOSEN
+    let picks = { included }
+    if (included && followsStudyGroup(offering)) {
+      picks = { included, ...corePicks(offering) }
+    } else {
+      for (const type of SLOT_TYPE_ORDER) {
+        const options = offering.slots.filter((slot) => slot.slotType === type)
+        picks[type] = included && options.length === 1 ? options[0]._id : NOT_CHOSEN
+      }
     }
     form.setValue(`courses.${offering._id}`, picks, { shouldDirty: true })
   }
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
+      <p className="text-sm text-muted-foreground">
+        Each course uses this study group's own tutorial and lab groups and the lecture group they
+        belong to. Electives let you choose their groups.
+      </p>
       <ul className="flex flex-col border-t border-foreground">
         {offerings.map((offering) => {
           const picks = courses[offering._id] ?? {}
@@ -87,7 +135,14 @@ export default function TemplateCoursePicker({ form, offerings, loading, ready }
                   {offering.course.creditHours} h
                 </span>
               </div>
-              {picks.included && (
+              {picks.included && followsStudyGroup(offering) && (
+                <StudyGroupSlots
+                  offering={offering}
+                  studyGroup={studyGroup}
+                  lectureGroup={lectureGroup}
+                />
+              )}
+              {picks.included && !followsStudyGroup(offering) && (
                 <div className="flex flex-col gap-2 pl-7">
                   {SLOT_TYPE_ORDER.filter((type) =>
                     offering.slots.some((slot) => slot.slotType === type),
@@ -130,6 +185,47 @@ export default function TemplateCoursePicker({ form, offerings, loading, ready }
       </div>
       <WeekCalendar slots={previewSlots} size="compact" caption="Template week preview" />
     </div>
+  )
+}
+
+// A core course's groups, filled in from the study group (read only).
+function StudyGroupSlots({ offering, studyGroup, lectureGroup }) {
+  if (studyGroup == null) {
+    return (
+      <p className="pl-7 text-sm text-muted-foreground">
+        Enter the study group to fill in this course's groups.
+      </p>
+    )
+  }
+  const own = studyGroupSlots(offering, studyGroup, lectureGroup)
+  const types = SLOT_TYPE_ORDER.filter((type) =>
+    offering.slots.some((slot) => slot.slotType === type),
+  )
+  return (
+    <dl className="flex flex-col gap-2 pl-7">
+      {types.map((type) => {
+        const slot = own[type]
+        const number = type === SLOT_TYPES.LECTURE ? lectureGroup : studyGroup
+        return (
+          <div key={type} className="flex min-w-0 items-baseline gap-3">
+            <dt className="w-16 shrink-0 text-sm text-muted-foreground">
+              {SLOT_TYPE_LABELS[type]}
+            </dt>
+            <dd className="min-w-0 text-sm">
+              {slot ? (
+                describeSlot(slot)
+              ) : (
+                <span className="text-destructive">
+                  {number == null
+                    ? `No course has tutorial or lab ${studyGroup} yet, so its lecture group is unknown.`
+                    : `This course has no ${SLOT_TYPE_LABELS[type].toLowerCase()} ${number} yet. Add it in the course offering first.`}
+                </span>
+              )}
+            </dd>
+          </div>
+        )
+      })}
+    </dl>
   )
 }
 

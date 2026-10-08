@@ -1,6 +1,7 @@
 import mongoose from 'mongoose'
 import {
   ACCOUNT_STATUS,
+  COURSE_TYPES,
   DAY_LABELS,
   MAJORS,
   PUBLICATION_STATUS,
@@ -79,7 +80,10 @@ function validateGroupFields({ term, major, semester, studyGroup, status }) {
 // major and semester (reqs 22, 27), each course once, slots from that offering, at
 // most one slot per type, and no timetable clashes. A published template must also
 // give every course all the slot types it needs.
-export async function resolveEntries(entries, { term, major, semester, requireComplete }) {
+export async function resolveEntries(
+  entries,
+  { term, major, semester, requireComplete, studyGroup },
+) {
   if (!Array.isArray(entries)) throw new AppError(400, 'Courses must be a list')
   if (entries.some((entry) => !isId(entry?.offering) || !Array.isArray(entry.slots))) {
     throw new AppError(400, 'Each course needs an offering and a list of slots')
@@ -92,7 +96,7 @@ export async function resolveEntries(entries, { term, major, semester, requireCo
   const [offerings, slots] = await Promise.all([
     CourseOffering.find({ _id: { $in: offeringIds } }).populate(
       'course',
-      'code name lectureHours tutorialHours labHours',
+      'code name courseType lectureHours tutorialHours labHours',
     ),
     Slot.find({ _id: { $in: entries.flatMap((entry) => entry.slots) } }),
   ])
@@ -153,13 +157,15 @@ export async function resolveEntries(entries, { term, major, semester, requireCo
       }
     }
 
-    entrySlots.forEach((slot) => chosen.push({ code, slot }))
+    entrySlots.forEach((slot) => chosen.push({ code, slot, offering }))
     return {
       course: offering.course._id,
       offering: offering._id,
       slots: entrySlots.map((s) => s._id),
     }
   })
+
+  if (studyGroup != null) await checkStudyGroup(chosen, offerings, studyGroup)
 
   // Every meeting of every chosen group against every meeting of the others; a
   // group's own meetings are already kept apart by the Slot model.
@@ -178,6 +184,56 @@ export async function resolveEntries(entries, { term, major, semester, requireCo
     }
   }
   return resolved
+}
+
+// Reqs 28-30 with the GUC structure: study group N takes tutorial and lab N in
+// every course, plus the lecture group they belong to, which is the same in every
+// course of the batch. Electives mix students from different groups, so their
+// groups are chosen freely.
+async function checkStudyGroup(chosen, offerings, studyGroup) {
+  const core = offerings.filter((offering) => offering.course.courseType !== COURSE_TYPES.ELECTIVE)
+  const isCore = ({ offering }) => offering.course.courseType !== COURSE_TYPES.ELECTIVE
+  const typeName = (slot) => SLOT_TYPE_LABELS[slot.slotType].toLowerCase()
+
+  for (const { code, slot } of chosen.filter(isCore)) {
+    if (slot.slotType !== SLOT_TYPES.LECTURE && slot.groupNumber !== studyGroup) {
+      throw new AppError(
+        400,
+        `Group ${studyGroup} takes ${code} ${typeName(slot)} ${studyGroup}, not ${typeName(slot)} ${slot.groupNumber}`,
+      )
+    }
+  }
+
+  // Which lecture group group N belongs to, from its tutorial and lab groups in
+  // these courses (chosen or not). The offerings must agree.
+  const own = await Slot.find({
+    offering: { $in: core.map((offering) => offering._id) },
+    slotType: { $ne: SLOT_TYPES.LECTURE },
+    groupNumber: studyGroup,
+  })
+    .select('offering lectureGroup')
+    .lean()
+  const codeOf = (offeringId) =>
+    core.find((offering) => offering._id.equals(offeringId)).course.code
+  const [first, ...rest] = own
+  const disagreeing = rest.find((slot) => slot.lectureGroup !== first.lectureGroup)
+  if (disagreeing) {
+    throw new AppError(
+      400,
+      `Group ${studyGroup} belongs to lecture group ${first.lectureGroup} in ${codeOf(first.offering)} but lecture group ${disagreeing.lectureGroup} in ${codeOf(disagreeing.offering)}. Fix the offerings first`,
+    )
+  }
+  const lectureGroup = first?.lectureGroup
+  if (lectureGroup == null) return
+
+  for (const { code, slot } of chosen.filter(isCore)) {
+    if (slot.slotType === SLOT_TYPES.LECTURE && slot.groupNumber !== lectureGroup) {
+      throw new AppError(
+        400,
+        `Group ${studyGroup} belongs to lecture group ${lectureGroup}, so it takes ${code} lecture group ${lectureGroup}, not ${slot.groupNumber}`,
+      )
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -204,7 +260,7 @@ export async function getEligibleOfferings({ term, major, semester }) {
     publicationStatus: PUBLICATION_STATUS.PUBLISHED,
     eligibleGroups: { $elemMatch: { major, semester: Number(semester) } },
   })
-    .populate('course', 'code name creditHours lectureHours tutorialHours labHours')
+    .populate('course', 'code name creditHours courseType lectureHours tutorialHours labHours')
     .lean()
 
   const slots = await Slot.find({ offering: { $in: offerings.map((o) => o._id) } })
@@ -294,6 +350,7 @@ async function resolveTemplateEntries(input, term, fields) {
     major: fields.major,
     semester: fields.semester,
     requireComplete: isPublished,
+    studyGroup: fields.studyGroup,
   })
   if (isPublished && entries.length === 0) {
     throw new AppError(400, 'Add at least one course before publishing the template')

@@ -680,7 +680,8 @@ export async function seedBase() {
     template(DMET, 5, dmetGroup(5)),
     template(DMET, 6, dmetGroup(6)),
     template(DMET, 7, dmetGroup(7)),
-    template(DMET, 8, dmetGroup(8)),
+    // DMET group 8 has its groups in the offerings but no template yet, so one can
+    // be created from scratch (req 28).
   ])
 
   // Normal students: processed schedules copied from their group's template (req 30).
