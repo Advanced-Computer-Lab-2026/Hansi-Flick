@@ -10,6 +10,7 @@ import {
   GRADE_SCALE,
   MAJORS,
   MEETING_FREQUENCIES,
+  MEETING_WEEKS,
   NOTIFICATION_TYPES,
   PREFERENCE_CATEGORIES,
   PUBLICATION_STATUS,
@@ -20,7 +21,6 @@ import {
   SLOT_TYPES,
   TIME_SLOTS,
   TRANSACTION_TYPES,
-  meetingHours,
 } from '../constants/index.js'
 import {
   AcademicRecord,
@@ -212,8 +212,8 @@ const NORMAL_STUDENTS = [
   ['Jana Mahmoud', '58-21290', CSEN, 2],
   ['Adam Hatem', '58-22012', CSEN, 3],
   ['Malak Hany', '58-22145', CSEN, 3],
-  ['Rana Ayman', '58-23087', DMET, 1],
-  ['Mostafa Gamal', '58-23210', DMET, 1],
+  ['Rana Ayman', '58-23087', DMET, 5],
+  ['Mostafa Gamal', '58-23210', DMET, 5],
 ]
 
 async function seedUsers() {
@@ -364,96 +364,137 @@ const INSTRUCTORS = [
   'Dr. Walid Fouad',
   'Dr. Noha Saleh',
 ]
-const CAPACITY = { [LECTURE]: 250, [TUTORIAL]: 25, [LAB]: 20 }
+const CAPACITY = { [LECTURE]: 250, [TUTORIAL]: 25, [LAB]: 25 }
 
-// A meeting: [day, GUC slot 1-5], weekly unless marked every other week.
+// A meeting: [day, GUC slot 1-5, frequency, weeks]. Whether a meeting is weekly or
+// every other week (odd or even weeks) is the instructor's choice, not the hours'.
 const weekly = (day, slotNumber) => [day, slotNumber, MEETING_FREQUENCIES.WEEKLY]
-const everyOtherWeek = (day, slotNumber) => [day, slotNumber, MEETING_FREQUENCIES.BIWEEKLY]
+const oddWeeks = (day, slotNumber) => [
+  day,
+  slotNumber,
+  MEETING_FREQUENCIES.BIWEEKLY,
+  MEETING_WEEKS.ODD,
+]
+const evenWeeks = (day, slotNumber) => [
+  day,
+  slotNumber,
+  MEETING_FREQUENCIES.BIWEEKLY,
+  MEETING_WEEKS.EVEN,
+]
 
-// Each row: [slot type, group number, [meetings]]. A group meets as often as its
-// course's hours need (MEETING_HOURS): 2 hours = 1 weekly meeting, 3 lecture hours =
-// 1 weekly + 1 every other week, 4 hours = 2 weekly. Semester 7 groups are
-// clash-free: CSEN groups 1-3 share the lectures, and DMET group 1 takes CSEN 701 in
-// tutorial group 4. Everyone has Thursday off.
+// Each row: [slot type, group number, lecture group, [meetings]]. As on the GUC
+// timetable, tutorial N and lab N are the same ~25 students inside one lecture
+// group, and the numbers run straight through each batch in every course it takes:
+//   CSEN semester 7: lecture group 1 -> groups 1-2, lecture group 2 -> groups 3-4
+//   DMET semester 7: lecture group 3 -> groups 5-6, lecture group 4 -> groups 7-8
+// Every group's week is clash-free, and each pair of every-other-week lectures at
+// the same time alternates (odd and even weeks). Everyone has Thursday off.
+const L = (group, meetings) => [LECTURE, group, null, meetings]
+const T = (group, lectureGroup, meetings) => [TUTORIAL, group, lectureGroup, meetings]
+const P = (group, lectureGroup, meetings) => [LAB, group, lectureGroup, meetings]
+
 const WINTER_SLOTS = {
-  // 3 lecture hours, 2 tutorial
+  // 3 lecture hours, 2 tutorial; both majors (DMET in lecture groups 3-4)
   'CSEN 701': [
-    [LECTURE, 1, [weekly(SAT, 1), everyOtherWeek(SAT, 5)]],
-    [TUTORIAL, 1, [weekly(MON, 1)]],
-    [TUTORIAL, 2, [weekly(MON, 3)]],
-    [TUTORIAL, 3, [weekly(SAT, 3)]],
-    [TUTORIAL, 4, [weekly(MON, 1)]],
+    L(1, [weekly(SAT, 2), oddWeeks(TUE, 3)]),
+    L(2, [weekly(SUN, 1), oddWeeks(MON, 5)]),
+    L(3, [weekly(SAT, 1), oddWeeks(SUN, 5)]),
+    L(4, [weekly(TUE, 1), oddWeeks(WED, 5)]),
+    T(1, 1, [weekly(TUE, 1)]),
+    T(2, 1, [weekly(MON, 3)]),
+    T(3, 2, [weekly(SUN, 4)]),
+    T(4, 2, [weekly(MON, 3)]),
+    T(5, 3, [weekly(MON, 1)]),
+    T(6, 3, [weekly(SAT, 2)]),
+    T(7, 4, [weekly(WED, 2)]),
+    T(8, 4, [weekly(MON, 3)]),
   ],
-  // 2 + 2 + 2
-  'DMET 502': [
-    [LECTURE, 1, [weekly(SAT, 2)]],
-    [TUTORIAL, 1, [weekly(MON, 2)]],
-    [TUTORIAL, 2, [weekly(MON, 4)]],
-    [TUTORIAL, 3, [weekly(SAT, 4)]],
-    [LAB, 1, [weekly(WED, 1)]],
-    [LAB, 2, [weekly(WED, 3)]],
-    [LAB, 3, [weekly(TUE, 5)]],
+  // 3 lecture hours, 2 tutorial; alternates with CSEN 701's every-other-week lecture
+  'CSEN 702': [
+    L(1, [weekly(WED, 1), evenWeeks(TUE, 3)]),
+    L(2, [weekly(SUN, 3), evenWeeks(MON, 5)]),
+    T(1, 1, [weekly(MON, 1)]),
+    T(2, 1, [weekly(SAT, 1)]),
+    T(3, 2, [weekly(MON, 1)]),
+    T(4, 2, [weekly(SUN, 5)]),
   ],
   // 2 + 2
   'CSEN 703': [
-    [LECTURE, 1, [weekly(SUN, 1)]],
-    [TUTORIAL, 1, [weekly(TUE, 1)]],
-    [TUTORIAL, 2, [weekly(TUE, 3)]],
-    [TUTORIAL, 3, [weekly(SUN, 3)]],
+    L(1, [weekly(WED, 4)]),
+    L(2, [weekly(TUE, 1)]),
+    T(1, 1, [weekly(TUE, 4)]),
+    T(2, 1, [weekly(MON, 4)]),
+    T(3, 2, [weekly(TUE, 2)]),
+    T(4, 2, [weekly(TUE, 4)]),
   ],
-  // 3 lecture hours, 2 tutorial
-  'CSEN 702': [
-    [LECTURE, 1, [weekly(SUN, 2), everyOtherWeek(SUN, 5)]],
-    [TUTORIAL, 1, [weekly(TUE, 2)]],
-    [TUTORIAL, 2, [weekly(TUE, 4)]],
-    [TUTORIAL, 3, [weekly(SUN, 4)]],
+  // 2 + 2 + 2 (CSEN semester 7)
+  'DMET 502': [
+    L(1, [weekly(SAT, 5)]),
+    L(2, [weekly(SUN, 2)]),
+    T(1, 1, [weekly(MON, 2)]),
+    T(2, 1, [weekly(TUE, 2)]),
+    T(3, 2, [weekly(MON, 2)]),
+    T(4, 2, [weekly(MON, 4)]),
+    P(1, 1, [weekly(SAT, 3)]),
+    P(2, 1, [weekly(WED, 5)]),
+    P(3, 2, [weekly(TUE, 3)]),
+    P(4, 2, [weekly(WED, 1)]),
   ],
-  // 4 lab hours: two weekly labs per group
+  // 4 lab hours, no lectures: labs still follow their students' lecture group
   'CSEN 704': [
-    [LAB, 1, [weekly(WED, 2), weekly(TUE, 3)]],
-    [LAB, 2, [weekly(WED, 4), weekly(SAT, 3)]],
-    [LAB, 3, [weekly(WED, 5), weekly(MON, 1)]],
+    P(1, 1, [weekly(WED, 2), weekly(WED, 3)]),
+    P(2, 1, [weekly(SAT, 3), weekly(SAT, 4)]),
+    P(3, 2, [weekly(WED, 2), weekly(WED, 3)]),
+    P(4, 2, [weekly(TUE, 2), weekly(TUE, 3)]),
   ],
-  // 3 lecture hours, 2 tutorial, 2 lab
+  // 3 lecture hours, 2 tutorial, 2 lab (DMET semester 7)
   'DMET 702': [
-    [LECTURE, 1, [weekly(SAT, 2), everyOtherWeek(SUN, 5)]],
-    [TUTORIAL, 1, [weekly(MON, 2)]],
-    [LAB, 1, [weekly(WED, 1)]],
+    L(3, [weekly(SAT, 3), evenWeeks(SUN, 5)]),
+    L(4, [weekly(TUE, 2), evenWeeks(WED, 5)]),
+    T(5, 3, [weekly(MON, 2)]),
+    T(6, 3, [weekly(SAT, 4)]),
+    T(7, 4, [weekly(WED, 3)]),
+    T(8, 4, [weekly(MON, 4)]),
+    P(5, 3, [weekly(TUE, 1)]),
+    P(6, 3, [weekly(MON, 1)]),
+    P(7, 4, [weekly(TUE, 4)]),
+    P(8, 4, [weekly(SUN, 1)]),
   ],
   'DMET 703': [
-    [LECTURE, 1, [weekly(SUN, 1)]],
-    [TUTORIAL, 1, [weekly(TUE, 1)]],
+    L(3, [weekly(SUN, 1)]),
+    L(4, [weekly(TUE, 3)]),
+    T(5, 3, [weekly(MON, 3)]),
+    T(6, 3, [weekly(SUN, 3)]),
+    T(7, 4, [weekly(WED, 4)]),
+    T(8, 4, [weekly(SUN, 2)]),
   ],
   'DMET 704': [
-    [LECTURE, 1, [weekly(SUN, 2)]],
-    [TUTORIAL, 1, [weekly(TUE, 2)]],
+    L(3, [weekly(SUN, 2)]),
+    L(4, [weekly(WED, 1)]),
+    T(5, 3, [weekly(TUE, 2)]),
+    T(6, 3, [weekly(SUN, 4)]),
+    T(7, 4, [weekly(TUE, 5)]),
+    T(8, 4, [weekly(MON, 5)]),
   ],
-  // 4 lab hours
-  'DMET 706': [[LAB, 1, [weekly(WED, 2), weekly(MON, 3)]]],
+  // 4 lab hours, no lectures
+  'DMET 706': [
+    P(5, 3, [weekly(WED, 1), weekly(WED, 2)]),
+    P(6, 3, [weekly(MON, 2), weekly(MON, 3)]),
+    P(7, 4, [weekly(MON, 1), weekly(MON, 2)]),
+    P(8, 4, [weekly(SUN, 3), weekly(SUN, 4)]),
+  ],
 }
 
 // Unpublished winter offerings, for publish/unpublish/delete (reqs 26, 27).
 const WINTER_DRAFT_SLOTS = {
-  'CSEN 501': [
-    [LECTURE, 1, [weekly(THU, 1)]],
-    [TUTORIAL, 1, [weekly(THU, 2)]],
-  ],
-  'CSEN 503': [
-    [LECTURE, 1, [weekly(THU, 3)]],
-    [TUTORIAL, 1, [weekly(THU, 4)]],
-  ],
+  'CSEN 501': [L(1, [weekly(THU, 1)]), T(1, 1, [weekly(THU, 2)])],
+  'CSEN 503': [L(1, [weekly(THU, 3)]), T(1, 1, [weekly(THU, 4)])],
 }
 
 // A previous term with offerings, for the term selector (req 23).
 const SPRING_SLOTS = {
-  'CSEN 602': [
-    [LECTURE, 1, [weekly(SAT, 1)]],
-    [TUTORIAL, 1, [weekly(SUN, 1)]],
-  ],
-  'CSEN 604': [
-    [LECTURE, 1, [weekly(MON, 1)]],
-    [LAB, 1, [weekly(TUE, 1)]],
-  ],
+  'CSEN 602': [L(1, [weekly(SAT, 1)]), T(1, 1, [weekly(SUN, 1)])],
+  'CSEN 604': [L(1, [weekly(MON, 1)]), P(1, 1, [weekly(TUE, 1)])],
 }
 
 // Gives every meeting a room no other meeting of that type uses at the same time.
@@ -468,8 +509,6 @@ function createRoomAllocator() {
     return `C6.${100 + index}`
   }
 }
-
-const HOURS_FIELD = { [LECTURE]: 'lectureHours', [TUTORIAL]: 'tutorialHours', [LAB]: 'labHours' }
 
 async function seedOfferings(terms, courses) {
   const roomFor = createRoomAllocator()
@@ -487,33 +526,29 @@ async function seedOfferings(terms, courses) {
       publishedAt:
         publicationStatus === PUBLICATION_STATUS.PUBLISHED ? date(term.termStart) : undefined,
     })
-    const slots = await Slot.create(
-      layout.map(([slotType, groupNumber, meetingRows]) => {
-        const meetings = meetingRows.map(([day, slotNumber, frequency]) => ({
-          day,
-          startTime: TIME_SLOTS[slotNumber - 1].startTime,
-          endTime: TIME_SLOTS[slotNumber - 1].endTime,
-          room: roomFor(term._id, slotType, day, slotNumber),
-          frequency,
-        }))
-        // The seed follows the same hours rule offerings enforce.
-        const hours = course[HOURS_FIELD[slotType]]
-        if (meetingHours(meetings) !== hours) {
-          throw new Error(
-            `${code} ${slotType} group ${groupNumber}: meetings add up to ${meetingHours(meetings)} hours, the course has ${hours}`,
-          )
-        }
-        return {
-          offering: offering._id,
-          term: term._id,
-          slotType,
-          groupNumber,
-          meetings,
-          maxCapacity: CAPACITY[slotType],
-        }
-      }),
-    )
-    return { offering, slots }
+    const toSlot = ([slotType, groupNumber, lectureGroup, meetingRows]) => ({
+      offering: offering._id,
+      term: term._id,
+      slotType,
+      groupNumber,
+      lectureGroup: lectureGroup ?? undefined,
+      meetings: meetingRows.map(([day, slotNumber, frequency, weeks]) => ({
+        day,
+        startTime: TIME_SLOTS[slotNumber - 1].startTime,
+        endTime: TIME_SLOTS[slotNumber - 1].endTime,
+        room: roomFor(term._id, slotType, day, slotNumber),
+        frequency,
+        weeks,
+      })),
+      maxCapacity: CAPACITY[slotType],
+    })
+    // Lecture groups first: tutorials and labs are checked against theirs.
+    const lectures = await Slot.create(layout.filter(([type]) => type === LECTURE).map(toSlot))
+    const others = []
+    for (const row of layout.filter(([type]) => type !== LECTURE)) {
+      others.push(await Slot.create(toSlot(row)))
+    }
+    return { offering, slots: [...lectures, ...others] }
   }
 
   const createAll = (term, layouts, status) =>
@@ -530,17 +565,21 @@ async function seedOfferings(terms, courses) {
   return { winter, winterDrafts, spring }
 }
 
-// A course entry (course + its lecture, tutorial and lab slots) for a winter offering.
+// A course entry for study group `group` in a winter offering: tutorial and lab
+// `group` (the parts listed in `types`) plus the lecture group they belong to.
 function createEntryBuilder(winterOfferings) {
-  return (code, { tutorial, lab } = {}) => {
+  return (code, group, types = [LECTURE, TUTORIAL, LAB]) => {
     const { offering, slots } = winterOfferings[code]
-    const find = (slotType, groupNumber) =>
-      slots.find((slot) => slot.slotType === slotType && slot.groupNumber === groupNumber)
-    const chosen = [find(LECTURE, 1), tutorial && find(TUTORIAL, tutorial), lab && find(LAB, lab)]
+    const own = slots.filter((slot) => slot.slotType !== LECTURE && slot.groupNumber === group)
+    const lectureGroup = own[0]?.lectureGroup
+    const lecture = slots.find(
+      (slot) => slot.slotType === LECTURE && slot.groupNumber === lectureGroup,
+    )
+    const chosen = [lecture, ...own].filter((slot) => slot && types.includes(slot.slotType))
     return {
       course: offering.course,
       offering: offering._id,
-      slots: chosen.filter(Boolean).map((slot) => slot._id),
+      slots: chosen.map((slot) => slot._id),
     }
   }
 }
@@ -616,22 +655,14 @@ export async function seedBase() {
   const offerings = await seedOfferings(terms, courses)
   const entry = createEntryBuilder(offerings.winter)
 
-  // Standard schedule templates for semester 7 (reqs 28-30, 34). CSEN groups 1-3
-  // share one course set, so they are swap destinations for each other.
-  const csenGroup = (g) => [
-    entry('CSEN 701', { tutorial: g }),
-    entry('DMET 502', { tutorial: g, lab: g }),
-    entry('CSEN 703', { tutorial: g }),
-    entry('CSEN 702', { tutorial: g }),
-    entry('CSEN 704', { lab: g }),
-  ]
-  const dmetGroup1 = [
-    entry('CSEN 701', { tutorial: 4 }),
-    entry('DMET 702', { tutorial: 1, lab: 1 }),
-    entry('DMET 703', { tutorial: 1 }),
-    entry('DMET 704', { tutorial: 1 }),
-    entry('DMET 706', { lab: 1 }),
-  ]
+  // Standard schedule templates for semester 7 (reqs 28-30, 34). A study group is
+  // one tutorial group: group N takes tutorial and lab N in every course, plus the
+  // lecture group they belong to. Groups of a major share one course set, so they
+  // are swap destinations for each other, also across lecture groups.
+  const csenGroup = (g) =>
+    ['CSEN 701', 'DMET 502', 'CSEN 703', 'CSEN 702', 'CSEN 704'].map((code) => entry(code, g))
+  const dmetGroup = (g) =>
+    ['CSEN 701', 'DMET 702', 'DMET 703', 'DMET 704', 'DMET 706'].map((code) => entry(code, g))
   const template = (major, studyGroup, entries, status = PUBLICATION_STATUS.PUBLISHED) => ({
     term: terms.current._id,
     major,
@@ -644,9 +675,12 @@ export async function seedBase() {
     template(CSEN, 1, csenGroup(1)),
     template(CSEN, 2, csenGroup(2)),
     template(CSEN, 3, csenGroup(3)),
-    template(DMET, 1, dmetGroup1),
     // An unfinished draft, for create/update (reqs 28, 29).
-    template(CSEN, 4, csenGroup(1).slice(0, 2), PUBLICATION_STATUS.DRAFT),
+    template(CSEN, 4, csenGroup(4).slice(0, 2), PUBLICATION_STATUS.DRAFT),
+    template(DMET, 5, dmetGroup(5)),
+    template(DMET, 6, dmetGroup(6)),
+    template(DMET, 7, dmetGroup(7)),
+    template(DMET, 8, dmetGroup(8)),
   ])
 
   // Normal students: processed schedules copied from their group's template (req 30).
@@ -677,12 +711,8 @@ export async function seedBase() {
       // (its prerequisite CSEN 601 is failed).
       student: ahmed._id,
       term: terms.current._id,
-      entries: [
-        entry('CSEN 701', { tutorial: 1 }),
-        entry('DMET 502', { tutorial: 1, lab: 1 }),
-        entry('CSEN 703', { tutorial: 1 }),
-        entry('CSEN 704', { lab: 1 }),
-      ],
+      // Group 1 without CSEN 702 (its prerequisite CSEN 601 is failed).
+      entries: csenGroup(1).filter((_, index) => index !== 3),
       status: SCHEDULE_STATUS.PROCESSED,
       createdBy: advisorOf(ahmed),
       readyForReviewAt: date('2026-09-20'),
@@ -704,7 +734,7 @@ export async function seedBase() {
       // Incomplete draft: DMET 703 has no tutorial yet, so it stays hidden from her.
       student: yasmin._id,
       term: terms.current._id,
-      entries: [entry('DMET 702', { tutorial: 1, lab: 1 }), entry('DMET 703')],
+      entries: [entry('DMET 702', 5), entry('DMET 703', 5, [LECTURE])],
       status: SCHEDULE_STATUS.DRAFT,
       createdBy: advisorOf(yasmin),
     },

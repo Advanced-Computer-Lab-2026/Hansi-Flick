@@ -1,7 +1,7 @@
 import mongoose from 'mongoose'
 import { connectDB, disconnectDB } from '../../config/db.js'
 import env from '../../config/env.js'
-import { MEETING_FREQUENCIES, TIME_SLOTS, meetingHours } from '../../constants/index.js'
+import { MEETING_FREQUENCIES, TIME_SLOTS, suggestedMeetingCount } from '../../constants/index.js'
 import { CourseOffering, Slot } from '../../models/index.js'
 
 // One-off migration (October 2026): slots used to hold one day/startTime/endTime/
@@ -12,9 +12,9 @@ import { CourseOffering, Slot } from '../../models/index.js'
 //   node server/seed/migrations/slot-meetings.js           dry run: report only
 //   node server/seed/migrations/slot-meetings.js --apply   make the changes
 //
-// It never invents meeting times. Groups whose meetings don't add up to their
-// course's hours (for example a 4-hour lab with one meeting) are listed so the
-// administrator can add the missing meeting through the offerings page.
+// It never invents meeting times or lecture groups. Groups with fewer meetings than
+// their course's hours suggest are listed as a hint, and tutorial and lab groups
+// still need their lecture group set before they can be edited again.
 // You don't need this after `npm run seed`, which builds the new shape directly.
 
 const apply = process.argv.includes('--apply')
@@ -71,7 +71,7 @@ try {
     console.log(`  Converted ${old.length} slots; ids unchanged. Index updated.`)
   }
 
-  // Groups whose meetings don't match their course's hours yet.
+  // Groups with fewer meetings than their course's hours suggest (a hint only).
   const all = apply ? await Slot.find().lean() : old.map((s) => ({ ...s, meetings: [s] }))
   const offerings = await CourseOffering.find({ _id: { $in: all.map((s) => s.offering) } })
     .populate('course', 'code lectureHours tutorialHours labHours')
@@ -79,14 +79,16 @@ try {
   const courseOf = new Map(offerings.map((o) => [String(o._id), o.course]))
   const short = all.filter((slot) => {
     const course = courseOf.get(String(slot.offering))
-    return course && meetingHours(slot.meetings) !== course[HOURS_FIELD[slot.slotType]]
+    return (
+      course && slot.meetings.length < suggestedMeetingCount(course[HOURS_FIELD[slot.slotType]])
+    )
   })
   if (short.length) {
-    console.log(`\n${short.length} groups need their meetings completed by the administrator:`)
+    console.log(`\n${short.length} groups may need more meetings (check with the instructor):`)
     for (const slot of short) {
       const course = courseOf.get(String(slot.offering))
       console.log(
-        `  ${course.code} ${slot.slotType} group ${slot.groupNumber}: ${meetingHours(slot.meetings)} of ${course[HOURS_FIELD[slot.slotType]]} hours scheduled`,
+        `  ${course.code} ${slot.slotType} group ${slot.groupNumber}: ${slot.meetings.length} of ${suggestedMeetingCount(course[HOURS_FIELD[slot.slotType]])} suggested meetings`,
       )
     }
   }
