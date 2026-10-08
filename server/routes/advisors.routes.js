@@ -75,8 +75,14 @@ function closeCurrentAdvisorHistory(student, advisorId, unassignedAt) {
   return history
 }
 
+// Req 13. The change is already saved, so a failed email is reported, not thrown.
 async function notifyAdvisor(advisor, subject, message) {
-  await sendEmail(advisor.email, subject, `<p>${message}</p>`)
+  try {
+    await sendEmail(advisor.email, subject, `<p>${message}</p>`)
+    return true
+  } catch {
+    return false
+  }
 }
 
 // Req 11: list every advisor, including removed advisors who can be added back.
@@ -114,14 +120,16 @@ router.post('/', authenticate, requireRole(...COORDINATOR), async (req, res) => 
 
   advisor.inAdvisingSystem = true
   await advisor.save()
-  await notifyAdvisor(
+  const emailed = await notifyAdvisor(
     advisor,
     'You were added to the advising system',
     `Hello ${advisor.fullName}, you were added to the advising system.`,
   )
   respond.success(res, {
     data: advisorSummary(advisor),
-    message: 'Advisor added and notification email sent',
+    message: emailed
+      ? 'Advisor added and notification email sent'
+      : "Advisor added, but the notification email couldn't be sent",
     status: 201,
   })
 })
@@ -153,14 +161,16 @@ async function removeAdvisor(req, res, emailValue) {
 
   advisor.inAdvisingSystem = false
   await advisor.save()
-  await notifyAdvisor(
+  const emailed = await notifyAdvisor(
     advisor,
     'You were removed from the advising system',
     `Hello ${advisor.fullName}, you were removed from the advising system. You can still log in to the GUC scheduling system.`,
   )
   respond.success(res, {
     data: { ...advisorSummary(advisor), unassignedStudentCount: students.length },
-    message: 'Advisor removed and notification email sent',
+    message: emailed
+      ? 'Advisor removed and notification email sent'
+      : "Advisor removed, but the notification email couldn't be sent",
   })
 }
 
