@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { MAJORS, PUBLICATION_STATUS, SLOT_TYPE_LABELS, SLOT_TYPES } from '@/constants'
+import { COURSE_TYPES, MAJORS, PUBLICATION_STATUS, SLOT_TYPE_LABELS, SLOT_TYPES } from '@/constants'
 import { describeMeeting, entryCalendarItems } from '@/pages/schedules/schedule-helpers'
 
 // Shared by the templates page, its form sheet and its dialogs (reqs 28-30).
@@ -9,10 +9,36 @@ export const SEMESTERS = Array.from({ length: 10 }, (_, i) => String(i + 1))
 export const SLOT_TYPE_ORDER = [SLOT_TYPES.LECTURE, SLOT_TYPES.TUTORIAL, SLOT_TYPES.LAB]
 export const NOT_CHOSEN = 'none'
 
-// "Group 1 · Saturday 08:15–09:45, H12 + Saturday 15:45–17:15, H12 (every other week)"
+// "Group 1 · Saturday 10:00–11:30, H12 + Tuesday 11:45–13:15, H12 (every other week, odd weeks)"
 // A group can meet more than once; choosing it means attending every meeting.
 export const describeSlot = (slot) =>
   `Group ${slot.groupNumber} · ${slot.meetings.map(describeMeeting).join(' + ')}`
+
+// Core courses follow the study group (reqs 28-30, as at the GUC): group N takes
+// tutorial and lab N plus the lecture group they belong to. Electives mix
+// students from different groups, so the coordinator picks their groups.
+export const followsStudyGroup = (offering) => offering.course.courseType !== COURSE_TYPES.ELECTIVE
+
+// The lecture group study group N belongs to, from its tutorial or lab groups in
+// any of the batch's core courses (null when no course has group N yet).
+export const lectureGroupOf = (offerings, studyGroup) =>
+  offerings
+    .filter(followsStudyGroup)
+    .flatMap((offering) => offering.slots)
+    .find((slot) => slot.slotType !== SLOT_TYPES.LECTURE && slot.groupNumber === studyGroup)
+    ?.lectureGroup ?? null
+
+// The groups study group N takes in one core course: { lecture, tutorial, lab }
+// as slots, or null where the course has none for this group.
+export function studyGroupSlots(offering, studyGroup, lectureGroup) {
+  const find = (type, number) =>
+    offering.slots.find((slot) => slot.slotType === type && slot.groupNumber === number) ?? null
+  return {
+    [SLOT_TYPES.LECTURE]: lectureGroup == null ? null : find(SLOT_TYPES.LECTURE, lectureGroup),
+    [SLOT_TYPES.TUTORIAL]: find(SLOT_TYPES.TUTORIAL, studyGroup),
+    [SLOT_TYPES.LAB]: find(SLOT_TYPES.LAB, studyGroup),
+  }
+}
 
 export const EMPTY_TEMPLATE = {
   term: '',
