@@ -11,7 +11,7 @@ export default function AuthProvider({ children }) {
   // Asks the server who is logged in (null when nobody is).
   const fetchUser = () =>
     api.get('/auth/me').then(
-      ({ data }) => data.data,
+      ({ data }) => data,
       () => null,
     )
 
@@ -37,16 +37,13 @@ export default function AuthProvider({ children }) {
     return data
   }, [])
 
-  // Logic for Requirement 3: Logout
+  // Req 3: the server clears the httpOnly cookie; the screen logs out either way.
   const logout = useCallback(async () => {
     try {
-      // 1. Tell the backend to clear the httpOnly cookie
       await api.post('/auth/logout')
-    } catch (err) {
-      // Even if the server fails, we clear the frontend state to force a logout
-      console.error('Logout request failed', err)
+    } catch {
+      // Still logged out on this screen; the cookie expires on its own.
     } finally {
-      // 2. Clear the user state so the app returns to the login screen
       setUser(null)
     }
   }, [])
