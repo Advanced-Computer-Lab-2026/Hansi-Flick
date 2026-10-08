@@ -2,9 +2,12 @@ import {
   DAY_LABELS,
   DAY_ORDER,
   MEETING_FREQUENCIES,
-  MEETING_FREQUENCY_LABELS,
+  MEETING_WEEKS,
+  MEETING_WEEKS_LABELS,
   SLOT_TYPE_LABELS,
   TIME_SLOTS,
+  meetingFrequencyLabel,
+  meetingsClash,
 } from '@/constants'
 import { cn } from '@/lib/utils'
 
@@ -22,11 +25,13 @@ const rowFor = (startTime) =>
   TIME_SLOTS.findIndex((slot) => startTime >= slot.startTime && startTime < slot.endTime)
 
 // The Saturday-Thursday week with the five GUC slots. Each course keeps one color,
-// days without classes are marked off, and two classes in one cell show as a clash.
+// days without classes are marked off, and two classes in one cell show as a clash
+// unless they alternate (one in odd weeks, the other in even weeks).
 //
 // `slots` holds one item per class MEETING: a group that meets twice a week is two
 // items (same courseCode, slotType and groupNumber, different day or time). Give
-// every item a unique `id`, and `frequency: 'biweekly'` for every-other-week ones.
+// every item a unique `id`, and `frequency: 'biweekly'` plus `weeks: 'odd' | 'even'`
+// for every-other-week ones.
 //
 //   <WeekCalendar
 //     caption="Winter 2026 schedule"
@@ -104,7 +109,9 @@ export default function WeekCalendar({ slots = [], caption = 'Weekly schedule', 
                             slot={slot}
                             color={colorOf(slot.courseCode)}
                             compact={compact}
-                            clash={here.length > 1}
+                            clash={here.some(
+                              (other) => other !== slot && meetingsClash(slot, other),
+                            )}
                           />
                         ))}
                       </div>
@@ -132,11 +139,15 @@ export default function WeekCalendar({ slots = [], caption = 'Weekly schedule', 
   )
 }
 
+// "Odd weeks" or "Even weeks": short enough for a calendar block.
+const weeksLabel = (slot) => {
+  const label = MEETING_WEEKS_LABELS[slot.weeks ?? MEETING_WEEKS.ODD]
+  return label.charAt(0).toUpperCase() + label.slice(1)
+}
+
 function ClassBlock({ slot, color, compact, clash }) {
   const everyOtherWeek = slot.frequency === MEETING_FREQUENCIES.BIWEEKLY
-  const frequencyText = everyOtherWeek
-    ? ` · ${MEETING_FREQUENCY_LABELS[MEETING_FREQUENCIES.BIWEEKLY].toLowerCase()}`
-    : ''
+  const frequencyText = everyOtherWeek ? ` · ${meetingFrequencyLabel(slot).toLowerCase()}` : ''
   return (
     <div
       className={cn(
@@ -156,11 +167,7 @@ function ClassBlock({ slot, color, compact, clash }) {
         {SLOT_TYPE_LABELS[slot.slotType]}
         {!compact && slot.groupNumber != null && ` ${slot.groupNumber}`} · {slot.room}
       </span>
-      {everyOtherWeek && (
-        <span className="truncate text-xs">
-          {MEETING_FREQUENCY_LABELS[MEETING_FREQUENCIES.BIWEEKLY]}
-        </span>
-      )}
+      {everyOtherWeek && <span className="truncate text-xs">{weeksLabel(slot)}</span>}
     </div>
   )
 }

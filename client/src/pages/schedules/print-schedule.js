@@ -2,7 +2,7 @@ import {
   DAY_LABELS,
   DAY_ORDER,
   MEETING_FREQUENCIES,
-  MEETING_FREQUENCY_LABELS,
+  meetingFrequencyLabel,
   SLOT_TYPE_LABELS,
   TIME_SLOTS,
 } from '@/constants'
@@ -39,7 +39,7 @@ const meetingsOf = (schedule) =>
 
 const everyOtherWeek = (meeting) =>
   meeting.frequency === MEETING_FREQUENCIES.BIWEEKLY
-    ? ` (${MEETING_FREQUENCY_LABELS[MEETING_FREQUENCIES.BIWEEKLY].toLowerCase()})`
+    ? ` (${meetingFrequencyLabel(meeting).toLowerCase()})`
     : ''
 
 function weekGrid(schedule) {

@@ -31,6 +31,7 @@ import {
   COURSE_RECORD_STATUS,
   MAJORS,
   MEETING_FREQUENCIES,
+  MEETING_WEEKS,
   NORMAL_WORKFLOW_STATUS,
   PUBLICATION_STATUS,
   SEASON_LABELS,
@@ -76,21 +77,35 @@ const GROUP_1 = [
     1,
     'H12',
     MEETING_FREQUENCIES.BIWEEKLY,
+    MEETING_WEEKS.ODD,
   ],
+  // Same time as CSEN 701 above, but in the other weeks: they alternate, no clash.
   [
-    'sunday',
+    'saturday',
     '15:45',
     '17:15',
     'CSEN 702',
     'Microprocessors',
     LECTURE,
     1,
-    'H12',
+    'H13',
     MEETING_FREQUENCIES.BIWEEKLY,
+    MEETING_WEEKS.EVEN,
   ],
 ].map(
   (
-    [day, startTime, endTime, courseCode, courseName, slotType, groupNumber, room, frequency],
+    [
+      day,
+      startTime,
+      endTime,
+      courseCode,
+      courseName,
+      slotType,
+      groupNumber,
+      room,
+      frequency,
+      weeks,
+    ],
     index,
   ) => ({
     id: `example-${index}`,
@@ -103,6 +118,7 @@ const GROUP_1 = [
     groupNumber,
     room,
     frequency: frequency ?? MEETING_FREQUENCIES.WEEKLY,
+    weeks,
   }),
 )
 
