@@ -17,6 +17,7 @@ import {
 import { useAuth } from '@/context/auth-context'
 import api, { getErrorMessage } from '@/lib/api'
 import StudentScheduleView from '@/pages/schedules/StudentScheduleView'
+import AcademicHistory from './AcademicHistory'
 import SchedulingPreferences from './SchedulingPreferences'
 
 const columns = [
@@ -63,7 +64,7 @@ const columns = [
   },
 ]
 
-// Owner: Mohy. Advising preferences (req 58) and candidates (req 61), with Goda's schedule view (req 31).
+// Owner: Mohy. Academic history (req 54), advising preferences (req 58) and candidates (req 61), with Goda's schedule view (req 31).
 export default function StudentWorkspacePage() {
   const { id } = useParams()
   const { user } = useAuth()
@@ -145,6 +146,7 @@ function StudentWorkspace({ id, role }) {
             <TabsTrigger value="schedule">Schedule</TabsTrigger>
             {canViewAdvisingTabs && (
               <>
+                <TabsTrigger value="history">Academic history</TabsTrigger>
                 <TabsTrigger value="preferences">Preferences</TabsTrigger>
                 <TabsTrigger value="mandatory-courses">Mandatory-course candidates</TabsTrigger>
               </>
@@ -155,6 +157,9 @@ function StudentWorkspace({ id, role }) {
           </TabsContent>
           {canViewAdvisingTabs && (
             <>
+              <TabsContent value="history" className="pt-5">
+                <AcademicHistory studentId={id} />
+              </TabsContent>
               <TabsContent value="preferences" className="pt-5">
                 <SchedulingPreferences studentId={id} />
               </TabsContent>
