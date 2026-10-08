@@ -161,27 +161,32 @@ export const MEETING_FREQUENCIES = Object.freeze({
   BIWEEKLY: 'biweekly',
 })
 
-// Curriculum sheet: "2 hours = 1 lecture or 1 tutorial or 1 lab". A weekly meeting
-// counts 2 hours and an every-other-week meeting 1, so 3 lecture hours = one weekly
-// plus one every-other-week lecture, and 1 hour = one every-other-week lecture.
-export const MEETING_HOURS = Object.freeze({
-  [MEETING_FREQUENCIES.WEEKLY]: 2,
-  [MEETING_FREQUENCIES.BIWEEKLY]: 1,
+// Which weeks an every-other-week meeting falls in, as on the GUC timetable: the
+// first week of the academic calendar is odd.
+export const MEETING_WEEKS = Object.freeze({
+  ODD: 'odd',
+  EVEN: 'even',
 })
 
-// Hours a group's meetings add up to.
-export const meetingHours = (meetings = []) =>
-  meetings.reduce(
-    (total, meeting) => total + MEETING_HOURS[meeting.frequency ?? MEETING_FREQUENCIES.WEEKLY],
-    0,
-  )
+// How many meetings a lecture, tutorial or lab part usually has: one per 2 hours,
+// rounded up (3 lecture hours -> 2 lectures). Only a suggestion for forms: per the
+// product manager, the instructor decides which meetings are weekly or every other
+// week, and some courses differ, so the hours never block a timetable.
+export const suggestedMeetingCount = (hours) => Math.ceil((hours ?? 0) / 2)
 
-// The meetings a course's lecture, tutorial or lab hours call for, for example
-// 4 -> { weekly: 2, biweekly: 0 } and 3 -> { weekly: 1, biweekly: 1 }.
-export const expectedMeetings = (hours) => ({
-  [MEETING_FREQUENCIES.WEEKLY]: Math.floor(hours / 2),
-  [MEETING_FREQUENCIES.BIWEEKLY]: hours % 2,
-})
+// The weeks a meeting happens in: null for weekly (every week), else odd or even.
+const meetingWeeks = (meeting) =>
+  meeting.frequency === MEETING_FREQUENCIES.BIWEEKLY ? (meeting.weeks ?? MEETING_WEEKS.ODD) : null
+
+// Whether two class meetings can't both be attended: same day, overlapping times,
+// and at least one week in common. An odd-week and an even-week meeting alternate,
+// so they never clash.
+export const meetingsClash = (a, b) => {
+  if (a.day !== b.day || !(a.startTime < b.endTime && b.startTime < a.endTime)) return false
+  const aWeeks = meetingWeeks(a)
+  const bWeeks = meetingWeeks(b)
+  return aWeeks === null || bWeeks === null || aWeeks === bWeeks
+}
 
 export const PUBLICATION_STATUS = Object.freeze({
   DRAFT: 'draft',
@@ -339,6 +344,17 @@ export const MEETING_FREQUENCY_LABELS = Object.freeze({
   [MEETING_FREQUENCIES.WEEKLY]: 'Weekly',
   [MEETING_FREQUENCIES.BIWEEKLY]: 'Every other week',
 })
+
+export const MEETING_WEEKS_LABELS = Object.freeze({
+  [MEETING_WEEKS.ODD]: 'odd weeks',
+  [MEETING_WEEKS.EVEN]: 'even weeks',
+})
+
+// "Weekly" or "Every other week, odd weeks".
+export const meetingFrequencyLabel = (meeting) =>
+  meeting.frequency === MEETING_FREQUENCIES.BIWEEKLY
+    ? `${MEETING_FREQUENCY_LABELS[MEETING_FREQUENCIES.BIWEEKLY]}, ${MEETING_WEEKS_LABELS[meeting.weeks ?? MEETING_WEEKS.ODD]}`
+    : MEETING_FREQUENCY_LABELS[MEETING_FREQUENCIES.WEEKLY]
 
 export const DAY_LABELS = Object.freeze({
   [DAYS.SATURDAY]: 'Saturday',
