@@ -10,4 +10,7 @@ router.use(authenticate, requireRole(ROLES.ADMINISTRATOR))
 router.get('/', controller.list)
 router.post('/', controller.create)
 router.get('/:id', controller.getOne)
+router.patch('/:id', controller.update)
+router.post('/:id/groups', controller.createGroup)
+router.patch('/:id/groups/:groupId', controller.updateGroup)
 export default router

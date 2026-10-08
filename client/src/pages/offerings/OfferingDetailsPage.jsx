@@ -1,22 +1,33 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
+import { z } from 'zod'
 import { toast } from 'sonner'
+import { Plus, Pencil } from 'lucide-react'
 import PageHeader from '@/components/PageHeader'
 import EmptyState from '@/components/EmptyState'
 import DataTable from '@/components/DataTable'
 import StatusBadge from '@/components/StatusBadge'
+import FormDialog from '@/components/form/FormDialog'
 import WeekCalendar from '@/components/WeekCalendar'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { DAY_LABELS, meetingFrequencyLabel, SLOT_TYPE_LABELS } from '@/constants'
+import {
+  DAY_LABELS,
+  meetingFrequencyLabel,
+  SLOT_TYPE_LABELS,
+} from '@/constants'
 import api, { getErrorMessage } from '@/lib/api'
-import { eligibleLabel, termLabel } from './offering-helpers'
+import GroupForm from './GroupForm'
+import { InstructorFields } from './GroupFields'
+import { eligibleLabel, groupTypes, instructorsSchema, termLabel } from './offering-helpers'
 
 export default function OfferingDetailsPage() {
   const { id } = useParams()
   const [result, setResult] = useState(null)
   const [retry, setRetry] = useState(0)
+  const [groupForm, setGroupForm] = useState(null)
+  const [edit, setEdit] = useState(false)
   useEffect(() => {
     let active = true
     api
@@ -33,6 +44,7 @@ export default function OfferingDetailsPage() {
   }, [id, retry])
   const offering = result?.id === id ? result.data : null
   const error = result?.id === id ? result.error : null
+  const save = (data) => setResult({ id, data })
   const breadcrumbs = [
     {
       label: 'Course offerings',
@@ -92,12 +104,12 @@ export default function OfferingDetailsPage() {
         <div>
           <span className="font-medium">{getValue()}</span>
           {row.original.lectureGroup != null && (
-            <p className="text-muted-foreground text-xs">
+            <p className="text-xs text-muted-foreground">
               Lecture group {row.original.lectureGroup}
             </p>
           )}
           {row.original.needsMigration && (
-            <p className="text-warning-foreground text-xs">
+            <p className="text-xs text-warning-foreground">
               Legacy meetings: review before publishing
             </p>
           )}
@@ -118,7 +130,7 @@ export default function OfferingDetailsPage() {
                   {m.startTime}–{m.endTime}
                 </span>
               </p>
-              <p className="text-muted-foreground text-xs">
+              <p className="text-xs text-muted-foreground">
                 <span className="font-mono">{m.room}</span> · {meetingFrequencyLabel(m)}
               </p>
             </div>
@@ -129,6 +141,24 @@ export default function OfferingDetailsPage() {
     { accessorKey: 'maxCapacity', header: 'Capacity' },
     { accessorKey: 'assignedCount', header: 'Assigned' },
     { accessorKey: 'remainingCapacity', header: 'Remaining' },
+    {
+      id: 'actions',
+      header: 'Actions',
+      enableSorting: false,
+      cell: ({ row }) => (
+        <div className="flex gap-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setGroupForm({ group: row.original })}
+            aria-label={`Edit ${SLOT_TYPE_LABELS[row.original.slotType]} ${row.original.groupNumber}`}
+          >
+            <Pencil />
+            Edit
+          </Button>
+        </div>
+      ),
+    },
   ]
   const calendar = offering.groups.flatMap((g) =>
     g.meetings.map((meeting, index) => ({
@@ -152,6 +182,14 @@ export default function OfferingDetailsPage() {
             <StatusBadge status={offering.publicationStatus} />
           </>
         }
+        actions={
+          <>
+            <Button variant="outline" onClick={() => setEdit(true)}>
+              <Pencil />
+              Edit instructors
+            </Button>
+          </>
+        }
       />
       <Tabs defaultValue="groups">
         <TabsList variant="line">
@@ -160,9 +198,16 @@ export default function OfferingDetailsPage() {
         </TabsList>
         <TabsContent value="groups" className="flex flex-col gap-5 pt-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-muted-foreground text-sm">
+            <p className="text-sm text-muted-foreground">
               Capacity is per group. Every-other-week meetings also count when checking clashes.
             </p>
+            <Button
+              onClick={() => setGroupForm({ group: null })}
+              disabled={!groupTypes(offering.course).length}
+            >
+              <Plus />
+              Add group
+            </Button>
           </div>
           <DataTable
             columns={groupColumns}
@@ -173,28 +218,28 @@ export default function OfferingDetailsPage() {
               description: 'Add the lecture, tutorial and lab groups this course requires.',
             }}
           />
-          <p className="text-muted-foreground text-sm">
+          <p className="text-sm text-muted-foreground">
             All alternative groups are shown below; overlapping alternatives are not automatically a
             student timetable conflict.
           </p>
           <WeekCalendar slots={calendar} caption="All offering meetings · Cairo time" />
         </TabsContent>
         <TabsContent value="details" className="pt-4">
-          <dl className="bg-card grid gap-6 rounded-xl border p-6 sm:grid-cols-2">
+          <dl className="grid gap-6 rounded-xl border bg-card p-6 sm:grid-cols-2">
             <div>
-              <dt className="text-muted-foreground text-sm">Academic term</dt>
+              <dt className="text-sm text-muted-foreground">Academic term</dt>
               <dd className="mt-1 font-medium">{termLabel(offering.term)}</dd>
             </div>
             <div>
-              <dt className="text-muted-foreground text-sm">Instructors</dt>
+              <dt className="text-sm text-muted-foreground">Instructors</dt>
               <dd className="mt-1">{offering.instructors.join(', ')}</dd>
             </div>
             <div>
-              <dt className="text-muted-foreground text-sm">Eligible groups</dt>
+              <dt className="text-sm text-muted-foreground">Eligible groups</dt>
               <dd className="mt-1">{eligibleLabel(offering.eligibleGroups)}</dd>
             </div>
             <div>
-              <dt className="text-muted-foreground text-sm">Curriculum hours</dt>
+              <dt className="text-sm text-muted-foreground">Curriculum hours</dt>
               <dd className="mt-1">
                 Lecture: {offering.course.lectureHours} · Tutorial: {offering.course.tutorialHours}{' '}
                 · Lab: {offering.course.labHours}
@@ -203,6 +248,35 @@ export default function OfferingDetailsPage() {
           </dl>
         </TabsContent>
       </Tabs>
+      {groupForm && (
+        <GroupForm
+          open
+          onOpenChange={(next) => {
+            if (!next) setGroupForm(null)
+          }}
+          offering={offering}
+          group={groupForm.group}
+          onSaved={save}
+        />
+      )}
+      {edit && (
+        <FormDialog
+          open
+          onOpenChange={setEdit}
+          title="Edit instructors"
+          description="The course, term and curriculum eligibility stay linked to this offering."
+          schema={z.object({ instructors: instructorsSchema })}
+          defaultValues={{ instructors: offering.instructors }}
+          submitLabel="Save changes"
+          successMessage="Offering updated"
+          onSubmit={async (values) => {
+            const { data } = await api.patch(`/course-offerings/${id}`, values)
+            save(data)
+          }}
+        >
+          {(form) => <InstructorFields form={form} />}
+        </FormDialog>
+      )}
     </>
   )
 }

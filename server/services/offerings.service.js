@@ -24,6 +24,7 @@ export const HOURS_FIELD = {
   [SLOT_TYPES.TUTORIAL]: 'tutorialHours',
   [SLOT_TYPES.LAB]: 'labHours',
 }
+const sameId = (a, b) => String(a) === String(b)
 export const overlaps = meetingsClash
 const fieldError = (field, message, status = 400) => {
   throw new AppError(status, message, [{ field, message }])
@@ -200,6 +201,12 @@ export async function getOffering(offeringId) {
     })),
   }
 }
+async function findOffering(offeringId, session) {
+  id(offeringId, 'offering')
+  const offering = await CourseOffering.findById(offeringId).session(session)
+  if (!offering) throw new AppError(404, 'Offering not found')
+  return offering
+}
 async function findCourse(courseId, session) {
   const course = await Course.findById(courseId).session(session)
   if (!course) throw new AppError(404, 'Catalogue course not found')
@@ -256,6 +263,33 @@ async function checkRooms(termId, candidates, exceptIds, session) {
       booked.push({ ...meeting, group: `${group.slotType} group ${group.groupNumber}` })
     }
 }
+async function references(offering, slotId, session) {
+  const query = slotId ? { 'entries.slots': slotId } : { 'entries.offering': offering._id }
+  const templates = await ScheduleTemplate.find(query).session(session)
+  const schedules = await StudentSchedule.find(query).session(session)
+  return { templates, schedules }
+}
+const templateLabel = (t) => `template ${t.major} ${t.semester} group ${t.studyGroup}`
+async function checkScheduleClashes(group, meetings, refs, session) {
+  for (const [kind, records] of [
+    ['template', refs.templates],
+    ['student schedule', refs.schedules],
+  ]) {
+    for (const record of records) {
+      const ids = record.entries
+        .flatMap((e) => e.slots)
+        .filter((value) => !sameId(value, group._id))
+      const others = await Slot.find({ _id: { $in: ids } })
+        .session(session)
+        .lean()
+      const otherMeetings = others.flatMap(meetingsOf)
+      if (meetings.some((a) => otherMeetings.some((b) => overlaps(a, b)))) {
+        const label = kind === 'template' ? templateLabel(record) : `student schedule ${record._id}`
+        throw new AppError(409, `These meetings would create a timetable clash in ${label}`)
+      }
+    }
+  }
+}
 export async function createOffering(body) {
   objectFields(body, ['course', 'term', 'instructors', 'groups'])
   id(body.course, 'course')
@@ -295,4 +329,91 @@ export async function createOffering(body) {
     return offering._id
   })
   return getOffering(String(offeringId))
+}
+export async function updateOffering(offeringId, body) {
+  objectFields(body, ['instructors'])
+  await transaction(async (session) => {
+    const offering = await findOffering(offeringId, session)
+    offering.instructors = instructorValues(body.instructors)
+    await offering.save({ session })
+  })
+  return getOffering(offeringId)
+}
+export async function saveGroup(offeringId, slotId, body) {
+  await transaction(async (session) => {
+    const offering = await findOffering(offeringId, session)
+    await lockTerm(offering.term, session)
+    const course = await findCourse(offering.course, session)
+    const values = groupValues(body, course)
+    let group
+    if (slotId) {
+      id(slotId, 'group')
+      group = await Slot.findOne({ _id: slotId, offering: offering._id }).session(session)
+      if (!group) throw new AppError(404, 'Group not found in this offering')
+      const refs = await references(offering, slotId, session)
+      const used = group.assignedCount > 0 || refs.templates.length || refs.schedules.length
+      if (
+        used &&
+        (group.slotType !== values.slotType ||
+          group.groupNumber !== values.groupNumber ||
+          group.lectureGroup !== values.lectureGroup)
+      )
+        throw new AppError(409, 'A used group cannot change its type, number or lecture group')
+      if (
+        group.slotType === SLOT_TYPES.LECTURE &&
+        (values.slotType !== group.slotType || values.groupNumber !== group.groupNumber)
+      )
+        await assertNoChildren(offering._id, group.groupNumber, session)
+      if (values.maxCapacity < group.assignedCount)
+        fieldError(
+          'maxCapacity',
+          `Capacity cannot be below ${group.assignedCount} assigned students`,
+          409,
+        )
+      const timetable = (meetings) =>
+        JSON.stringify(
+          meetings
+            .map((m) => `${m.day}/${m.startTime}/${m.endTime}/${m.frequency}/${m.weeks ?? ''}`)
+            .sort(),
+        )
+      if (timetable(meetingsOf(group)) !== timetable(values.meetings)) {
+        await checkScheduleClashes(group, values.meetings, refs, session)
+      }
+      group.set({ ...values, lectureGroup: values.lectureGroup })
+    } else
+      group = new Slot({ ...values, offering: offering._id, term: offering.term, assignedCount: 0 })
+    const siblings = await Slot.find({ offering: offering._id, _id: { $ne: group._id } })
+      .session(session)
+      .lean()
+    validateGroupSet(
+      [...siblings, values],
+      course,
+      offering.publicationStatus === PUBLICATION_STATUS.PUBLISHED,
+    )
+    await checkRooms(offering.term, [values], [group._id], session)
+    await group.save({ session })
+    // A lecture edit must also validate its children against the updated meetings.
+    if (group.slotType === SLOT_TYPES.LECTURE) {
+      const children = await Slot.find({
+        offering: offering._id,
+        slotType: { $ne: SLOT_TYPES.LECTURE },
+        lectureGroup: group.groupNumber,
+      }).session(session)
+      for (const child of children) await child.validate()
+    }
+  })
+  return getOffering(offeringId)
+}
+async function assertNoChildren(offeringId, lectureGroup, session) {
+  if (
+    await Slot.exists({
+      offering: offeringId,
+      slotType: { $ne: SLOT_TYPES.LECTURE },
+      lectureGroup,
+    }).session(session)
+  )
+    throw new AppError(
+      409,
+      `Lecture group ${lectureGroup} still has tutorial or lab groups. Move or remove them first`,
+    )
 }

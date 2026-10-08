@@ -14,3 +14,22 @@ export async function create(req, res) {
     message: 'Offering created',
   })
 }
+export async function update(req, res) {
+  respond.success(res, {
+    data: await service.updateOffering(req.params.id, req.body),
+    message: 'Offering updated',
+  })
+}
+export async function createGroup(req, res) {
+  respond.success(res, {
+    status: 201,
+    data: await service.saveGroup(req.params.id, null, req.body),
+    message: 'Group added',
+  })
+}
+export async function updateGroup(req, res) {
+  respond.success(res, {
+    data: await service.saveGroup(req.params.id, req.params.groupId, req.body),
+    message: 'Group updated',
+  })
+}
