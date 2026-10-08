@@ -1,171 +1,137 @@
 import { useEffect, useState } from 'react'
-import api, { getErrorMessage } from '@/lib/api'
+import EmptyState from '@/components/EmptyState'
+import PageHeader from '@/components/PageHeader'
 import StatusBadge from '@/components/StatusBadge'
+import { Skeleton } from '@/components/ui/skeleton'
+import {
+  ACADEMIC_STANDING_LABELS,
+  MAJOR_LABELS,
+  ROLE_LABELS,
+  ROLES,
+  STUDENT_ROLES,
+  STUDENT_TYPE_LABELS,
+} from '@/constants'
+import { useAuth } from '@/context/auth-context'
+import api, { getErrorMessage } from '@/lib/api'
 
-const roleLabels = {
-  normalStudent: 'Normal Student',
-  advisingStudent: 'Advising Student',
-  advisor: 'Advisor',
-  coordinator: 'Coordinator',
-  administrator: 'Administrator',
-}
-
-const studentTypeLabels = {
-  normal: 'Normal',
-  advising: 'Advising',
-}
-
-const majorLabels = {
-  CSEN: 'Computer Science and Engineering',
-  DMET: 'Digital Media Engineering and Technology',
-  undeclared: 'Undeclared',
-}
-
-const academicStandingLabels = {
-  good: 'Good Standing',
-  probation: 'Probation',
-}
-
-function ProfileField({ label, value }) {
+// Owner: Nour (req 4). Every user sees their own name, GUC email and role;
+// students also see their academic details, schedule status and advisor.
+function ProfileField({ label, children }) {
   return (
-    <div className="flex flex-col">
-      <p className="text-sm text-gray-500">{label}</p>
-      <div className="font-medium text-gray-900">{value ?? '—'}</div>
+    <div className="flex flex-col gap-1">
+      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dd className="font-medium">{children ?? '—'}</dd>
     </div>
   )
 }
 
+function Section({ title, children }) {
+  return (
+    <section className="flex flex-col gap-4 rounded-xl border bg-card p-6">
+      <h2 className="text-lg font-semibold">{title}</h2>
+      <dl className="grid gap-6 sm:grid-cols-2">{children}</dl>
+    </section>
+  )
+}
+
 export default function ProfilePage() {
+  const { user } = useAuth()
   const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
   useEffect(() => {
-    async function loadProfile() {
-      try {
-        setLoading(true)
-        setError('')
-
-        const response = await api.get('/profile')
-        setProfile(response.data)
-      } catch (err) {
-        setError(getErrorMessage(err, 'Unable to load your profile.'))
-      } finally {
-        setLoading(false)
-      }
-    }
-
-    loadProfile()
+    api
+      .get('/profile')
+      .then(({ data }) => setProfile(data))
+      .catch((err) => setError(getErrorMessage(err, 'Unable to load your profile.')))
+      .finally(() => setLoading(false))
   }, [])
 
   if (loading) {
     return (
-      <div className="p-6">
-        <h1 className="text-2xl font-semibold">Profile</h1>
-        <p className="mt-4 text-gray-500">Loading your profile...</p>
-      </div>
+      <>
+        <PageHeader title="Profile" />
+        <Skeleton className="h-40 w-full" />
+        <Skeleton className="h-64 w-full" />
+      </>
     )
   }
 
-  if (error) {
+  if (error || !profile) {
     return (
-      <div className="p-6">
-        <h1 className="text-2xl font-semibold">Profile</h1>
-        <p className="mt-4 text-red-600">{error}</p>
-      </div>
+      <>
+        <PageHeader title="Profile" />
+        <EmptyState
+          title="Your profile could not be loaded"
+          description={error || 'No profile information found.'}
+        />
+      </>
     )
   }
 
-  if (!profile) {
-    return (
-      <div className="p-6">
-        <h1 className="text-2xl font-semibold">Profile</h1>
-        <p className="mt-4 text-gray-500">No profile information found.</p>
-      </div>
-    )
-  }
-
-  const isStudent =
-    profile.role === 'normalStudent' ||
-    profile.role === 'advisingStudent'
+  const isStudent = STUDENT_ROLES.includes(profile.role)
+  // Req 12: a removed advisor keeps their login but not the advisor role's work.
+  const removedAdvisor = profile.role === ROLES.ADVISOR && user?.inAdvisingSystem === false
 
   return (
-    <div className="p-6">
-      <h1 className="text-2xl font-semibold">Profile</h1>
+    <>
+      <PageHeader title="Profile" />
 
-      <div className="mt-6 rounded-lg border bg-white p-6">
-        <h2 className="text-lg font-semibold">Personal Information</h2>
-
-        <div className="mt-4 grid gap-6 sm:grid-cols-2">
-          <ProfileField label="Full Name" value={profile.fullName} />
-
-          <ProfileField label="GUC Email" value={profile.email} />
-
-          <ProfileField
-            label="Role"
-            value={roleLabels[profile.role] ?? profile.role}
-          />
-        </div>
-      </div>
+      <Section title="Personal information">
+        <ProfileField label="Full name">{profile.fullName}</ProfileField>
+        <ProfileField label="GUC email">
+          <span className="font-mono text-sm">{profile.email}</span>
+        </ProfileField>
+        <ProfileField label="Role">
+          {ROLE_LABELS[profile.role] ?? profile.role}
+          {removedAdvisor && (
+            <span className="block text-sm font-normal text-muted-foreground">
+              Removed from the advising system
+            </span>
+          )}
+        </ProfileField>
+      </Section>
 
       {isStudent && (
-        <div className="mt-6 rounded-lg border bg-white p-6">
-          <h2 className="text-lg font-semibold">Academic Information</h2>
-
-          <div className="mt-4 grid gap-6 sm:grid-cols-2">
-            <ProfileField label="Student ID" value={profile.studentId} />
-
-            <ProfileField
-              label="Student Type"
-              value={
-                studentTypeLabels[profile.studentType] ??
-                profile.studentType
-              }
-            />
-
-            <ProfileField
-              label="Major"
-              value={majorLabels[profile.major] ?? profile.major}
-            />
-
-            <ProfileField
-              label="Current Semester"
-              value={profile.currentSemester}
-            />
-
-            <ProfileField
-              label="Academic Standing"
-              value={
-                academicStandingLabels[profile.academicStanding] ??
-                profile.academicStanding
-              }
-            />
-
-            <div className="flex flex-col">
-              <p className="text-sm text-gray-500">Schedule Status</p>
-              <div className="mt-1 flex items-center gap-2">
-                <StatusBadge status={profile.workflowStatus?.status} />
-                {profile.workflowStatus?.blockingStep && (
-                  <span className="text-xs text-gray-500">
-                    Blocking: {profile.workflowStatus.blockingStep}
+        <Section title="Academic information">
+          <ProfileField label="Student ID">
+            <span className="font-mono">{profile.studentId}</span>
+          </ProfileField>
+          <ProfileField label="Student type">
+            {STUDENT_TYPE_LABELS[profile.studentType] ?? profile.studentType}
+          </ProfileField>
+          <ProfileField label="Major">{MAJOR_LABELS[profile.major] ?? profile.major}</ProfileField>
+          <ProfileField label="Current semester">{profile.currentSemester}</ProfileField>
+          <ProfileField label="Academic standing">
+            {ACADEMIC_STANDING_LABELS[profile.academicStanding] ?? profile.academicStanding}
+          </ProfileField>
+          <ProfileField label="Schedule status">
+            <span className="flex flex-wrap items-center gap-2">
+              <StatusBadge status={profile.workflowStatus?.status} />
+              {profile.workflowStatus?.blockingStep && (
+                <span className="text-sm font-normal text-muted-foreground">
+                  Waiting on: {profile.workflowStatus.blockingStep}
+                </span>
+              )}
+            </span>
+          </ProfileField>
+          {profile.role === ROLES.ADVISING_STUDENT && (
+            <ProfileField label="Assigned advisor">
+              {profile.assignedAdvisor ? (
+                <>
+                  {profile.assignedAdvisor.fullName}
+                  <span className="block font-mono text-sm font-normal text-muted-foreground">
+                    {profile.assignedAdvisor.email}
                   </span>
-                )}
-              </div>
-            </div>
-
-            {profile.role === 'advisingStudent' && (
-              <ProfileField
-                label="Assigned Advisor"
-                value={
-                  profile.assignedAdvisor
-                    ? `${profile.assignedAdvisor.fullName} (${profile.assignedAdvisor.email})`
-                    : '—'
-                }
-              />
-            )}
-          </div>
-        </div>
+                </>
+              ) : (
+                'Not assigned yet'
+              )}
+            </ProfileField>
+          )}
+        </Section>
       )}
-    </div>
+    </>
   )
 }

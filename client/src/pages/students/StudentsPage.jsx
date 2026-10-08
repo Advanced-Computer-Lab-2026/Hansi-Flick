@@ -34,6 +34,8 @@ const WORKFLOW_OPTIONS = Object.entries({
   ...ADVISING_WORKFLOW_STATUS,
 }).map(([key, value]) => ({ value, label: WORKFLOW_STATUS_LABELS[value] ?? key }))
 
+const NO_BLOCKING_STEP = 'none'
+
 const formatDate = (value) => {
   if (!value) return '—'
   return new Intl.DateTimeFormat(undefined, {
@@ -95,6 +97,15 @@ export default function StudentsPage() {
     return [...options].map(([value, label]) => ({ value, label }))
   }, [students])
 
+  // Req 8: the blocking steps the listed students actually have, plus "None".
+  const blockingStepOptions = useMemo(() => {
+    const steps = [...new Set(students.map((student) => student.blockingStep).filter(Boolean))]
+    return [
+      { value: NO_BLOCKING_STEP, label: 'None' },
+      ...steps.sort().map((step) => ({ value: step, label: step })),
+    ]
+  }, [students])
+
   const columns = useMemo(
     () => [
       {
@@ -140,9 +151,10 @@ export default function StudentsPage() {
         cell: ({ getValue }) => <StatusBadge status={getValue()} />,
       },
       {
-        accessorKey: 'blockingStep',
+        id: 'blockingStep',
+        accessorFn: (student) => student.blockingStep ?? NO_BLOCKING_STEP,
         header: 'Blocking step',
-        cell: ({ getValue }) => getValue() ?? 'None',
+        cell: ({ row }) => row.original.blockingStep ?? 'None',
       },
       {
         accessorKey: 'accountStatus',
@@ -212,6 +224,7 @@ export default function StudentsPage() {
       })),
     },
     { column: 'status', label: 'Workflow status', options: WORKFLOW_OPTIONS },
+    { column: 'blockingStep', label: 'Blocking step', options: blockingStepOptions },
     {
       column: 'accountStatus',
       label: 'Account status',

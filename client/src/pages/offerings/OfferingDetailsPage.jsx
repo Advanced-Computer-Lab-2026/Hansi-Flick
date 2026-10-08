@@ -234,7 +234,8 @@ export default function OfferingDetailsPage() {
         <TabsContent value="groups" className="flex flex-col gap-5 pt-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">
-              Capacity is per group. Every-other-week meetings also count when checking clashes.
+              Capacity is per group. Every-other-week meetings in odd and even weeks alternate, so
+              they don't clash.
             </p>
             <Button
               onClick={() => setGroupForm({ group: null })}
@@ -254,10 +255,14 @@ export default function OfferingDetailsPage() {
             }}
           />
           <p className="text-sm text-muted-foreground">
-            All alternative groups are shown below; overlapping alternatives are not automatically a
-            student timetable conflict.
+            Every group of this course is shown below. Groups at the same time are alternatives for
+            different students, so they are not a clash.
           </p>
-          <WeekCalendar slots={calendar} caption="All offering meetings · Cairo time" />
+          <WeekCalendar
+            slots={calendar}
+            caption="All offering meetings · Cairo time"
+            markClashes={false}
+          />
         </TabsContent>
         <TabsContent value="details" className="pt-4">
           <dl className="grid gap-6 rounded-xl border bg-card p-6 sm:grid-cols-2">

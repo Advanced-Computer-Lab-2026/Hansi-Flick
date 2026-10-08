@@ -20,7 +20,10 @@ router.get('/', authenticate, async (req, res) => {
 
   if (isStudent) {
     // Fetch populated user for advisor details and workflow status
-    const populatedUser = await User.findById(user._id).populate('assignedAdvisor', 'fullName email')
+    const populatedUser = await User.findById(user._id).populate(
+      'assignedAdvisor',
+      'fullName email',
+    )
 
     data.studentId = populatedUser.studentId
     data.studentType = populatedUser.studentType
