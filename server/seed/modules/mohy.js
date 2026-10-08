@@ -12,13 +12,18 @@ import {
   ROLES,
 } from '../../constants/index.js'
 import { AcademicRecord, Course, Preference, Term, User } from '../../models/index.js'
+import seedAcademicHistory from './mohy-academic-history.js'
 
 // Owner: Mohy. Extra seed data for the Student Workspace: academic history, transcripts, advising tabs (reqs 54–56, 58, 61).
 // Runs after seed/base.js; `base` holds everything base created (see the end of
 // base.js): users, terms, courses, offerings, templates, schedules and wallets.
 // Add only what your pages need that base doesn't already provide.
 export default async function seed(base) {
-  if (base) await seedTranscriptFixtures()
+  // Req 54–56 examples need base's catalogue and terms, so they run only in the full seed.
+  if (base) {
+    await seedAcademicHistory(base)
+    await seedTranscriptFixtures()
+  }
   // Yasmin exercises all read-only fields and multiple time ranges. Karim keeps
   // the base's no-preferences state. Never overwrite a req 57 submission.
   // With no base, add the same example to an already seeded database.
@@ -193,19 +198,22 @@ async function seedTranscriptPdfFixtures(passwordHash, assignedAdvisor) {
   return student._id
 }
 
-// Run only Mohy's additive fixture, without invoking the database reset runner.
+// Run only Mohy's additive fixtures on any development database, without the reset runner.
+// Pass --transcripts for the req 55–56 fixtures; otherwise it adds Yasmin's preferences.
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { default: env } = await import('../../config/env.js')
   const { connectDB, disconnectDB } = await import('../../config/db.js')
   try {
-    if (!env.isDevelopment || env.mongoDb !== 'acl_mohy') {
-      throw new Error('This fixture command only runs in development against acl_mohy')
-    }
+    if (!env.isDevelopment) throw new Error('This fixture command only runs in development')
     await connectDB()
-    const created = await seed()
-    console.log(
-      created ? 'Added Yasmin’s current-term preferences.' : 'Existing submission preserved.',
-    )
+    if (process.argv.includes('--transcripts')) {
+      console.log(JSON.stringify(await seedTranscriptFixtures()))
+    } else {
+      const created = await seed()
+      console.log(
+        created ? 'Added Yasmin’s current-term preferences.' : 'Existing submission preserved.',
+      )
+    }
   } catch (error) {
     console.error(error.message)
     process.exitCode = 1

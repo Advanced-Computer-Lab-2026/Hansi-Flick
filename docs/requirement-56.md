@@ -49,16 +49,18 @@ Render PDFs with Poppler and compare the extracted content with the JSON, includ
 each status, null grade and separate attempt. The long-text sample has 56 attempts
 and forces both frontend pagination and multiple PDF pages.
 
-For live Postman checks, run the additive fixture command (guarded to development
-and `acl_mohy`), then the session preparation command; no database reset is used:
+For live Postman checks, use any seeded development database; the collection looks
+up the fixture IDs itself. On a database seeded before the fixtures existed, run the
+additive fixture command. The session preparation command is optional and enables
+the expired, inactive and deleted session checks; no database reset is used:
 
 ```sh
 node server/seed/modules/mohy.js --transcripts
 node server/seed/modules/mohy-transcript-postman.js http://localhost:5001/api
 ```
 
-Import `docs/postman/mohy-requirement-56.postman_collection.json` and the temporary
-environment printed by preparation. It covers student ownership, Advisor and
+Import `docs/postman/mohy-requirement-56.postman_collection.json` (and, optionally, the
+temporary environment printed by preparation). It covers student ownership, Advisor and
 Coordinator access, denied roles, expired/missing/inactive/deleted sessions,
 invalid student IDs/years/revisions, stale revisions, empty history, PDF signatures,
 attachment headers, no-store responses and JSON errors. It never edits academic records.

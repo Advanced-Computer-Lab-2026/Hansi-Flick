@@ -2,10 +2,7 @@ import { fileURLToPath } from 'node:url'
 import bidiFactory from 'bidi-js'
 import { openSync } from 'fontkit'
 import PDFDocument from 'pdfkit'
-import {
-  transcriptCells,
-  transcriptSections,
-} from '../../client/src/pages/student-workspace/transcript-format.js'
+import { transcriptCells, transcriptSections } from './transcript-format.js'
 import AppError from '../utils/app-error.js'
 
 const bidi = bidiFactory()

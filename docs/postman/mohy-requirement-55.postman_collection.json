@@ -2,7 +2,7 @@
   "info": {
     "name": "Mohy — Requirement 55 transcripts",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Read-only transcript checks with development login changes. Run node server/seed/modules/mohy.js --transcripts once, then node server/seed/modules/mohy-transcript-postman.js to prepare the temporary local environment. Cookies enabled; individual session-negative requests explicitly disable stored cookies. No academic records are changed by this collection."
+    "description": "Runs on any seeded development database: the first requests discover the fixture students' IDs. If your database was seeded before these fixtures existed, run node server/seed/modules/mohy.js --transcripts once (additive, no reset). The expired/inactive/deleted session checks are skipped unless you also run node server/seed/modules/mohy-transcript-postman.js and select the environment it writes. Cookies enabled; no academic records are changed by this collection."
   },
   "variable": [
     {
@@ -52,6 +52,26 @@
   ],
   "item": [
     {
+      "name": "Discover a normal student",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/normalStudent"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('normalStudentId', pm.response.json().data._id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "Log in as advisor",
       "request": {
         "method": "POST",
@@ -68,6 +88,30 @@
               "const body = pm.response.json();",
               "pm.test('Standard success response', () => pm.expect(body.success).to.eql(true));",
               "pm.collectionVariables.set('staffId', body.data._id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Discover transcript fixture students",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/advising"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const students = pm.response.json().data;",
+              "const find = (studentId) => students.find((student) => student.studentId === studentId)?._id;",
+              "const ids = { populatedStudentId: find('55-55001'), emptyStudentId: find('55-55002') };",
+              "pm.test('Transcript fixtures are seeded (run npm run seed, or node server/seed/modules/mohy.js --transcripts)', () => Object.values(ids).forEach((id) => pm.expect(id).to.be.a('string')));",
+              "Object.entries(ids).forEach(([key, id]) => pm.collectionVariables.set(key, id ?? ''));"
             ]
           }
         }
@@ -853,6 +897,16 @@
       },
       "event": [
         {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Session checks need tokens signed by node server/seed/modules/mohy-transcript-postman.js.",
+              "if (!pm.variables.get('expiredToken')) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
           "listen": "test",
           "script": {
             "type": "text/javascript",
@@ -882,6 +936,16 @@
       },
       "event": [
         {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Session checks need tokens signed by node server/seed/modules/mohy-transcript-postman.js.",
+              "if (!pm.variables.get('inactiveToken')) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
           "listen": "test",
           "script": {
             "type": "text/javascript",
@@ -910,6 +974,16 @@
         "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcript-years"
       },
       "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Session checks need tokens signed by node server/seed/modules/mohy-transcript-postman.js.",
+              "if (!pm.variables.get('deletedToken')) pm.execution.skipRequest();"
+            ]
+          }
+        },
         {
           "listen": "test",
           "script": {
@@ -964,6 +1038,16 @@
       },
       "event": [
         {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Session checks need tokens signed by node server/seed/modules/mohy-transcript-postman.js.",
+              "if (!pm.variables.get('expiredToken')) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
           "listen": "test",
           "script": {
             "type": "text/javascript",
@@ -993,6 +1077,16 @@
       },
       "event": [
         {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Session checks need tokens signed by node server/seed/modules/mohy-transcript-postman.js.",
+              "if (!pm.variables.get('inactiveToken')) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
           "listen": "test",
           "script": {
             "type": "text/javascript",
@@ -1021,6 +1115,16 @@
         "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts?academicYear=2025%2F2026"
       },
       "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Session checks need tokens signed by node server/seed/modules/mohy-transcript-postman.js.",
+              "if (!pm.variables.get('deletedToken')) pm.execution.skipRequest();"
+            ]
+          }
+        },
         {
           "listen": "test",
           "script": {

@@ -9,7 +9,7 @@ import PDFDocument from 'pdfkit'
 import { ACCOUNT_STATUS, COURSE_RECORD_STATUS, RECORD_SEASONS, ROLES } from '../constants/index.js'
 import { AcademicRecord, Course, User } from '../models/index.js'
 import { isAcademicYear } from '../services/transcripts.service.js'
-import { formatTranscriptGrade } from '../../client/src/pages/student-workspace/transcript-format.js'
+import { formatTranscriptGrade } from '../services/transcript-format.js'
 
 process.env.NODE_ENV = 'test'
 process.env.MONGO_URI = 'mongodb://127.0.0.1/unused-transcript-test'

@@ -32,8 +32,11 @@ to the authenticated user on the server; changing a client ID does not grant acc
 
 ## Postman setup and execution
 
-Use an already seeded `acl_mohy` development database. These commands do not run
-the reset seed command and never overwrite existing fixture users or records:
+Any seeded development database works: `npm run seed` adds the fixtures, and the
+collection's first requests look up their IDs, so it runs straight after import.
+For a database seeded before these fixtures existed, add them without a reset. The
+second command is optional: it signs the expired, inactive and deleted session
+tokens, and those checks are skipped without it.
 
 ```sh
 node server/seed/modules/mohy.js --transcripts

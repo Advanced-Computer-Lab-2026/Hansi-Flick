@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { ROLES } from '../constants/index.js'
+import { readAcademicHistory } from '../controllers/academic-history.controller.js'
 import {
   getWorkspaceStudent,
   getSchedulingPreferences,
@@ -22,6 +23,13 @@ router.get(
   authenticate,
   requireRole(ROLES.ADVISOR, ROLES.COORDINATOR, ROLES.ADMINISTRATOR),
   getWorkspaceStudent,
+)
+
+router.get(
+  '/:id/academic-history',
+  authenticate,
+  requireRole(ROLES.ADVISING_STUDENT, ROLES.ADVISOR, ROLES.COORDINATOR),
+  readAcademicHistory,
 )
 
 router.get(

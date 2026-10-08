@@ -2,7 +2,7 @@
   "info": {
     "name": "Mohy — Requirement 56 transcript PDFs",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Only requirement 56 and its transcript dependencies. Prepare additive fixtures with node server/seed/modules/mohy.js --transcripts, then node server/seed/modules/mohy-transcript-postman.js. Run with that temporary environment. No records are modified by this collection. PDF requests require the displayed revision; stale revisions return JSON 409."
+    "description": "Runs on any seeded development database: the first requests discover the fixture students' IDs. If your database was seeded before these fixtures existed, run node server/seed/modules/mohy.js --transcripts once (additive, no reset). The expired/inactive/deleted session checks are skipped unless you also run node server/seed/modules/mohy-transcript-postman.js and select the environment it writes. Cookies enabled; no academic records are changed by this collection."
   },
   "variable": [
     {
@@ -60,6 +60,26 @@
   ],
   "item": [
     {
+      "name": "Discover a normal student",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/normalStudent"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('normalStudentId', pm.response.json().data._id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "Log in as advisor",
       "request": {
         "method": "POST",
@@ -73,6 +93,30 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Discover transcript fixture students",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/advising"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const students = pm.response.json().data;",
+              "const find = (studentId) => students.find((student) => student.studentId === studentId)?._id;",
+              "const ids = { populatedStudentId: find('55-55001'), emptyStudentId: find('55-55002'), longStudentId: find('56-56001') };",
+              "pm.test('Transcript fixtures are seeded (run npm run seed, or node server/seed/modules/mohy.js --transcripts)', () => Object.values(ids).forEach((id) => pm.expect(id).to.be.a('string')));",
+              "Object.entries(ids).forEach(([key, id]) => pm.collectionVariables.set(key, id ?? ''));"
             ]
           }
         }
@@ -516,6 +560,16 @@
       },
       "event": [
         {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Session checks need tokens signed by node server/seed/modules/mohy-transcript-postman.js.",
+              "if (!pm.variables.get('expiredToken')) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
           "listen": "test",
           "script": {
             "type": "text/javascript",
@@ -544,6 +598,16 @@
       },
       "event": [
         {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Session checks need tokens signed by node server/seed/modules/mohy-transcript-postman.js.",
+              "if (!pm.variables.get('inactiveToken')) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
           "listen": "test",
           "script": {
             "type": "text/javascript",
@@ -571,6 +635,16 @@
         "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts/pdf?academicYear=2025%2F2026&revision={{revision}}"
       },
       "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Session checks need tokens signed by node server/seed/modules/mohy-transcript-postman.js.",
+              "if (!pm.variables.get('deletedToken')) pm.execution.skipRequest();"
+            ]
+          }
+        },
         {
           "listen": "test",
           "script": {

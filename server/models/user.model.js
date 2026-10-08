@@ -43,6 +43,11 @@ const userSchema = new mongoose.Schema(
       default: ACCOUNT_STATUS.ACTIVE,
     },
 
+    // Advisors only: whether the coordinator has them in the advising system
+    // (reqs 11-12). A removed advisor keeps their account and can still log in as
+    // GUC staff, but loses every advisor function (see requireRole).
+    inAdvisingSystem: Boolean,
+
     // Students only
     studentId: { type: String, trim: true, match: STUDENT_ID_PATTERN },
     faculty: { type: String, enum: Object.values(FACULTIES) },
@@ -96,6 +101,12 @@ userSchema.pre('validate', function () {
     for (const field of ['studentId', 'major', 'currentSemester']) {
       if (this[field] == null) this.invalidate(field, `${field} is required for students`)
     }
+  }
+
+  if (this.role === ROLES.ADVISOR) {
+    this.inAdvisingSystem ??= true
+  } else if (this.inAdvisingSystem != null) {
+    this.invalidate('inAdvisingSystem', 'Only advisors are in the advising system')
   }
 
   if (this.role === ROLES.ADVISING_STUDENT) {

@@ -9,7 +9,7 @@ import {
 import AppError from '../utils/app-error.js'
 import respond from '../utils/respond.js'
 import { generateTranscriptPdf } from '../services/transcript-pdf.service.js'
-import { transcriptFilename } from '../../client/src/pages/student-workspace/transcript-format.js'
+import { transcriptFilename } from '../services/transcript-format.js'
 
 async function transcriptStudent(req) {
   const id = req.params.id === 'me' ? req.user._id : req.params.id

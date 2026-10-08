@@ -8,11 +8,10 @@ import env from '../../config/env.js'
 import { ROLES } from '../../constants/index.js'
 import { User } from '../../models/index.js'
 
-// Prepare ephemeral session fixtures without publishing JWT secrets or tokens.
+// Optional: signs the expired, inactive and deleted session tokens that the 55 and 56
+// collections use for their extra session checks. Collections discover IDs themselves.
 try {
-  if (!env.isDevelopment || env.mongoDb !== 'acl_mohy') {
-    throw new Error('Postman preparation only runs in development against acl_mohy')
-  }
+  if (!env.isDevelopment) throw new Error('Postman preparation only runs in development')
   await connectDB()
   const find = (email) => User.findOne({ email }).lean()
   const [populated, empty, inactive, normal, long] = await Promise.all([
@@ -23,7 +22,7 @@ try {
     find('req56.long@student.guc.edu.eg'),
   ])
   if (!populated || !empty || !inactive || !normal || !long)
-    throw new Error('Run Mohy’s --transcripts fixture command first')
+    throw new Error('Run npm run seed, or node server/seed/modules/mohy.js --transcripts, first')
   const sign = (id, expiresIn) => jwt.sign({ sub: String(id) }, env.jwtSecret, { expiresIn })
   const values = {
     baseUrl: process.argv[2] || 'http://localhost:5001/api',
