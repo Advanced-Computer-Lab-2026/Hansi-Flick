@@ -1,0 +1,669 @@
+{
+  "info": {
+    "name": "Mohy — Requirement 54 academic history",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run all requests in order against an existing personal development database. Reads academic records and changes login cookies only. No seeds, account changes, or academic writes. See docs/postman/README-requirement-54.md. Runtime IDs are captured automatically; no global variables or secret exports."
+  },
+  "variable": [
+    {
+      "key": "advisorId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "crossAdvisorStudentId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "crossAdvisorSummary",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "advisingStudentIds",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "staffHistory",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "normalStudentId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "advisingStudentId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "otherAdvisingStudentId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "selfSummary",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "ownHistory",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "nonexistentStudentId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "(() => {",
+          "if (pm.response.code === 200 && pm.request.url.toString().includes('/academic-history')) {",
+          "  const body = pm.response.json();",
+          "  const data = body.data;",
+          "  pm.test('standard success response and all academic sections', () => {",
+          "    pm.expect(body.success).to.eql(true);",
+          "    ['student', 'completed', 'current', 'remaining', 'electiveOptions', 'otherAttempts', 'issues', 'curriculumAvailable'].forEach(key => pm.expect(data).to.have.property(key));",
+          "    ['completed', 'current', 'remaining', 'electiveOptions', 'otherAttempts', 'issues'].forEach(key => pm.expect(data[key]).to.be.an('array'));",
+          "    ['advisor', 'major', 'gpa', 'completedHours', 'currentSemester'].forEach(key => pm.expect(data.student).to.have.property(key));",
+          "  });",
+          "  pm.test('recorded grades and course grouping are preserved', () => {",
+          "    data.completed.forEach(course => {",
+          "      pm.expect(course.attempts.some(attempt => attempt.status === 'passed')).to.eql(true);",
+          "      course.attempts.filter(attempt => ['passed', 'failed'].includes(attempt.status)).forEach(attempt => pm.expect(attempt.grade).to.be.a('number'));",
+          "    });",
+          "    data.current.forEach(course => pm.expect(course.attempts.some(attempt => attempt.status === 'current')).to.eql(true));",
+          "    const taken = new Set([...data.completed, ...data.current].map(course => course.id));",
+          "    data.remaining.filter(course => course.kind === 'course').forEach(course => pm.expect(taken.has(course.id)).to.eql(false));",
+          "    ['completed', 'current', 'remaining'].forEach(key => pm.expect(new Set(data[key].map(course => course.id)).size).to.eql(data[key].length));",
+          "  });",
+          "  pm.test('remaining courses expose credit hours, prerequisites and offering seasons', () => {",
+          "    [...data.remaining, ...data.electiveOptions].forEach(course => {",
+          "      ['creditHours', 'prerequisites', 'offeringSeasons'].forEach(key => pm.expect(course).to.have.property(key));",
+          "      pm.expect(course.creditHours).to.be.a('number');",
+          "      if (course.kind === 'course') {",
+          "        pm.expect(course.prerequisites).to.be.an('array');",
+          "        pm.expect(course.offeringSeasons).to.be.an('array');",
+          "        course.prerequisites.forEach(prerequisite => pm.expect(prerequisite).to.have.all.keys('_id', 'code', 'name'));",
+          "      }",
+          "    });",
+          "  });",
+          "  pm.test('elective slots have the approved names and a maximum of two per semester', () => {",
+          "    const slots = data.remaining.filter(course => course.kind === 'electiveSlot');",
+          "    pm.expect(slots.length).to.be.at.most(4);",
+          "    slots.forEach(slot => {",
+          "      pm.expect(['Elective I', 'Elective II']).to.include(slot.name);",
+          "      pm.expect([9, 10]).to.include(slot.semester);",
+          "      pm.expect(slot.creditHours).to.eql(4);",
+          "    });",
+          "    [9, 10].forEach(semester => pm.expect(slots.filter(slot => slot.semester === semester).length).to.be.at.most(2));",
+          "  });",
+          "  pm.test('no authentication secrets or unrelated personal fields are returned', () => {",
+          "    function inspect(value) {",
+          "      if (!value || typeof value !== 'object') return;",
+          "      Object.entries(value).forEach(([key, child]) => {",
+          "        pm.expect(['passwordHash', 'passwordChangedAt', 'email', 'token', 'advisorHistory', 'advisingReasons']).not.to.include(key);",
+          "        inspect(child);",
+          "      });",
+          "    }",
+          "    inspect(data);",
+          "  });",
+          "}",
+          "})();"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Log in as advisor (development)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/advisor"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "(() => {",
+              "pm.test('login succeeds', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('advisorId', pm.response.json().data._id);",
+              "})();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Discover advising students and another advisor’s student",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/advising"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "(() => {",
+              "pm.test('student directory is available', () => pm.response.to.have.status(200));",
+              "const students = pm.response.json().data;",
+              "const target = students.find(student => student.assignedAdvisor && student.assignedAdvisor._id !== pm.collectionVariables.get('advisorId'));",
+              "pm.test('at least two advising students and a cross-advisor target exist', () => {",
+              "  pm.expect(students.length).to.be.at.least(2);",
+              "  pm.expect(target, 'Use the documented base seed, without resetting an existing database').to.be.an('object');",
+              "});",
+              "if (target) {",
+              "  pm.collectionVariables.set('crossAdvisorStudentId', target._id);",
+              "  pm.collectionVariables.set('crossAdvisorSummary', JSON.stringify(target));",
+              "}",
+              "pm.collectionVariables.set('advisingStudentIds', JSON.stringify(students.map(student => student._id)));",
+              "})();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Advisor views a student assigned to another advisor",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{crossAdvisorStudentId}}/academic-history"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "(() => {",
+              "pm.test('cross-advisor history is allowed', () => pm.response.to.have.status(200));",
+              "const data = pm.response.json().data;",
+              "const expected = JSON.parse(pm.collectionVariables.get('crossAdvisorSummary'));",
+              "pm.test('summary matches the stored student values', () => {",
+              "  pm.expect(data.student._id).to.eql(expected._id);",
+              "  ['gpa', 'completedHours', 'currentSemester', 'major'].forEach(key => pm.expect(data.student[key]).to.eql(expected[key] == null ? null : expected[key]));",
+              "  pm.expect(data.student.advisor.fullName).to.eql(expected.assignedAdvisor.fullName);",
+              "});",
+              "pm.collectionVariables.set('staffHistory', JSON.stringify(data));",
+              "})();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as coordinator (development)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/coordinator"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "(() => {",
+              "pm.test('login succeeds', () => pm.response.to.have.status(200));",
+              "})();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Coordinator views the same advising student",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{crossAdvisorStudentId}}/academic-history"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "(() => {",
+              "pm.test('coordinator access is allowed', () => pm.response.to.have.status(200));",
+              "pm.test('advisor and coordinator receive the same academic history', () => pm.expect(pm.response.json().data).to.deep.eql(JSON.parse(pm.collectionVariables.get('staffHistory'))));",
+              "})();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as normalStudent (development)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/normalStudent"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "(() => {",
+              "pm.test('login succeeds', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('normalStudentId', pm.response.json().data._id);",
+              "})();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Normal students cannot read academic history",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{crossAdvisorStudentId}}/academic-history"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "(() => {",
+              "pm.test('request is rejected with 403', () => pm.response.to.have.status(403));",
+              "const body = pm.response.json();",
+              "pm.test('denial has no academic data', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); pm.expect(body.errors).to.be.an('array'); });",
+              "})();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as administrator (development)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/administrator"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "(() => {",
+              "pm.test('login succeeds', () => pm.response.to.have.status(200));",
+              "})();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Administrators do not inherit requirement 54 access",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{crossAdvisorStudentId}}/academic-history"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "(() => {",
+              "pm.test('request is rejected with 403', () => pm.response.to.have.status(403));",
+              "const body = pm.response.json();",
+              "pm.test('denial has no academic data', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); pm.expect(body.errors).to.be.an('array'); });",
+              "})();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as advisingStudent (development)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/advisingStudent"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "(() => {",
+              "pm.test('login succeeds', () => pm.response.to.have.status(200));",
+              "const user = pm.response.json().data;",
+              "pm.collectionVariables.set('advisingStudentId', user._id);",
+              "pm.collectionVariables.set('selfSummary', JSON.stringify({ _id: user._id, major: user.major, gpa: user.gpa, completedHours: user.completedHours, currentSemester: user.currentSemester }));",
+              "const other = JSON.parse(pm.collectionVariables.get('advisingStudentIds')).find(id => id !== user._id);",
+              "pm.test('another student is available for ownership checks', () => pm.expect(other).to.be.a('string'));",
+              "pm.collectionVariables.set('otherAdvisingStudentId', other);",
+              "})();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Advising student reads their own history using me",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/me/academic-history"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "(() => {",
+              "pm.test('own history is allowed', () => pm.response.to.have.status(200));",
+              "const data = pm.response.json().data;",
+              "const expected = JSON.parse(pm.collectionVariables.get('selfSummary'));",
+              "pm.test('own summary preserves stored values', () => {",
+              "  Object.keys(expected).forEach(key => pm.expect(data.student[key]).to.eql(expected[key] == null ? null : expected[key]));",
+              "});",
+              "pm.collectionVariables.set('ownHistory', JSON.stringify(data));",
+              "})();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Advising student reads their own MongoDB ID",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{advisingStudentId}}/academic-history"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "(() => {",
+              "pm.test('own explicit ID is allowed', () => pm.response.to.have.status(200));",
+              "pm.test('me and own ID return identical data', () => pm.expect(pm.response.json().data).to.deep.eql(JSON.parse(pm.collectionVariables.get('ownHistory'))));",
+              "})();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Changing the student ID cannot reveal another history",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{otherAdvisingStudentId}}/academic-history"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "(() => {",
+              "pm.test('request is rejected with 403', () => pm.response.to.have.status(403));",
+              "const body = pm.response.json();",
+              "pm.test('denial has no academic data', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); pm.expect(body.errors).to.be.an('array'); });",
+              "})();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Browser-supplied role and identity cannot grant access",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{otherAdvisingStudentId}}/academic-history?role=advisor&studentId={{advisingStudentId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "(() => {",
+              "pm.test('request is rejected with 403', () => pm.response.to.have.status(403));",
+              "const body = pm.response.json();",
+              "pm.test('denial has no academic data', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); pm.expect(body.errors).to.be.an('array'); });",
+              "})();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "No login cookie is rejected",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{advisingStudentId}}/academic-history"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "(() => {",
+              "pm.test('request is rejected with 401', () => pm.response.to.have.status(401));",
+              "const body = pm.response.json();",
+              "pm.test('denial has no academic data', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); pm.expect(body.errors).to.be.an('array'); });",
+              "})();"
+            ]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      }
+    },
+    {
+      "name": "Invalid login cookie is rejected",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "token=invalid-history-test-session"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{advisingStudentId}}/academic-history"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "(() => {",
+              "pm.test('request is rejected with 401', () => pm.response.to.have.status(401));",
+              "const body = pm.response.json();",
+              "pm.test('denial has no academic data', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); pm.expect(body.errors).to.be.an('array'); });",
+              "})();"
+            ]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      }
+    },
+    {
+      "name": "Log in as advisor (development)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/advisor"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "(() => {",
+              "pm.test('login succeeds', () => pm.response.to.have.status(200));",
+              "})();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Malformed student ID is rejected",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/not-an-id/academic-history"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "(() => {",
+              "pm.test('request is rejected with 400', () => pm.response.to.have.status(400));",
+              "const body = pm.response.json();",
+              "pm.test('denial has no academic data', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); pm.expect(body.errors).to.be.an('array'); });",
+              "})();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Missing student is rejected",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{nonexistentStudentId}}/academic-history"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "(() => {",
+              "pm.collectionVariables.set('nonexistentStudentId', pm.variables.replaceIn('{{$guid}}').replace(/-/g, '').slice(0, 24));",
+              "})();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "(() => {",
+              "pm.test('absent student returns 404', () => pm.response.to.have.status(404));",
+              "pm.test('no academic data is returned', () => pm.expect(pm.response.json()).not.to.have.property('data'));",
+              "})();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A normal student cannot be the history target",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{normalStudentId}}/academic-history"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "(() => {",
+              "pm.test('request is rejected with 404', () => pm.response.to.have.status(404));",
+              "const body = pm.response.json();",
+              "pm.test('denial has no academic data', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); pm.expect(body.errors).to.be.an('array'); });",
+              "})();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A staff member cannot be the history target",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{advisorId}}/academic-history"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "(() => {",
+              "pm.test('request is rejected with 404', () => pm.response.to.have.status(404));",
+              "const body = pm.response.json();",
+              "pm.test('denial has no academic data', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); pm.expect(body.errors).to.be.an('array'); });",
+              "})();"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Staff me does not select an arbitrary student",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/me/academic-history"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "(() => {",
+              "pm.test('request is rejected with 404', () => pm.response.to.have.status(404));",
+              "const body = pm.response.json();",
+              "pm.test('denial has no academic data', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); pm.expect(body.errors).to.be.an('array'); });",
+              "})();"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

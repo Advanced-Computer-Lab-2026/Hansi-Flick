@@ -36,7 +36,7 @@ export default function FormSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full gap-0 sm:max-w-xl">
+      <SheetContent className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl">
         <form onSubmit={submit} noValidate className="flex h-full flex-col">
           <SheetHeader className="border-b p-6">
             <SheetTitle className="font-display text-2xl">{title}</SheetTitle>
