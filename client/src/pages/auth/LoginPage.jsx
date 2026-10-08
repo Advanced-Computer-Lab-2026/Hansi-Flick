@@ -1,88 +1,59 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router'
-import { useAuth } from '@/context/auth-context'
-import api, { getErrorMessage } from '@/lib/api'
-import { Button } from '@/components/ui/button'
+import { Link, useLocation, useNavigate } from 'react-router'
+import { z } from 'zod'
+import FormField from '@/components/form/FormField'
+import { useSchemaForm } from '@/components/form/use-schema-form'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { useAuth } from '@/context/auth-context'
+import api from '@/lib/api'
+import AuthCard from './AuthCard'
+import { gucEmail } from './auth-schemas'
+
+// Owner: Arwa (req 1). No sign-up: accounts already exist, and only active ones
+// may log in (the server checks).
+const schema = z.object({
+  email: gucEmail,
+  password: z.string().min(1, 'Enter your password'),
+})
 
 export default function LoginPage() {
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState(null)
-  const [loading, setLoading] = useState(false)
-
   const { setUser } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
 
-  const handleSubmit = async (e) => {
-    e.preventDefault()
-    setError(null)
-    setLoading(true)
-
-    try {
-      // 1. Call login and destructure data (req 1)
-      const { data } = await api.post('/auth/login', { email, password })
-
-      // 2. Update global auth state
+  const { form, submit, formError, submitting } = useSchemaForm({
+    open: true,
+    schema,
+    defaultValues: { email: location.state?.email ?? '', password: '' },
+    onSubmit: async (values) => {
+      const { data } = await api.post('/auth/login', values)
       setUser(data)
-
-      // 3. Redirect to home page (which handles role-based routing)
-      navigate('/')
-    } catch (err) {
-      // 4. Show error using the shared utility
-      setError(getErrorMessage(err))
-    } finally {
-      setLoading(false)
-    }
-  }
+    },
+    // Back to the page that asked for a login, or the role's home page.
+    onDone: () => navigate(location.state?.from?.pathname ?? '/', { replace: true }),
+  })
 
   return (
-    <div className="flex items-center justify-center min-h-screen bg-background">
-      <div className="w-full max-w-md p-8 space-y-6 bg-card rounded-lg shadow-md">
-        <div className="text-center space-y-2">
-          <h1 className="text-2xl font-bold">GUC Login</h1>
-          <p className="text-sm text-muted-foreground">
-            Please enter your university credentials to continue.
-          </p>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="email">GUC Email</Label>
-            <Input
-              id="email"
-              type="email"
-              placeholder="email@student.guc.edu.eg"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="password">Password</Label>
-            <Input
-              id="password"
-              type="password"
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-          </div>
-
-          {error && (
-            <div className="p-3 text-sm text-destructive bg-destructive/10 rounded-md">
-              {error}
-            </div>
-          )}
-
-          <Button type="submit" className="w-full" disabled={loading}>
-            {loading ? 'Logging in...' : 'Log In'}
-          </Button>
-        </form>
-      </div>
-    </div>
+    <AuthCard
+      title="Log in"
+      description="Use your GUC email and password."
+      onSubmit={submit}
+      submitLabel="Log in"
+      submitting={submitting}
+      error={formError}
+      footer={
+        <Link to="/forgot-password" className="text-primary underline-offset-4 hover:underline">
+          Forgot your password?
+        </Link>
+      }
+    >
+      <FormField form={form} name="email" label="GUC email">
+        {(field) => (
+          <Input type="email" autoComplete="username" placeholder="name@guc.edu.eg" {...field} />
+        )}
+      </FormField>
+      <FormField form={form} name="password" label="Password">
+        {(field) => <Input type="password" autoComplete="current-password" {...field} />}
+      </FormField>
+    </AuthCard>
   )
 }
