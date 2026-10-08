@@ -164,6 +164,15 @@ function groupJson(group) {
     remainingCapacity: group.maxCapacity - group.assignedCount,
   }
 }
+export async function listOfferings(termId) {
+  id(termId, 'term')
+  if (!(await Term.exists({ _id: termId }))) throw new AppError(404, 'Term not found')
+  return CourseOffering.find({ term: termId })
+    .populate('course')
+    .populate('term', 'academicYear season')
+    .sort({ createdAt: -1 })
+    .lean()
+}
 export async function getOffering(offeringId) {
   id(offeringId, 'offering')
   const offering = await CourseOffering.findById(offeringId)

@@ -7,5 +7,7 @@ import * as controller from '../controllers/offerings.controller.js'
 // Owner: Layal (reqs 22, 23, 25–27). Mounted at /api/course-offerings.
 const router = Router()
 router.use(authenticate, requireRole(ROLES.ADMINISTRATOR))
+router.get('/', controller.list)
 router.post('/', controller.create)
+router.get('/:id', controller.getOne)
 export default router
