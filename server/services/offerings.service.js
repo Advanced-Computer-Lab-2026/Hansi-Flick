@@ -1,0 +1,289 @@
+import mongoose from 'mongoose'
+import {
+  Course,
+  CourseOffering,
+  ScheduleTemplate,
+  Slot,
+  StudentSchedule,
+  Term,
+} from '../models/index.js'
+import {
+  DAYS,
+  MAJORS,
+  MEETING_FREQUENCIES,
+  PUBLICATION_STATUS,
+  SLOT_TYPES,
+  TIME_SLOTS,
+  MEETING_WEEKS,
+  meetingsClash,
+} from '../constants/index.js'
+import AppError from '../utils/app-error.js'
+
+export const HOURS_FIELD = {
+  [SLOT_TYPES.LECTURE]: 'lectureHours',
+  [SLOT_TYPES.TUTORIAL]: 'tutorialHours',
+  [SLOT_TYPES.LAB]: 'labHours',
+}
+export const overlaps = meetingsClash
+const fieldError = (field, message, status = 400) => {
+  throw new AppError(status, message, [{ field, message }])
+}
+function objectFields(body, allowed) {
+  if (!body || typeof body !== 'object' || Array.isArray(body))
+    throw new AppError(400, 'Send an object')
+  const unknown = Object.keys(body).filter((key) => !allowed.includes(key))
+  if (unknown.length)
+    throw new AppError(400, `These fields cannot be supplied: ${unknown.join(', ')}`)
+}
+function id(value, label) {
+  if (typeof value !== 'string' || !mongoose.isObjectIdOrHexString(value))
+    fieldError(label, `Choose a valid ${label}`)
+  return value
+}
+export function instructorValues(value) {
+  if (!Array.isArray(value) || !value.length)
+    fieldError('instructors', 'Enter at least one instructor name')
+  const names = value.map((name) => (typeof name === 'string' ? name.trim() : ''))
+  if (names.some((name) => !name)) fieldError('instructors', 'Every instructor needs a name')
+  if (new Set(names.map((name) => name.toLowerCase())).size !== names.length)
+    fieldError('instructors', 'Enter each instructor only once')
+  return names
+}
+export function eligibleGroups(course) {
+  const placements = course.curriculum ?? []
+  if (
+    !placements.length ||
+    placements.some(
+      (p) =>
+        ![MAJORS.CSEN, MAJORS.DMET].includes(p.major) ||
+        !Number.isInteger(p.semester) ||
+        p.semester < 1 ||
+        p.semester > 10,
+    )
+  ) {
+    fieldError(
+      'course',
+      'This course needs fixed major/semester placements in the catalogue before it can be offered to normal students',
+    )
+  }
+  return placements.map(({ major, semester }) => ({ major, semester }))
+}
+export function groupValues(body, course, prefix = '') {
+  objectFields(body, ['slotType', 'groupNumber', 'lectureGroup', 'maxCapacity', 'meetings'])
+  const fail = (field, message) => fieldError(`${prefix}${field}`, message)
+  if (!Object.values(SLOT_TYPES).includes(body.slotType))
+    fail('slotType', 'Choose lecture, tutorial or lab')
+  const hours = course[HOURS_FIELD[body.slotType]]
+  if (!Number.isInteger(hours) || hours <= 0)
+    fail('slotType', 'This course does not have supported hours for this group type')
+  for (const field of ['groupNumber', 'maxCapacity']) {
+    if (!Number.isSafeInteger(body[field]) || body[field] < 1)
+      fail(field, 'Enter a positive whole number')
+  }
+  if (
+    body.slotType !== SLOT_TYPES.LECTURE &&
+    (!Number.isSafeInteger(body.lectureGroup) || body.lectureGroup < 1)
+  )
+    fail('lectureGroup', 'Choose the lecture group this group belongs to')
+  if (body.slotType === SLOT_TYPES.LECTURE && body.lectureGroup != null)
+    fail('lectureGroup', 'Only tutorial and lab groups belong to a lecture group')
+  if (!Array.isArray(body.meetings) || !body.meetings.length)
+    fail('meetings', 'Add the required meetings')
+  const meetings = body.meetings.map((meeting, index) => {
+    objectFields(meeting, ['day', 'startTime', 'endTime', 'room', 'frequency', 'weeks'])
+    const key = `meetings.${index}.`
+    if (!Object.values(DAYS).includes(meeting.day)) fail(`${key}day`, 'Choose a day')
+    if (
+      !TIME_SLOTS.some(
+        (time) => time.startTime === meeting.startTime && time.endTime === meeting.endTime,
+      )
+    )
+      fail(`${key}startTime`, 'Choose one of the five daily time slots')
+    if (typeof meeting.room !== 'string' || !meeting.room.trim()) fail(`${key}room`, 'Enter a room')
+    if (!Object.values(MEETING_FREQUENCIES).includes(meeting.frequency))
+      fail(`${key}frequency`, 'Choose a valid meeting frequency')
+    if (
+      meeting.frequency === MEETING_FREQUENCIES.BIWEEKLY &&
+      !Object.values(MEETING_WEEKS).includes(meeting.weeks)
+    )
+      fail(`${key}weeks`, 'Choose odd or even weeks')
+    if (meeting.frequency === MEETING_FREQUENCIES.WEEKLY && meeting.weeks != null)
+      fail(`${key}weeks`, 'Only every-other-week meetings have odd or even weeks')
+    return {
+      ...(meeting.frequency === MEETING_FREQUENCIES.BIWEEKLY ? { weeks: meeting.weeks } : {}),
+      day: meeting.day,
+      startTime: meeting.startTime,
+      endTime: meeting.endTime,
+      room: meeting.room.trim().toUpperCase(),
+      frequency: meeting.frequency,
+    }
+  })
+  for (let i = 0; i < meetings.length; i++)
+    for (let j = i + 1; j < meetings.length; j++) {
+      if (overlaps(meetings[i], meetings[j]))
+        fail('meetings', 'Meetings in the same group cannot overlap')
+    }
+  return {
+    ...(body.slotType !== SLOT_TYPES.LECTURE ? { lectureGroup: body.lectureGroup } : {}),
+    slotType: body.slotType,
+    groupNumber: body.groupNumber,
+    maxCapacity: body.maxCapacity,
+    meetings,
+  }
+}
+export function validateGroupSet(groups, course, requireComplete = true) {
+  const keys = groups.map((g) => `${g.slotType}:${g.groupNumber}`)
+  if (new Set(keys).size !== keys.length)
+    fieldError('groups', 'Group numbers must be unique within each type')
+  if (requireComplete)
+    for (const [type, field] of Object.entries(HOURS_FIELD)) {
+      if (course[field] > 0 && !groups.some((g) => g.slotType === type))
+        fieldError('groups', `Add at least one ${type} group`)
+    }
+}
+function meetingsOf(group) {
+  // Read old records without pretending that their missing meetings are complete.
+  if (group.meetings?.length) return group.meetings
+  return group.day
+    ? [
+        {
+          day: group.day,
+          startTime: group.startTime,
+          endTime: group.endTime,
+          room: group.room,
+          frequency: MEETING_FREQUENCIES.WEEKLY,
+        },
+      ]
+    : []
+}
+function groupJson(group) {
+  return {
+    ...group,
+    meetings: meetingsOf(group),
+    needsMigration: !group.meetings?.length,
+    remainingCapacity: group.maxCapacity - group.assignedCount,
+  }
+}
+export async function getOffering(offeringId) {
+  id(offeringId, 'offering')
+  const offering = await CourseOffering.findById(offeringId)
+    .populate('course')
+    .populate('term', 'academicYear season')
+    .lean()
+  if (!offering) throw new AppError(404, 'Offering not found')
+  const groups = await Slot.find({ offering: offeringId })
+    .sort({ slotType: 1, groupNumber: 1 })
+    .lean()
+  const [templates, schedules] = await Promise.all([
+    ScheduleTemplate.find({ 'entries.offering': offeringId })
+      .select('major semester studyGroup entries')
+      .lean(),
+    StudentSchedule.find({ 'entries.offering': offeringId }).select('entries').lean(),
+  ])
+  const usedIds = new Set(
+    [...templates, ...schedules].flatMap((s) => s.entries.flatMap((e) => e.slots.map(String))),
+  )
+  return {
+    ...offering,
+    groups: groups.map((g) => ({
+      ...groupJson(g),
+      identityLocked: g.assignedCount > 0 || usedIds.has(String(g._id)),
+    })),
+  }
+}
+async function findCourse(courseId, session) {
+  const course = await Course.findById(courseId).session(session)
+  if (!course) throw new AppError(404, 'Catalogue course not found')
+  return course
+}
+async function transaction(work) {
+  const session = await mongoose.startSession()
+  try {
+    let result
+    await session.withTransaction(async () => {
+      result = await work(session)
+    })
+    return result
+  } catch (error) {
+    if (error instanceof mongoose.Error.ValidationError)
+      throw new AppError(
+        400,
+        Object.values(error.errors)
+          .map((e) => e.message)
+          .join('; '),
+      )
+    throw error
+  } finally {
+    await session.endSession()
+  }
+}
+// Serialize room allocations by offerings endpoints within a term. Incrementing
+// its version guarantees a write conflict/retry for concurrent transactions.
+async function lockTerm(termId, session) {
+  const term = await Term.findById(termId).session(session)
+  if (!term) throw new AppError(404, 'Term not found')
+  term.increment()
+  await term.save({ session })
+  return term
+}
+async function checkRooms(termId, candidates, exceptIds, session) {
+  const existing = await Slot.find({ term: termId, _id: { $nin: exceptIds } })
+    .session(session)
+    .lean()
+  const booked = existing.flatMap((g) =>
+    meetingsOf(g).map((meeting) => ({ ...meeting, group: `${g.slotType} group ${g.groupNumber}` })),
+  )
+  for (const group of candidates)
+    for (const meeting of group.meetings) {
+      const clash = booked.find(
+        (other) =>
+          String(other.room).trim().toUpperCase() === meeting.room && overlaps(other, meeting),
+      )
+      if (clash)
+        throw new AppError(
+          409,
+          `Room ${meeting.room} is already booked on ${meeting.day} at ${meeting.startTime} by ${clash.group}`,
+        )
+      booked.push({ ...meeting, group: `${group.slotType} group ${group.groupNumber}` })
+    }
+}
+export async function createOffering(body) {
+  objectFields(body, ['course', 'term', 'instructors', 'groups'])
+  id(body.course, 'course')
+  id(body.term, 'term')
+  const offeringId = await transaction(async (session) => {
+    const term = await lockTerm(body.term, session)
+    const course = await findCourse(body.course, session)
+    if (!course.offeringSeasons.includes(term.season)) {
+      fieldError(
+        'course',
+        'This course is not available in the selected term’s season according to the catalogue',
+      )
+    }
+    if (await CourseOffering.exists({ course: body.course, term: body.term }).session(session))
+      throw new AppError(409, 'This course is already offered in this term')
+    if (!Array.isArray(body.groups)) fieldError('groups', 'Add the course groups')
+    const groups = body.groups.map((group, i) => groupValues(group, course, `groups.${i}.`))
+    validateGroupSet(groups, course)
+    if (!groups.length) fieldError('groups', 'Add at least one group')
+    const offering = new CourseOffering({
+      course: course._id,
+      term: body.term,
+      instructors: instructorValues(body.instructors),
+      eligibleGroups: eligibleGroups(course),
+      publicationStatus: PUBLICATION_STATUS.DRAFT,
+    })
+    await checkRooms(body.term, groups, [], session)
+    await offering.save({ session })
+    // Save lectures first so the shared model can validate child references.
+    for (const group of [...groups].sort(
+      (a, b) =>
+        Number(b.slotType === SLOT_TYPES.LECTURE) - Number(a.slotType === SLOT_TYPES.LECTURE),
+    ))
+      await new Slot({ ...group, offering: offering._id, term: body.term, assignedCount: 0 }).save({
+        session,
+      })
+    return offering._id
+  })
+  return getOffering(String(offeringId))
+}
