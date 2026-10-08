@@ -270,6 +270,19 @@ async function references(offering, slotId, session) {
   return { templates, schedules }
 }
 const templateLabel = (t) => `template ${t.major} ${t.semester} group ${t.studyGroup}`
+async function assertRemovable(offering, groups, slotId, session) {
+  const { templates, schedules } = await references(offering, slotId, session)
+  if (groups.some((g) => g.assignedCount > 0) || schedules.length)
+    throw new AppError(
+      409,
+      "Can't delete: students are assigned or a student schedule uses this offering/group. Move or remove those assignments first",
+    )
+  if (templates.length)
+    throw new AppError(
+      409,
+      `Can't delete: ${templates.map(templateLabel).join(', ')} uses this ${slotId ? 'group' : 'offering'}`,
+    )
+}
 async function checkScheduleClashes(group, meetings, refs, session) {
   for (const [kind, records] of [
     ['template', refs.templates],
@@ -416,4 +429,39 @@ async function assertNoChildren(offeringId, lectureGroup, session) {
       409,
       `Lecture group ${lectureGroup} still has tutorial or lab groups. Move or remove them first`,
     )
+}
+export async function deleteGroup(offeringId, slotId) {
+  id(slotId, 'group')
+  await transaction(async (session) => {
+    const offering = await findOffering(offeringId, session)
+    await lockTerm(offering.term, session)
+    const group = await Slot.findOne({ _id: slotId, offering: offering._id }).session(session)
+    if (!group) throw new AppError(404, 'Group not found in this offering')
+    if (group.slotType === SLOT_TYPES.LECTURE)
+      await assertNoChildren(offering._id, group.groupNumber, session)
+    await assertRemovable(offering, [group], slotId, session)
+    if (offering.publicationStatus === PUBLICATION_STATUS.PUBLISHED) {
+      const course = await findCourse(offering.course, session)
+      const remaining = await Slot.find({ offering: offering._id, _id: { $ne: group._id } })
+        .session(session)
+        .lean()
+      try {
+        validateGroupSet(remaining, course)
+      } catch {
+        throw new AppError(409, 'Unpublish the offering before removing its last required group')
+      }
+    }
+    await group.deleteOne({ session })
+  })
+  return getOffering(offeringId)
+}
+export async function deleteOffering(offeringId) {
+  await transaction(async (session) => {
+    const offering = await findOffering(offeringId, session)
+    await lockTerm(offering.term, session)
+    const groups = await Slot.find({ offering: offering._id }).session(session)
+    await assertRemovable(offering, groups, null, session)
+    await Slot.deleteMany({ offering: offering._id }, { session })
+    await offering.deleteOne({ session })
+  })
 }

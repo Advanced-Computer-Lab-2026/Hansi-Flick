@@ -33,3 +33,13 @@ export async function updateGroup(req, res) {
     message: 'Group updated',
   })
 }
+export async function removeGroup(req, res) {
+  respond.success(res, {
+    data: await service.deleteGroup(req.params.id, req.params.groupId),
+    message: 'Group deleted',
+  })
+}
+export async function remove(req, res) {
+  await service.deleteOffering(req.params.id)
+  respond.success(res, { message: 'Offering and its groups deleted' })
+}

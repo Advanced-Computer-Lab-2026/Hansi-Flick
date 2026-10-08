@@ -1,22 +1,19 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { z } from 'zod'
 import { toast } from 'sonner'
-import { Plus, Pencil } from 'lucide-react'
+import { Plus, Pencil, Trash2 } from 'lucide-react'
 import PageHeader from '@/components/PageHeader'
 import EmptyState from '@/components/EmptyState'
 import DataTable from '@/components/DataTable'
 import StatusBadge from '@/components/StatusBadge'
+import ConfirmDialog from '@/components/ConfirmDialog'
 import FormDialog from '@/components/form/FormDialog'
 import WeekCalendar from '@/components/WeekCalendar'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import {
-  DAY_LABELS,
-  meetingFrequencyLabel,
-  SLOT_TYPE_LABELS,
-} from '@/constants'
+import { DAY_LABELS, meetingFrequencyLabel, SLOT_TYPE_LABELS } from '@/constants'
 import api, { getErrorMessage } from '@/lib/api'
 import GroupForm from './GroupForm'
 import { InstructorFields } from './GroupFields'
@@ -24,10 +21,12 @@ import { eligibleLabel, groupTypes, instructorsSchema, termLabel } from './offer
 
 export default function OfferingDetailsPage() {
   const { id } = useParams()
+  const navigate = useNavigate()
   const [result, setResult] = useState(null)
   const [retry, setRetry] = useState(0)
   const [groupForm, setGroupForm] = useState(null)
   const [edit, setEdit] = useState(false)
+  const [confirm, setConfirm] = useState(null)
   useEffect(() => {
     let active = true
     api
@@ -156,6 +155,15 @@ export default function OfferingDetailsPage() {
             <Pencil />
             Edit
           </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setConfirm({ kind: 'group', group: row.original })}
+            aria-label={`Delete ${SLOT_TYPE_LABELS[row.original.slotType]} ${row.original.groupNumber}`}
+          >
+            <Trash2 />
+            Delete
+          </Button>
         </div>
       ),
     },
@@ -170,6 +178,14 @@ export default function OfferingDetailsPage() {
       courseName: offering.course.name,
     })),
   )
+  const confirmTitle =
+    confirm?.kind === 'group'
+      ? `Delete ${SLOT_TYPE_LABELS[confirm.group.slotType].toLowerCase()} group ${confirm.group.groupNumber}?`
+      : `Delete ${offering.course.code} offering?`
+  const confirmDescription =
+    confirm?.kind === 'group'
+      ? 'This deletes this group and every meeting in it. Assigned students and schedule-template references block deletion. Lecture groups with tutorials or labs cannot be deleted.'
+      : 'This deletes this offering and all its groups and meetings. The catalogue course remains. Student assignments and template references block deletion.'
   return (
     <>
       <PageHeader
@@ -187,6 +203,10 @@ export default function OfferingDetailsPage() {
             <Button variant="outline" onClick={() => setEdit(true)}>
               <Pencil />
               Edit instructors
+            </Button>
+            <Button variant="outline" onClick={() => setConfirm({ kind: 'delete' })}>
+              <Trash2 />
+              Delete offering
             </Button>
           </>
         }
@@ -277,6 +297,26 @@ export default function OfferingDetailsPage() {
           {(form) => <InstructorFields form={form} />}
         </FormDialog>
       )}
+      <ConfirmDialog
+        open={Boolean(confirm)}
+        onOpenChange={(next) => {
+          if (!next) setConfirm(null)
+        }}
+        title={confirmTitle}
+        description={confirmDescription}
+        destructive
+        confirmLabel={confirm?.kind === 'group' ? 'Delete group' : 'Delete offering'}
+        successMessage={confirm?.kind === 'group' ? 'Group deleted' : 'Offering deleted'}
+        onConfirm={async () => {
+          if (confirm.kind === 'delete') {
+            await api.delete(`/course-offerings/${id}`)
+            navigate(`/course-offerings?term=${offering.term._id}`)
+            return
+          }
+          const { data } = await api.delete(`/course-offerings/${id}/groups/${confirm.group._id}`)
+          save(data)
+        }}
+      />
     </>
   )
 }

@@ -11,6 +11,8 @@ router.get('/', controller.list)
 router.post('/', controller.create)
 router.get('/:id', controller.getOne)
 router.patch('/:id', controller.update)
+router.delete('/:id', controller.remove)
 router.post('/:id/groups', controller.createGroup)
 router.patch('/:id/groups/:groupId', controller.updateGroup)
+router.delete('/:id/groups/:groupId', controller.removeGroup)
 export default router
