@@ -45,7 +45,7 @@ export default function CommandPalette({ open, onOpenChange }) {
         <CommandList>
           <CommandEmpty>No page matches that name.</CommandEmpty>
           <CommandGroup heading="Pages">
-            {navPagesFor(user.role).map(({ path, title, icon: Icon }) => (
+            {navPagesFor(user).map(({ path, title, icon: Icon }) => (
               <CommandItem key={path} value={title} onSelect={() => go(path)}>
                 <Icon aria-hidden="true" />
                 {title}
