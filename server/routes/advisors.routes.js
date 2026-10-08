@@ -33,6 +33,8 @@ function advisorSummary(advisor, assignedStudentCount = 0) {
     email: advisor.email,
     role: advisor.role,
     accountStatus: advisor.accountStatus,
+    // Older records have no value yet; every advisor starts in the system.
+    inAdvisingSystem: advisor.inAdvisingSystem !== false,
     assignedStudentCount,
     updatedAt: advisor.updatedAt ?? null,
   }
@@ -40,7 +42,7 @@ function advisorSummary(advisor, assignedStudentCount = 0) {
 
 async function advisorList() {
   const advisors = await User.find({ role: ROLES.ADVISOR })
-    .select('fullName email role accountStatus updatedAt')
+    .select('fullName email role accountStatus inAdvisingSystem updatedAt')
     .sort({ fullName: 1 })
     .lean()
   const counts = await User.aggregate([
@@ -77,7 +79,7 @@ async function notifyAdvisor(advisor, subject, message) {
   await sendEmail(advisor.email, subject, `<p>${message}</p>`)
 }
 
-// Req 11: list every advisor, including an inactive advisor who can be added back.
+// Req 11: list every advisor, including removed advisors who can be added back.
 router.get('/', authenticate, requireRole(...COORDINATOR), async (_req, res) => {
   respond.success(res, { data: await advisorList() })
 })
@@ -88,27 +90,34 @@ router.get('/', authenticate, requireRole(...COORDINATOR), async (_req, res) => 
 router.get('/students', authenticate, requireRole(...COORDINATOR), async (_req, res) => {
   const students = await User.find({ role: ROLES.ADVISING_STUDENT })
     .select('fullName email studentId assignedAdvisor advisorHistory')
-    .populate('assignedAdvisor', 'fullName email accountStatus')
+    .populate('assignedAdvisor', 'fullName email accountStatus inAdvisingSystem')
     .sort({ fullName: 1 })
     .lean()
   respond.success(res, { data: students })
 })
 
-// Req 11 and 13: adding an existing inactive advisor restores the account and
-// sends the advisor the notification email. The full name comes from the User record.
+// Req 11: as the coordinator types a valid GUC email, the form shows the
+// advisor's full name before they confirm.
+router.get('/lookup', authenticate, requireRole(...COORDINATOR), async (req, res) => {
+  const advisor = await findAdvisorByEmail(validateAdvisorEmail(req.query?.email))
+  respond.success(res, { data: advisorSummary(advisor) })
+})
+
+// Req 11 and 13: adding puts an advisor back in the advising system and emails
+// them. Their account status is the Administrator's (req 10) and is not touched.
 router.post('/', authenticate, requireRole(...COORDINATOR), async (req, res) => {
   const email = validateAdvisorEmail(req.body?.email)
   const advisor = await findAdvisorByEmail(email)
-  if (advisor.accountStatus === ACCOUNT_STATUS.ACTIVE) {
-    throw new AppError(409, 'That advisor is already active in the advising system')
+  if (advisor.inAdvisingSystem !== false) {
+    throw new AppError(409, 'That advisor is already in the advising system')
   }
 
-  advisor.accountStatus = ACCOUNT_STATUS.ACTIVE
+  advisor.inAdvisingSystem = true
   await advisor.save()
   await notifyAdvisor(
     advisor,
     'You were added to the advising system',
-    `Hello ${advisor.fullName}, your advisor account is active again.`,
+    `Hello ${advisor.fullName}, you were added to the advising system.`,
   )
   respond.success(res, {
     data: advisorSummary(advisor),
@@ -117,13 +126,15 @@ router.post('/', authenticate, requireRole(...COORDINATOR), async (req, res) => 
   })
 })
 
-// Req 12 and 13: removing an advisor keeps the User document and all historical
-// references. Current student assignments are cleared with advisorHistory entries
-// closed, so schedules and other student records are not modified or deleted.
+// Req 12 and 13: removing an advisor takes away their advisor functions only.
+// They stay GUC staff and can still log in (their account status is unchanged).
+// Their User document and all historical references are kept; current student
+// assignments are cleared with advisorHistory entries closed, so schedules and
+// other student records are not modified or deleted.
 async function removeAdvisor(req, res, emailValue) {
   const email = validateAdvisorEmail(emailValue)
   const advisor = await findAdvisorByEmail(email)
-  if (advisor.accountStatus === ACCOUNT_STATUS.INACTIVE) {
+  if (advisor.inAdvisingSystem === false) {
     throw new AppError(409, 'That advisor is already removed from the advising system')
   }
 
@@ -140,12 +151,12 @@ async function removeAdvisor(req, res, emailValue) {
     }),
   )
 
-  advisor.accountStatus = ACCOUNT_STATUS.INACTIVE
+  advisor.inAdvisingSystem = false
   await advisor.save()
   await notifyAdvisor(
     advisor,
     'You were removed from the advising system',
-    `Hello ${advisor.fullName}, your advisor account was removed from active advising.`,
+    `Hello ${advisor.fullName}, you were removed from the advising system. You can still log in to the GUC scheduling system.`,
   )
   respond.success(res, {
     data: { ...advisorSummary(advisor), unassignedStudentCount: students.length },
@@ -181,8 +192,11 @@ router.patch(
       ? await User.findOne({ _id: advisorId, role: ROLES.ADVISOR })
       : await findAdvisorByEmail(validateAdvisorEmail(advisorEmail))
     if (!advisor) throw new AppError(404, 'Advisor not found')
+    if (advisor.inAdvisingSystem === false) {
+      throw new AppError(409, 'Only an advisor in the advising system can be assigned')
+    }
     if (advisor.accountStatus !== ACCOUNT_STATUS.ACTIVE) {
-      throw new AppError(409, 'Only an active advisor can be assigned')
+      throw new AppError(409, 'This advisor account is deactivated')
     }
     if (student.assignedAdvisor && String(student.assignedAdvisor) === String(advisor._id)) {
       throw new AppError(409, 'That advisor is already assigned to this student')

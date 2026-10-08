@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import ConfirmDialog from '@/components/ConfirmDialog'
@@ -30,7 +31,7 @@ const advisorSchema = z.object({
 
 const assignmentSchema = z.object({
   studentId: z.string().min(1, 'Select an advising student'),
-  advisorId: z.string().min(1, 'Select an active advisor'),
+  advisorId: z.string().min(1, 'Select an advisor'),
 })
 
 const EMPTY_ADVISOR = { email: '' }
@@ -65,10 +66,15 @@ export default function AdvisorsPage() {
     loadData()
   }, [])
 
-  const activeAdvisors = useMemo(
-    () => advisors.filter((advisor) => advisor.accountStatus === ACCOUNT_STATUS.ACTIVE),
+  // Only advisors in the advising system with an active account can be assigned.
+  const assignableAdvisors = useMemo(
+    () =>
+      advisors.filter(
+        (advisor) => advisor.inAdvisingSystem && advisor.accountStatus === ACCOUNT_STATUS.ACTIVE,
+      ),
     [advisors],
   )
+  const inSystemCount = advisors.filter((advisor) => advisor.inAdvisingSystem).length
 
   const columns = useMemo(
     () => [
@@ -79,8 +85,19 @@ export default function AdvisorsPage() {
         cell: ({ getValue }) => <span className="font-mono text-xs">{getValue()}</span>,
       },
       {
+        id: 'advisingStatus',
+        accessorFn: (advisor) => (advisor.inAdvisingSystem ? 'in' : 'removed'),
+        header: 'Advising system',
+        cell: ({ getValue }) =>
+          getValue() === 'in' ? (
+            <StatusBadge label="In advising system" tone="success" />
+          ) : (
+            <StatusBadge label="Removed" tone="neutral" />
+          ),
+      },
+      {
         accessorKey: 'accountStatus',
-        header: 'Status',
+        header: 'Account',
         cell: ({ getValue }) => <StatusBadge status={getValue()} />,
       },
       { accessorKey: 'assignedStudentCount', header: 'Assigned students' },
@@ -92,7 +109,7 @@ export default function AdvisorsPage() {
           <Button
             variant="destructive"
             size="sm"
-            disabled={row.original.accountStatus !== ACCOUNT_STATUS.ACTIVE}
+            disabled={!row.original.inAdvisingSystem}
             onClick={(event) => {
               event.stopPropagation()
               setRemoveAdvisor(row.original)
@@ -114,7 +131,7 @@ export default function AdvisorsPage() {
         title="Advisors"
         meta={
           <>
-            <span>{activeAdvisors.length} active advisors</span>
+            <span>{inSystemCount} advisors in the advising system</span>
             <span>Coordinator controls</span>
           </>
         }
@@ -135,11 +152,11 @@ export default function AdvisorsPage() {
         searchPlaceholder="Search by advisor name or email"
         filters={[
           {
-            column: 'accountStatus',
-            label: 'Statuses',
+            column: 'advisingStatus',
+            label: 'Advising system',
             options: [
-              { value: ACCOUNT_STATUS.ACTIVE, label: 'Active' },
-              { value: ACCOUNT_STATUS.INACTIVE, label: 'Inactive' },
+              { value: 'in', label: 'In advising system' },
+              { value: 'removed', label: 'Removed' },
             ],
           },
         ]}
@@ -153,7 +170,7 @@ export default function AdvisorsPage() {
         open={addOpen}
         onOpenChange={setAddOpen}
         title="Add advisor"
-        description="Enter the advisor's GUC email. Their existing profile and full name will be shown after validation."
+        description="Enter the advisor's GUC email. Their full name appears once the email is valid."
         schema={advisorSchema}
         defaultValues={EMPTY_ADVISOR}
         submitLabel="Add advisor"
@@ -164,14 +181,17 @@ export default function AdvisorsPage() {
         }}
       >
         {(form) => (
-          <FormField
-            form={form}
-            name="email"
-            label="Advisor GUC email"
-            description="Use the @guc.edu.eg staff domain."
-          >
-            {(field) => <Input type="email" placeholder="advisor@guc.edu.eg" {...field} />}
-          </FormField>
+          <>
+            <FormField
+              form={form}
+              name="email"
+              label="Advisor GUC email"
+              description="Use the @guc.edu.eg staff domain."
+            >
+              {(field) => <Input type="email" placeholder="advisor@guc.edu.eg" {...field} />}
+            </FormField>
+            <AdvisorPreview email={form.watch('email')} />
+          </>
         )}
       </FormDialog>
 
@@ -209,14 +229,14 @@ export default function AdvisorsPage() {
                 </Select>
               )}
             </FormField>
-            <FormField form={form} name="advisorId" label="Active advisor">
+            <FormField form={form} name="advisorId" label="Advisor">
               {({ value, onChange, ...field }) => (
                 <Select value={value} onValueChange={onChange}>
                   <SelectTrigger {...field}>
                     <SelectValue placeholder="Choose an advisor" />
                   </SelectTrigger>
                   <SelectContent>
-                    {activeAdvisors.map((advisor) => (
+                    {assignableAdvisors.map((advisor) => (
                       <SelectItem key={advisor._id} value={advisor._id}>
                         {advisor.fullName} ({advisor.email})
                       </SelectItem>
@@ -238,7 +258,7 @@ export default function AdvisorsPage() {
         open={Boolean(removeAdvisor)}
         onOpenChange={(open) => !open && setRemoveAdvisor(null)}
         title={`Remove ${removeAdvisor?.fullName ?? 'this advisor'}?`}
-        description="The advisor becomes inactive and current assignments are cleared. Existing schedules, requests, plans, and advisor history remain preserved."
+        description="They lose their advisor functions and their current students are unassigned, but they keep their GUC account and can still log in. Existing schedules, requests, plans and advisor history are preserved."
         confirmLabel="Remove advisor"
         destructive
         successMessage="Advisor removed and notified"
@@ -249,5 +269,59 @@ export default function AdvisorsPage() {
         }}
       />
     </>
+  )
+}
+
+const GUC_STAFF_EMAIL = /^[^@\s]+@guc\.edu\.eg$/
+
+// Req 11: once the typed email is a valid GUC staff email, show whose it is
+// before the coordinator confirms.
+function AdvisorPreview({ email }) {
+  const value = String(email ?? '')
+    .trim()
+    .toLowerCase()
+  const valid = GUC_STAFF_EMAIL.test(value)
+  const [result, setResult] = useState({ email: '', advisor: null, error: '' })
+
+  useEffect(() => {
+    if (!valid) return undefined
+    // Wait until typing pauses, so each keystroke doesn't send a request.
+    const timer = setTimeout(() => {
+      api
+        .get('/advisors/lookup', { params: { email: value } })
+        .then(({ data }) => setResult({ email: value, advisor: data, error: '' }))
+        .catch((error) => setResult({ email: value, advisor: null, error: getErrorMessage(error) }))
+    }, 400)
+    return () => clearTimeout(timer)
+  }, [valid, value])
+
+  if (!valid) return null
+  if (result.email !== value) {
+    return (
+      <p className="flex items-center gap-2 text-sm text-muted-foreground">
+        <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+        Looking up this email…
+      </p>
+    )
+  }
+  if (result.error) {
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        {result.error}
+      </p>
+    )
+  }
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted px-3 py-2">
+      <div className="flex flex-col">
+        <span className="text-sm font-medium">{result.advisor.fullName}</span>
+        <span className="font-mono text-xs text-muted-foreground">{result.advisor.email}</span>
+      </div>
+      {result.advisor.inAdvisingSystem ? (
+        <StatusBadge label="Already in the advising system" tone="warning" />
+      ) : (
+        <StatusBadge label="Can be added" tone="success" />
+      )}
+    </div>
   )
 }
