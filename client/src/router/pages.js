@@ -200,9 +200,19 @@ export const PAGES = [
 // Built pages only (Sprint 2 entries have no element yet).
 export const ROUTED_PAGES = PAGES.filter((page) => page.element)
 
-// Sidebar and palette entries for a role.
-export const navPagesFor = (role) =>
-  ROUTED_PAGES.filter((page) => page.nav !== false && page.roles.includes(role))
+// A removed advisor (req 12) keeps their login as GUC staff but loses the advisor
+// pages: they only get the pages every role has (notifications, profile).
+const isRemovedAdvisor = (user) => user?.role === ADVISOR && user.inAdvisingSystem === false
+
+// Whether this user may open a page meant for `roles`.
+export const canOpenPage = (roles, user) =>
+  isRemovedAdvisor(user)
+    ? ALL_ROLES.every((role) => roles.includes(role))
+    : roles.includes(user?.role)
+
+// Sidebar and palette entries for the logged-in user.
+export const navPagesFor = (user) =>
+  ROUTED_PAGES.filter((page) => page.nav !== false && canOpenPage(page.roles, user))
 
 // Where each role lands after logging in.
 export const HOME_BY_ROLE = {
@@ -212,3 +222,7 @@ export const HOME_BY_ROLE = {
   [COORDINATOR]: '/students',
   [ADMINISTRATOR]: '/students',
 }
+
+// Where this user lands: their role's home, or their profile once removed from
+// the advising system.
+export const homeFor = (user) => (isRemovedAdvisor(user) ? '/profile' : HOME_BY_ROLE[user?.role])

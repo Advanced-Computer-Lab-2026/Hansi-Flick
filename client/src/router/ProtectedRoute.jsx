@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ROLE_LABELS } from '@/constants'
 import { useAuth } from '@/context/auth-context'
-import { HOME_BY_ROLE } from './pages'
+import { canOpenPage, homeFor } from './pages'
 
 // Logged-in pages only. Visitors go to /login and come back afterwards.
 export function RequireAuth() {
@@ -27,7 +27,7 @@ export function RequireAuth() {
 // One page, for some roles. Others see why they can't open it.
 export function RequireRole({ roles, children }) {
   const { user } = useAuth()
-  if (roles.includes(user.role)) return children
+  if (canOpenPage(roles, user)) return children
 
   return (
     <div className="flex flex-col gap-8">
@@ -35,11 +35,12 @@ export function RequireRole({ roles, children }) {
       <div className="flex flex-col items-center gap-3 rounded-xl border bg-card px-6 py-16 text-center">
         <ShieldX className="size-6 text-muted-foreground" aria-hidden="true" />
         <p className="max-w-md text-sm text-muted-foreground">
-          This page is for {roles.map((role) => ROLE_LABELS[role]).join(', ')} accounts. You are
-          logged in as {ROLE_LABELS[user.role]}.
+          {user.inAdvisingSystem === false
+            ? 'You were removed from the advising system, so advisor pages are no longer available.'
+            : `This page is for ${roles.map((role) => ROLE_LABELS[role]).join(', ')} accounts. You are logged in as ${ROLE_LABELS[user.role]}.`}
         </p>
         <Button asChild>
-          <Link to={HOME_BY_ROLE[user.role]}>Go to my home page</Link>
+          <Link to={homeFor(user)}>Go to my home page</Link>
         </Button>
       </div>
     </div>
@@ -48,7 +49,7 @@ export function RequireRole({ roles, children }) {
 
 export function HomeRedirect() {
   const { user } = useAuth()
-  return <Navigate to={HOME_BY_ROLE[user.role]} replace />
+  return <Navigate to={homeFor(user)} replace />
 }
 
 export function NotFound() {
@@ -61,7 +62,7 @@ export function NotFound() {
           There is no page at this address. It may have moved.
         </p>
         <Button asChild>
-          <Link to={HOME_BY_ROLE[user.role]}>Go to my home page</Link>
+          <Link to={homeFor(user)}>Go to my home page</Link>
         </Button>
       </div>
     </div>
