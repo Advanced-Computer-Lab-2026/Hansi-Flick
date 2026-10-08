@@ -13,7 +13,12 @@ import WeekCalendar from '@/components/WeekCalendar'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { DAY_LABELS, meetingFrequencyLabel, SLOT_TYPE_LABELS } from '@/constants'
+import {
+  DAY_LABELS,
+  meetingFrequencyLabel,
+  PUBLICATION_STATUS,
+  SLOT_TYPE_LABELS,
+} from '@/constants'
 import api, { getErrorMessage } from '@/lib/api'
 import GroupForm from './GroupForm'
 import { InstructorFields } from './GroupFields'
@@ -94,6 +99,7 @@ export default function OfferingDetailsPage() {
         />
       </>
     )
+  const published = offering.publicationStatus === PUBLICATION_STATUS.PUBLISHED
   const groupColumns = [
     {
       id: 'group',
@@ -181,11 +187,17 @@ export default function OfferingDetailsPage() {
   const confirmTitle =
     confirm?.kind === 'group'
       ? `Delete ${SLOT_TYPE_LABELS[confirm.group.slotType].toLowerCase()} group ${confirm.group.groupNumber}?`
-      : `Delete ${offering.course.code} offering?`
+      : confirm?.kind === 'delete'
+        ? `Delete ${offering.course.code} offering?`
+        : `${published ? 'Unpublish' : 'Publish'} ${offering.course.code}?`
   const confirmDescription =
     confirm?.kind === 'group'
       ? 'This deletes this group and every meeting in it. Assigned students and schedule-template references block deletion. Lecture groups with tutorials or labs cannot be deleted.'
-      : 'This deletes this offering and all its groups and meetings. The catalogue course remains. Student assignments and template references block deletion.'
+      : confirm?.kind === 'delete'
+        ? 'This deletes this offering and all its groups and meetings. The catalogue course remains. Student assignments and template references block deletion.'
+        : published
+          ? 'The offering will no longer be available for schedule creation. Any student schedule using it blocks this action.'
+          : 'All required groups and meetings will be checked before this offering becomes available for scheduling.'
   return (
     <>
       <PageHeader
@@ -203,6 +215,9 @@ export default function OfferingDetailsPage() {
             <Button variant="outline" onClick={() => setEdit(true)}>
               <Pencil />
               Edit instructors
+            </Button>
+            <Button variant="outline" onClick={() => setConfirm({ kind: 'publication' })}>
+              {published ? 'Unpublish' : 'Publish'}
             </Button>
             <Button variant="outline" onClick={() => setConfirm({ kind: 'delete' })}>
               <Trash2 />
@@ -304,16 +319,39 @@ export default function OfferingDetailsPage() {
         }}
         title={confirmTitle}
         description={confirmDescription}
-        destructive
-        confirmLabel={confirm?.kind === 'group' ? 'Delete group' : 'Delete offering'}
-        successMessage={confirm?.kind === 'group' ? 'Group deleted' : 'Offering deleted'}
+        destructive={confirm?.kind !== 'publication' || published}
+        confirmLabel={
+          confirm?.kind === 'group'
+            ? 'Delete group'
+            : confirm?.kind === 'delete'
+              ? 'Delete offering'
+              : published
+                ? 'Unpublish'
+                : 'Publish'
+        }
+        successMessage={
+          confirm?.kind === 'group'
+            ? 'Group deleted'
+            : confirm?.kind === 'delete'
+              ? 'Offering deleted'
+              : published
+                ? 'Offering unpublished'
+                : 'Offering published'
+        }
         onConfirm={async () => {
           if (confirm.kind === 'delete') {
             await api.delete(`/course-offerings/${id}`)
             navigate(`/course-offerings?term=${offering.term._id}`)
             return
           }
-          const { data } = await api.delete(`/course-offerings/${id}/groups/${confirm.group._id}`)
+          const { data } =
+            confirm.kind === 'group'
+              ? await api.delete(`/course-offerings/${id}/groups/${confirm.group._id}`)
+              : await api.patch(`/course-offerings/${id}/publication`, {
+                  publicationStatus: published
+                    ? PUBLICATION_STATUS.DRAFT
+                    : PUBLICATION_STATUS.PUBLISHED,
+                })
           save(data)
         }}
       />

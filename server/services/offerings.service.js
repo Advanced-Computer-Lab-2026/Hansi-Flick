@@ -465,3 +465,55 @@ export async function deleteOffering(offeringId) {
     await offering.deleteOne({ session })
   })
 }
+export async function setPublication(offeringId, body) {
+  objectFields(body, ['publicationStatus'])
+  if (!Object.values(PUBLICATION_STATUS).includes(body.publicationStatus))
+    fieldError('publicationStatus', 'Choose draft or published')
+  await transaction(async (session) => {
+    const offering = await findOffering(offeringId, session)
+    await lockTerm(offering.term, session)
+    if (body.publicationStatus === PUBLICATION_STATUS.DRAFT) {
+      if (await StudentSchedule.exists({ 'entries.offering': offering._id }).session(session))
+        throw new AppError(409, "Can't unpublish: a student schedule uses this offering")
+    } else {
+      const course = await findCourse(offering.course, session)
+      eligibleGroups(course)
+      offering.instructors = instructorValues(offering.instructors)
+      const groups = await Slot.find({ offering: offering._id }).session(session).lean()
+      for (const group of groups) {
+        if (!group.meetings?.length)
+          throw new AppError(
+            409,
+            'This offering has legacy groups. Migrate or complete their meetings before publishing',
+          )
+        groupValues(
+          {
+            slotType: group.slotType,
+            groupNumber: group.groupNumber,
+            ...(group.lectureGroup != null ? { lectureGroup: group.lectureGroup } : {}),
+            maxCapacity: group.maxCapacity,
+            meetings: group.meetings,
+          },
+          course,
+        )
+      }
+      for (const group of groups) {
+        const doc = Slot.hydrate(group)
+        doc.$session(session)
+        await doc.validate()
+      }
+      validateGroupSet(groups, course)
+      if (!groups.length) throw new AppError(400, 'Add groups before publishing')
+      await checkRooms(
+        offering.term,
+        groups,
+        groups.map((g) => g._id),
+        session,
+      )
+      offering.publishedAt ??= new Date()
+    }
+    offering.publicationStatus = body.publicationStatus
+    await offering.save({ session })
+  })
+  return getOffering(offeringId)
+}

@@ -43,3 +43,9 @@ export async function remove(req, res) {
   await service.deleteOffering(req.params.id)
   respond.success(res, { message: 'Offering and its groups deleted' })
 }
+export async function publish(req, res) {
+  respond.success(res, {
+    data: await service.setPublication(req.params.id, req.body),
+    message: 'Publication status updated',
+  })
+}
