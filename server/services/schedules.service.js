@@ -42,7 +42,7 @@ export function loadSchedule(studentId, termId) {
   return StudentSchedule.findOne({ student: studentId, term: termId })
     .populate('entries.course', 'code name creditHours lectureHours tutorialHours labHours')
     .populate('entries.offering', 'instructors')
-    .populate('entries.slots', 'slotType groupNumber meetings')
+    .populate('entries.slots', 'slotType groupNumber lectureGroup meetings')
     .populate('template', 'studyGroup')
     .lean()
 }
@@ -130,7 +130,7 @@ export async function getSwapGroups(user, { term: termId } = {}) {
   })
     .populate('entries.course', 'code name creditHours lectureHours tutorialHours labHours')
     .populate('entries.offering', 'instructors')
-    .populate('entries.slots', 'slotType groupNumber meetings')
+    .populate('entries.slots', 'slotType groupNumber lectureGroup meetings')
     .sort({ studyGroup: 1 })
     .lean()
 
