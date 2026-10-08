@@ -9,6 +9,7 @@ import {
   SEASON_LABELS,
   SLOT_TYPE_LABELS,
   SLOT_TYPES,
+  meetingsClash,
 } from '../constants/index.js'
 import {
   CourseOffering,
@@ -38,10 +39,6 @@ const requiredSlotTypes = (course) =>
     .filter(([, hours]) => hours > 0)
     .map(([type]) => type)
 
-// Two meetings clash when they share a day and their times overlap ("HH:mm"
-// strings). Every-other-week meetings count too: we don't track which weeks.
-const overlaps = (a, b) => a.day === b.day && a.startTime < b.endTime && b.startTime < a.endTime
-
 const describeSlot = (code, slot) =>
   `${code} ${SLOT_TYPE_LABELS[slot.slotType].toLowerCase()} ${slot.groupNumber}`
 
@@ -53,7 +50,7 @@ const populateTemplate = (query) =>
   query
     .populate('term', 'academicYear season')
     .populate('entries.course', 'code name creditHours')
-    .populate('entries.slots', 'slotType groupNumber meetings')
+    .populate('entries.slots', 'slotType groupNumber lectureGroup meetings')
 
 // ---------------------------------------------------------------------------
 // Validation
@@ -172,7 +169,7 @@ export async function resolveEntries(entries, { term, major, semester, requireCo
   for (let i = 0; i < meetings.length; i += 1) {
     for (let j = i + 1; j < meetings.length; j += 1) {
       const [a, b] = [meetings[i], meetings[j]]
-      if (a.slot !== b.slot && overlaps(a.meeting, b.meeting)) {
+      if (a.slot !== b.slot && meetingsClash(a.meeting, b.meeting)) {
         throw new AppError(
           400,
           `${describeMeeting(a.code, a.slot, a.meeting)} clashes with ${describeMeeting(b.code, b.slot, b.meeting)}`,
@@ -211,7 +208,7 @@ export async function getEligibleOfferings({ term, major, semester }) {
     .lean()
 
   const slots = await Slot.find({ offering: { $in: offerings.map((o) => o._id) } })
-    .select('offering slotType groupNumber meetings')
+    .select('offering slotType groupNumber lectureGroup meetings')
     .sort({ slotType: 1, groupNumber: 1 })
     .lean()
 

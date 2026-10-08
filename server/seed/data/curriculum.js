@@ -15,7 +15,9 @@ import { COURSE_TYPES, MAJORS } from '../../constants/index.js'
 //   Per the team: every English course is 1 weekly tutorial (2 tutorial hours) and
 //   every German course 2 weekly tutorials (4 tutorial hours).
 // - Lecture/tutorial/lab hours are that component's credit hours. Each meeting is a
-//   90-minute slot: weekly counts 2 hours, every other week 1 (MEETING_HOURS).
+//   90-minute slot; per the product manager the hours suggest roughly one meeting
+//   per 2 hours (3 lecture hours -> 2 lectures, suggestedMeetingCount), and the
+//   instructor decides which meetings are weekly or every other week.
 
 const { CSEN, DMET } = MAJORS
 const both = (semester) => [

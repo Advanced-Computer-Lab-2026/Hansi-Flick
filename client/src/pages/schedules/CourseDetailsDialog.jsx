@@ -5,7 +5,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { DAY_LABELS, MEETING_FREQUENCY_LABELS, SLOT_TYPE_LABELS, SLOT_TYPES } from '@/constants'
+import { DAY_LABELS, SLOT_TYPE_LABELS, SLOT_TYPES, meetingFrequencyLabel } from '@/constants'
 
 const COMPONENTS = [
   [SLOT_TYPES.LECTURE, 'lectureHours'],
@@ -76,7 +76,7 @@ export default function CourseDetailsDialog({ entry, onOpenChange }) {
                           {meeting.startTime}–{meeting.endTime}
                         </td>
                         <td className="py-3 pr-4 font-mono">{meeting.room}</td>
-                        <td className="py-3">{MEETING_FREQUENCY_LABELS[meeting.frequency]}</td>
+                        <td className="py-3">{meetingFrequencyLabel(meeting)}</td>
                       </>
                     ) : (
                       <td colSpan={5} className="py-3 text-warning-foreground">
