@@ -485,9 +485,9 @@ const WINTER_SLOTS = {
   ],
 }
 
-// Unpublished winter offerings, for publish/unpublish/delete (reqs 26, 27).
+// Unpublished winter offerings, complete so they can be published (reqs 26, 27).
 const WINTER_DRAFT_SLOTS = {
-  'CSEN 501': [L(1, [weekly(THU, 1)]), T(1, 1, [weekly(THU, 2)])],
+  'CSEN 501': [L(1, [weekly(THU, 1)]), T(1, 1, [weekly(THU, 2)]), P(1, 1, [weekly(THU, 5)])],
   'CSEN 503': [L(1, [weekly(THU, 3)]), T(1, 1, [weekly(THU, 4)])],
 }
 
