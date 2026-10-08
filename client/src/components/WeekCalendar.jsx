@@ -41,7 +41,14 @@ const rowFor = (startTime) =>
 //   />
 //
 // size="compact" is the small "week at a glance" version for workspace pages.
-export default function WeekCalendar({ slots = [], caption = 'Weekly schedule', size = 'full' }) {
+// markClashes={false} is for views that show alternatives side by side (all groups
+// of an offering), where two classes in one cell are not a clash.
+export default function WeekCalendar({
+  slots = [],
+  caption = 'Weekly schedule',
+  size = 'full',
+  markClashes = true,
+}) {
   const compact = size === 'compact'
   const courseCodes = [...new Set(slots.map((slot) => slot.courseCode))].sort()
   const colorOf = (code) => COURSE_COLORS[courseCodes.indexOf(code) % COURSE_COLORS.length]
@@ -109,9 +116,10 @@ export default function WeekCalendar({ slots = [], caption = 'Weekly schedule', 
                             slot={slot}
                             color={colorOf(slot.courseCode)}
                             compact={compact}
-                            clash={here.some(
-                              (other) => other !== slot && meetingsClash(slot, other),
-                            )}
+                            clash={
+                              markClashes &&
+                              here.some((other) => other !== slot && meetingsClash(slot, other))
+                            }
                           />
                         ))}
                       </div>
