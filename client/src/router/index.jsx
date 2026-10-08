@@ -3,6 +3,7 @@ import AppShell from '@/layout/AppShell'
 import AuthLayout from '@/layout/AuthLayout'
 import ForgotPasswordPage from '@/pages/auth/ForgotPasswordPage'
 import LoginPage from '@/pages/auth/LoginPage'
+import ResetPasswordPage from '@/pages/auth/ResetPasswordPage'
 import ComponentsPage from '@/pages/_examples/ComponentsPage'
 import { ROUTED_PAGES } from './pages'
 import { HomeRedirect, NotFound, RequireAuth, RequireRole } from './ProtectedRoute'
@@ -14,6 +15,7 @@ const router = createBrowserRouter([
     children: [
       { path: '/login', element: <LoginPage /> },
       { path: '/forgot-password', element: <ForgotPasswordPage /> },
+      { path: '/reset-password', element: <ResetPasswordPage /> },
     ],
   },
   {
