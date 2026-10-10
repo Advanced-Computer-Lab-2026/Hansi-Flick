@@ -78,7 +78,10 @@ export default function AdvisingStudentsPage() {
         cell: ({ getValue }) => <span className="font-mono">{getValue()}</span>,
       },
       {
-        accessorKey: 'fullName',
+        // Name and GUC email, so the search box finds either (reqs 7, 51); the name
+        // comes first, so sorting still goes by name.
+        id: 'fullName',
+        accessorFn: (student) => `${student.fullName} ${student.email}`,
         header: 'Student',
         cell: ({ row }) => (
           <div className="flex min-w-44 flex-col">
