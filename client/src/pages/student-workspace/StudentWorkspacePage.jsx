@@ -19,6 +19,7 @@ import api, { getErrorMessage } from '@/lib/api'
 import StudentScheduleView from '@/pages/schedules/StudentScheduleView'
 import AcademicHistory from './AcademicHistory'
 import SchedulingPreferences from './SchedulingPreferences'
+import StudentDetailsCard from './StudentDetailsCard'
 import Transcript from './Transcript'
 
 const columns = [
@@ -139,41 +140,44 @@ function StudentWorkspace({ id, role }) {
           description="Advisors can view advising students’ schedules only."
         />
       ) : (
-        <Tabs defaultValue="schedule">
-          <TabsList
-            aria-label="Student workspace"
-            className="h-auto max-w-full flex-wrap justify-start gap-y-3"
-          >
-            <TabsTrigger value="schedule">Schedule</TabsTrigger>
+        <>
+          <StudentDetailsCard studentId={id} />
+          <Tabs defaultValue="schedule">
+            <TabsList
+              aria-label="Student workspace"
+              className="h-auto max-w-full flex-wrap justify-start gap-y-3"
+            >
+              <TabsTrigger value="schedule">Schedule</TabsTrigger>
+              {canViewAdvisingTabs && (
+                <>
+                  <TabsTrigger value="history">Academic history</TabsTrigger>
+                  <TabsTrigger value="preferences">Preferences</TabsTrigger>
+                  <TabsTrigger value="mandatory-courses">Mandatory-course candidates</TabsTrigger>
+                  <TabsTrigger value="transcript">Transcript</TabsTrigger>
+                </>
+              )}
+            </TabsList>
+            <TabsContent value="schedule" className="pt-5">
+              <StudentScheduleView studentId={id} />
+            </TabsContent>
             {canViewAdvisingTabs && (
               <>
-                <TabsTrigger value="history">Academic history</TabsTrigger>
-                <TabsTrigger value="preferences">Preferences</TabsTrigger>
-                <TabsTrigger value="mandatory-courses">Mandatory-course candidates</TabsTrigger>
-                <TabsTrigger value="transcript">Transcript</TabsTrigger>
+                <TabsContent value="history" className="pt-5">
+                  <AcademicHistory studentId={id} />
+                </TabsContent>
+                <TabsContent value="preferences" className="pt-5">
+                  <SchedulingPreferences studentId={id} />
+                </TabsContent>
+                <TabsContent value="mandatory-courses" className="pt-5">
+                  <MandatoryCourses id={id} />
+                </TabsContent>
+                <TabsContent value="transcript" className="pt-5">
+                  <Transcript studentId={id} />
+                </TabsContent>
               </>
             )}
-          </TabsList>
-          <TabsContent value="schedule" className="pt-5">
-            <StudentScheduleView studentId={id} />
-          </TabsContent>
-          {canViewAdvisingTabs && (
-            <>
-              <TabsContent value="history" className="pt-5">
-                <AcademicHistory studentId={id} />
-              </TabsContent>
-              <TabsContent value="preferences" className="pt-5">
-                <SchedulingPreferences studentId={id} />
-              </TabsContent>
-              <TabsContent value="mandatory-courses" className="pt-5">
-                <MandatoryCourses id={id} />
-              </TabsContent>
-              <TabsContent value="transcript" className="pt-5">
-                <Transcript studentId={id} />
-              </TabsContent>
-            </>
-          )}
-        </Tabs>
+          </Tabs>
+        </>
       )}
     </div>
   )
