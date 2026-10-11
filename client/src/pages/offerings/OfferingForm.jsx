@@ -15,18 +15,22 @@ import {
 import StatusBadge from '@/components/StatusBadge'
 import { PUBLICATION_STATUS, SLOT_TYPES } from '@/constants'
 import api from '@/lib/api'
+import EligibleGroupsField from './EligibleGroupsField'
 import { InstructorFields } from './GroupFields'
 import OfferingGroups from './OfferingGroups'
 import {
+  DEFAULT_ELECTIVE_KEYS,
   blankGroup,
   courseReady,
   eligibleLabel,
   groupTypes,
+  isElective,
+  keysToGroups,
   offeringSchema,
   termLabel,
 } from './offering-helpers'
 
-const DEFAULTS = { course: '', instructors: [''], groups: [] }
+const DEFAULTS = { course: '', instructors: [''], eligibleGroups: [], groups: [] }
 function Fields({ form, courses, taken, term }) {
   const [picker, setPicker] = useState(false)
   const groups = useWatch({ control: form.control, name: 'groups' }) ?? []
@@ -38,6 +42,9 @@ function Fields({ form, courses, taken, term }) {
   })
   const choose = (course) => {
     form.setValue('course', course._id, { shouldDirty: true, shouldValidate: true })
+    form.setValue('eligibleGroups', isElective(course) ? DEFAULT_ELECTIVE_KEYS : [], {
+      shouldDirty: true,
+    })
     replace(
       groupTypes(course).map((type) => ({
         ...blankGroup(course, type),
@@ -84,7 +91,9 @@ function Fields({ form, courses, taken, term }) {
                             ? 'Already offered in this term'
                             : !courseReady(c)
                               ? 'No fixed curriculum semester; confirm in catalogue'
-                              : eligibleLabel(c.curriculum)}
+                              : isElective(c)
+                                ? 'Elective: you choose the eligible groups'
+                                : eligibleLabel(c.curriculum)}
                         </span>
                       </span>
                     </CommandItem>
@@ -98,7 +107,8 @@ function Fields({ form, courses, taken, term }) {
       <p className="text-xs text-muted-foreground">
         Only courses available in {termLabel(term)} according to the catalogue are shown.
       </p>
-      {course && (
+      {course && isElective(course) && <EligibleGroupsField form={form} />}
+      {course && !isElective(course) && (
         <div className="rounded-lg border bg-muted p-3">
           <p className="text-sm font-medium">Eligible groups</p>
           <p className="mt-1 text-sm text-muted-foreground">{eligibleLabel(course.curriculum)}</p>
@@ -140,8 +150,14 @@ export default function OfferingForm({ open, onOpenChange, term, courses, taken,
       defaultValues={DEFAULTS}
       submitLabel="Create draft"
       successMessage="Offering created"
-      onSubmit={async (values) => {
-        const { data } = await api.post('/course-offerings', { ...values, term: term._id })
+      onSubmit={async ({ eligibleGroups, ...values }) => {
+        // An empty choice is refused by the server, under the checklist.
+        const course = courses.find((c) => c._id === values.course)
+        const { data } = await api.post('/course-offerings', {
+          ...values,
+          term: term._id,
+          ...(isElective(course) ? { eligibleGroups: keysToGroups(eligibleGroups) } : {}),
+        })
         onCreated(data)
       }}
     >

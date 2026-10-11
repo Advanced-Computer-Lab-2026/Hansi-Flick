@@ -8,7 +8,9 @@ import {
   Term,
 } from '../models/index.js'
 import {
+  COURSE_TYPES,
   DAYS,
+  DEFAULT_ELECTIVE_GROUPS,
   MAJORS,
   MEETING_FREQUENCIES,
   PUBLICATION_STATUS,
@@ -50,7 +52,34 @@ export function instructorValues(value) {
     fieldError('instructors', 'Enter each instructor only once')
   return names
 }
-export function eligibleGroups(course) {
+// Electives have no fixed semester, so the administrator chooses who may take an
+// elective offering (default: CSEN and DMET semesters 9 and 10). Core courses
+// take their groups from the catalogue.
+export function electiveGroups(value = DEFAULT_ELECTIVE_GROUPS) {
+  if (!Array.isArray(value) || !value.length)
+    fieldError('eligibleGroups', 'Choose at least one major and semester')
+  const groups = value.map((group) => ({ major: group?.major, semester: group?.semester }))
+  if (
+    groups.some(
+      (g) =>
+        ![MAJORS.CSEN, MAJORS.DMET].includes(g.major) ||
+        !Number.isInteger(g.semester) ||
+        g.semester < 1 ||
+        g.semester > 10,
+    )
+  )
+    fieldError('eligibleGroups', 'Choose CSEN or DMET semesters from 1 to 10')
+  const keys = groups.map((g) => `${g.major}:${g.semester}`)
+  if (new Set(keys).size !== keys.length)
+    fieldError('eligibleGroups', 'Choose each major and semester only once')
+  return groups
+}
+const isElective = (course) => course.courseType === COURSE_TYPES.ELECTIVE
+
+export function eligibleGroups(course, requested) {
+  if (isElective(course)) return electiveGroups(requested ?? undefined)
+  if (requested != null)
+    fieldError('eligibleGroups', 'Core courses take their eligible groups from the catalogue')
   const placements = course.curriculum ?? []
   if (
     !placements.length ||
@@ -304,7 +333,7 @@ async function checkScheduleClashes(group, meetings, refs, session) {
   }
 }
 export async function createOffering(body) {
-  objectFields(body, ['course', 'term', 'instructors', 'groups'])
+  objectFields(body, ['course', 'term', 'instructors', 'groups', 'eligibleGroups'])
   id(body.course, 'course')
   id(body.term, 'term')
   const offeringId = await transaction(async (session) => {
@@ -326,7 +355,7 @@ export async function createOffering(body) {
       course: course._id,
       term: body.term,
       instructors: instructorValues(body.instructors),
-      eligibleGroups: eligibleGroups(course),
+      eligibleGroups: eligibleGroups(course, body.eligibleGroups),
       publicationStatus: PUBLICATION_STATUS.DRAFT,
     })
     await checkRooms(body.term, groups, [], session)
@@ -344,10 +373,29 @@ export async function createOffering(body) {
   return getOffering(String(offeringId))
 }
 export async function updateOffering(offeringId, body) {
-  objectFields(body, ['instructors'])
+  objectFields(body, ['instructors', 'eligibleGroups'])
+  if (body.instructors === undefined && body.eligibleGroups === undefined)
+    throw new AppError(400, 'Send instructors or eligible groups to update')
   await transaction(async (session) => {
     const offering = await findOffering(offeringId, session)
-    offering.instructors = instructorValues(body.instructors)
+    if (body.instructors !== undefined) offering.instructors = instructorValues(body.instructors)
+    if (body.eligibleGroups !== undefined) {
+      const course = await findCourse(offering.course, session)
+      if (!isElective(course))
+        fieldError('eligibleGroups', 'Core courses take their eligible groups from the catalogue')
+      const groups = electiveGroups(body.eligibleGroups)
+      // Students already scheduled in it keep their place: groups can be added, not removed.
+      if (await StudentSchedule.exists({ 'entries.offering': offering._id }).session(session)) {
+        const kept = new Set(groups.map((g) => `${g.major}:${g.semester}`))
+        if (offering.eligibleGroups.some((g) => !kept.has(`${g.major}:${g.semester}`)))
+          fieldError(
+            'eligibleGroups',
+            'Students are already scheduled in this offering, so eligible groups can only be added',
+            409,
+          )
+      }
+      offering.eligibleGroups = groups
+    }
     await offering.save({ session })
   })
   return getOffering(offeringId)
@@ -477,7 +525,8 @@ export async function setPublication(offeringId, body) {
         throw new AppError(409, "Can't unpublish: a student schedule uses this offering")
     } else {
       const course = await findCourse(offering.course, session)
-      eligibleGroups(course)
+      if (isElective(course)) electiveGroups(offering.eligibleGroups)
+      else eligibleGroups(course)
       offering.instructors = instructorValues(offering.instructors)
       const groups = await Slot.find({ offering: offering._id }).session(session).lean()
       for (const group of groups) {

@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import {
+  COURSE_TYPES,
   DAYS,
+  DEFAULT_ELECTIVE_GROUPS,
   MAJORS,
   MEETING_FREQUENCIES,
   SLOT_TYPES,
@@ -17,15 +19,28 @@ export const HOURS_FIELD = {
 export const termLabel = (term) => `${SEASON_LABELS[term.season]} ${term.academicYear}`
 export const eligibleLabel = (groups) =>
   groups.map((g) => `${g.major} · Semester ${g.semester}`).join(', ')
+export const isElective = (course) => course?.courseType === COURSE_TYPES.ELECTIVE
+// Eligible groups as form values ("CSEN:9") and back.
+export const groupKeys = (groups) => groups.map((g) => `${g.major}:${g.semester}`)
+export const DEFAULT_ELECTIVE_KEYS = groupKeys(DEFAULT_ELECTIVE_GROUPS)
+export const keysToGroups = (keys) =>
+  keys.map((key) => {
+    const [major, semester] = key.split(':')
+    return { major, semester: Number(semester) }
+  })
+export const eligibleGroupsSchema = z.array(z.string()).min(1, 'Choose at least one semester')
+// Electives are offered to the groups the administrator picks; core courses need
+// fixed catalogue placements.
 export const courseReady = (course) =>
-  course.curriculum?.length > 0 &&
-  course.curriculum.every(
-    (p) =>
-      [MAJORS.CSEN, MAJORS.DMET].includes(p.major) &&
-      Number.isInteger(p.semester) &&
-      p.semester >= 1 &&
-      p.semester <= 10,
-  )
+  isElective(course) ||
+  (course.curriculum?.length > 0 &&
+    course.curriculum.every(
+      (p) =>
+        [MAJORS.CSEN, MAJORS.DMET].includes(p.major) &&
+        Number.isInteger(p.semester) &&
+        p.semester >= 1 &&
+        p.semester <= 10,
+    ))
 export const groupTypes = (course) =>
   Object.entries(HOURS_FIELD)
     .filter(([, field]) => course?.[field] > 0)
@@ -97,6 +112,7 @@ export const instructorsSchema = z
 export const offeringSchema = z.object({
   course: z.string().min(1, 'Choose a course'),
   instructors: instructorsSchema,
+  eligibleGroups: z.array(z.string()),
   groups: z.array(groupSchema).min(1, 'Add at least one group'),
 })
 export function groupDefaults(group) {

@@ -22,7 +22,17 @@ import {
 import api, { getErrorMessage } from '@/lib/api'
 import GroupForm from './GroupForm'
 import { InstructorFields } from './GroupFields'
-import { eligibleLabel, groupTypes, instructorsSchema, termLabel } from './offering-helpers'
+import EligibleGroupsField from './EligibleGroupsField'
+import {
+  eligibleGroupsSchema,
+  eligibleLabel,
+  groupKeys,
+  groupTypes,
+  instructorsSchema,
+  isElective,
+  keysToGroups,
+  termLabel,
+} from './offering-helpers'
 
 export default function OfferingDetailsPage() {
   const { id } = useParams()
@@ -303,18 +313,41 @@ export default function OfferingDetailsPage() {
         <FormDialog
           open
           onOpenChange={setEdit}
-          title="Edit instructors"
-          description="The course, term and curriculum eligibility stay linked to this offering."
-          schema={z.object({ instructors: instructorsSchema })}
-          defaultValues={{ instructors: offering.instructors }}
+          title={isElective(offering.course) ? 'Edit offering' : 'Edit instructors'}
+          description={
+            isElective(offering.course)
+              ? 'Eligible groups can be added; once students are scheduled, groups can no longer be removed.'
+              : 'The course, term and curriculum eligibility stay linked to this offering.'
+          }
+          schema={
+            isElective(offering.course)
+              ? z.object({ instructors: instructorsSchema, eligibleGroups: eligibleGroupsSchema })
+              : z.object({ instructors: instructorsSchema })
+          }
+          defaultValues={
+            isElective(offering.course)
+              ? {
+                  instructors: offering.instructors,
+                  eligibleGroups: groupKeys(offering.eligibleGroups),
+                }
+              : { instructors: offering.instructors }
+          }
           submitLabel="Save changes"
           successMessage="Offering updated"
-          onSubmit={async (values) => {
-            const { data } = await api.patch(`/course-offerings/${id}`, values)
+          onSubmit={async ({ eligibleGroups, ...values }) => {
+            const { data } = await api.patch(`/course-offerings/${id}`, {
+              ...values,
+              ...(eligibleGroups ? { eligibleGroups: keysToGroups(eligibleGroups) } : {}),
+            })
             save(data)
           }}
         >
-          {(form) => <InstructorFields form={form} />}
+          {(form) => (
+            <>
+              <InstructorFields form={form} />
+              {isElective(offering.course) && <EligibleGroupsField form={form} />}
+            </>
+          )}
         </FormDialog>
       )}
       <ConfirmDialog
