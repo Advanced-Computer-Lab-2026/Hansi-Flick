@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   Layers,
   ListChecks,
+  ListOrdered,
   Receipt,
   Repeat,
   ScrollText,
@@ -18,9 +19,10 @@ import {
   Users,
   Wallet,
 } from 'lucide-react'
-import { ROLES } from '@/constants'
+import { ELECTIVE_SEMESTERS, ROLES } from '@/constants'
 import AdvisorsPage from '@/pages/advisors/AdvisorsPage'
 import CataloguePage from '@/pages/catalogue/CataloguePage'
+import ElectivesPage from '@/pages/electives/ElectivesPage'
 import NotificationsPage from '@/pages/notifications/NotificationsPage'
 import OfferingDetailsPage from '@/pages/offerings/OfferingDetailsPage'
 import OfferingsPage from '@/pages/offerings/OfferingsPage'
@@ -59,6 +61,15 @@ export const PAGES = [
     icon: Repeat,
     roles: [NORMAL_STUDENT],
     element: ScheduleSwapPage,
+  },
+  {
+    path: '/electives',
+    title: 'Electives',
+    icon: ListOrdered,
+    roles: [NORMAL_STUDENT],
+    // Only students in semesters 9-10 choose electives; others don't see the link.
+    showFor: (user) => ELECTIVE_SEMESTERS.includes(user.currentSemester),
+    element: ElectivesPage,
   },
   {
     path: '/academic-record',
@@ -212,7 +223,9 @@ export const canOpenPage = (roles, user) =>
 
 // Sidebar and palette entries for the logged-in user.
 export const navPagesFor = (user) =>
-  ROUTED_PAGES.filter((page) => page.nav !== false && canOpenPage(page.roles, user))
+  ROUTED_PAGES.filter(
+    (page) => page.nav !== false && canOpenPage(page.roles, user) && (page.showFor?.(user) ?? true),
+  )
 
 // Where each role lands after logging in.
 export const HOME_BY_ROLE = {
