@@ -301,7 +301,7 @@ class SeatTaken extends Error {}
 
 // Takes one seat in each chosen group and adds the elective to the schedule, all or
 // nothing. A seat is only taken while the group has room (checked by MongoDB).
-async function enrol(schedule, offering, chosen) {
+async function enrol(scheduleId, offering, chosen) {
   await inTransaction(async (session) => {
     for (const slot of chosen) {
       const result = await Slot.updateOne(
@@ -311,13 +311,19 @@ async function enrol(schedule, offering, chosen) {
       )
       if (result.modifiedCount === 0) throw new SeatTaken()
     }
-    const fresh = await StudentSchedule.findById(schedule._id).session(session)
-    fresh.entries.push({
-      course: offering.course._id,
-      offering: offering._id,
-      slots: chosen.map((slot) => slot._id),
-    })
-    await fresh.save({ session })
+    await StudentSchedule.updateOne(
+      { _id: scheduleId },
+      {
+        $push: {
+          entries: {
+            course: offering.course._id,
+            offering: offering._id,
+            slots: chosen.map((slot) => slot._id),
+          },
+        },
+      },
+      { session },
+    )
   })
 }
 
@@ -333,18 +339,55 @@ export async function assignElectives({ term: termId } = {}) {
         p.student && p.student.accountStatus === ACCOUNT_STATUS.ACTIVE && takesElectives(p.student),
     )
     .sort((a, b) => byGpaThenName(a.student, b.student))
+  if (!queue.length) {
+    return {
+      results: [],
+      waiting: [],
+      totals: { assigned: 0, partial: 0, unassigned: 0, waiting: 0 },
+      message: 'No rankings were waiting for assignment',
+    }
+  }
 
-  const results = []
-  const waiting = []
-  for (const preference of queue) {
-    const student = preference.student
-    const schedule = await StudentSchedule.findOne({
-      student: student._id,
+  // Everything the assignment reads, loaded once. Seat counts are kept up to date
+  // in memory as students are placed; the database still guards every seat.
+  const studentIds = queue.map((p) => p.student._id)
+  const [offerings, schedules, passedRecords] = await Promise.all([
+    CourseOffering.find({
+      _id: { $in: queue.flatMap((p) => p.choices) },
+      term: term._id,
+      publicationStatus: PUBLICATION_STATUS.PUBLISHED,
+    })
+      .populate('course', 'code name courseType lectureHours tutorialHours labHours')
+      .lean(),
+    StudentSchedule.find({
+      student: { $in: studentIds },
       term: term._id,
       status: SCHEDULE_STATUS.PROCESSED,
     })
       .populate('entries.course', 'courseType')
       .populate('entries.slots', 'meetings')
+      .lean(),
+    AcademicRecord.find({ student: { $in: studentIds }, status: COURSE_RECORD_STATUS.PASSED })
+      .select('student course')
+      .lean(),
+  ])
+  const electiveOfferings = offerings.filter((o) => o.course.courseType === COURSE_TYPES.ELECTIVE)
+  const offeringById = new Map(electiveOfferings.map((o) => [String(o._id), o]))
+  const slots = await Slot.find({ offering: { $in: electiveOfferings.map((o) => o._id) } }).lean()
+  const slotsOf = (offering) => slots.filter((slot) => slot.offering.equals(offering._id))
+  const scheduleOf = new Map(schedules.map((s) => [String(s.student), s]))
+  const passedBy = new Map()
+  for (const record of passedRecords) {
+    const key = String(record.student)
+    if (!passedBy.has(key)) passedBy.set(key, new Set())
+    passedBy.get(key).add(String(record.course))
+  }
+
+  const results = []
+  const waiting = []
+  for (const preference of queue) {
+    const student = preference.student
+    const schedule = scheduleOf.get(String(student._id))
     if (!schedule) {
       waiting.push({ student: student.fullName, reason: 'has no group yet' })
       continue
@@ -355,37 +398,30 @@ export async function assignElectives({ term: termId } = {}) {
     ).length
     const busy = schedule.entries.flatMap((entry) => entry.slots.flatMap((slot) => slot.meetings))
     const inSchedule = new Set(schedule.entries.map((entry) => String(entry.course._id)))
-    const passed = new Set(
-      (
-        await AcademicRecord.find({ student: student._id, status: COURSE_RECORD_STATUS.PASSED })
-          .select('course')
-          .lean()
-      ).map((record) => String(record.course)),
-    )
+    const passed = passedBy.get(String(student._id)) ?? new Set()
 
     const assigned = []
     for (const choice of preference.choices) {
       if (have + assigned.length >= ELECTIVES_PER_SEMESTER) break
-      const offering = await CourseOffering.findOne({
-        _id: choice,
-        term: term._id,
-        publicationStatus: PUBLICATION_STATUS.PUBLISHED,
-      })
-        .populate('course', 'code name courseType lectureHours tutorialHours labHours')
-        .lean()
-      if (!offering || offering.course.courseType !== COURSE_TYPES.ELECTIVE) continue
+      const offering = offeringById.get(String(choice))
+      if (!offering) continue
       const courseId = String(offering.course._id)
       if (inSchedule.has(courseId) || passed.has(courseId)) continue
 
-      const slots = await Slot.find({ offering: offering._id }).lean()
-      const chosen = chooseGroups(offering.course, slots, busy)
+      const chosen = chooseGroups(offering.course, slotsOf(offering), busy)
       if (!chosen) continue
       try {
-        await enrol(schedule, offering, chosen)
+        await enrol(schedule._id, offering, chosen)
       } catch (error) {
-        if (error instanceof SeatTaken) continue
-        throw error
+        if (!(error instanceof SeatTaken)) throw error
+        // Someone else took the seat meanwhile: refresh the counts and move on.
+        for (const slot of chosen) {
+          const fresh = await Slot.findById(slot._id).select('assignedCount').lean()
+          slot.assignedCount = fresh.assignedCount
+        }
+        continue
       }
+      for (const slot of chosen) slot.assignedCount += 1
       assigned.push(offering)
       inSchedule.add(courseId)
       busy.push(...chosen.flatMap((slot) => slot.meetings))
@@ -400,18 +436,19 @@ export async function assignElectives({ term: termId } = {}) {
           : ELECTIVE_STATUS.UNASSIGNED
     preference.assigned = [...preference.assigned, ...assigned.map((offering) => offering._id)]
     preference.assignedAt = new Date()
-    await preference.save()
-
     const codes = assigned.map((offering) => offering.course.code)
-    await Notification.create({
-      user: student._id,
-      type: NOTIFICATION_TYPES.ELECTIVES_ASSIGNED,
-      title: codes.length ? 'Your electives were assigned' : 'No elective could be assigned',
-      message: codes.length
-        ? `You are taking ${codes.join(' and ')}. They are in your schedule now.`
-        : 'All your ranked electives were full or clashed with your week. Contact the coordinator.',
-      link: codes.length ? '/my-schedule' : '/electives',
-    })
+    await Promise.all([
+      preference.save(),
+      Notification.create({
+        user: student._id,
+        type: NOTIFICATION_TYPES.ELECTIVES_ASSIGNED,
+        title: codes.length ? 'Your electives were assigned' : 'No elective could be assigned',
+        message: codes.length
+          ? `You are taking ${codes.join(' and ')}. They are in your schedule now.`
+          : 'All your ranked electives were full or clashed with your week. Contact the coordinator.',
+        link: codes.length ? '/my-schedule' : '/electives',
+      }),
+    ])
     results.push({ student: student.fullName, status: preference.status, assigned: codes })
   }
 
