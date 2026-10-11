@@ -1,0 +1,55 @@
+import cookieParser from 'cookie-parser'
+import cors from 'cors'
+import express from 'express'
+import env from './config/env.js'
+import { errorHandler, notFound } from './middleware/error-handler.js'
+import advisorsRoutes from './routes/advisors.routes.js'
+import authRoutes from './routes/auth.routes.js'
+import catalogueRoutes from './routes/catalogue.routes.js'
+import devRoutes from './routes/dev.routes.js'
+import notificationsRoutes from './routes/notifications.routes.js'
+import offeringsRoutes from './routes/offerings.routes.js'
+import profileRoutes from './routes/profile.routes.js'
+import schedulesRoutes from './routes/schedules.routes.js'
+import electivesRoutes from './routes/electives.routes.js'
+import studentSelfRoutes from './routes/student-self.routes.js'
+import studentWorkspaceRoutes from './routes/student-workspace.routes.js'
+import studentsRoutes from './routes/students.routes.js'
+import templatesRoutes from './routes/templates.routes.js'
+import termsRoutes from './routes/terms.routes.js'
+import respond from './utils/respond.js'
+
+const app = express()
+
+app.use(express.json())
+app.use(cookieParser())
+// The Vite proxy makes the client same-origin in development; CORS covers
+// anything calling the API directly from the client URL.
+app.use(cors({ origin: env.clientUrl, credentials: true }))
+
+app.get('/api/health', (_req, res) => {
+  respond.success(res, { data: { status: 'ok' }, message: 'Server is running' })
+})
+
+app.use('/api/auth', authRoutes)
+app.use('/api/profile', profileRoutes)
+app.use('/api/notifications', notificationsRoutes)
+app.use('/api/students', studentsRoutes)
+app.use('/api/students', studentWorkspaceRoutes)
+app.use('/api/advisors', advisorsRoutes)
+app.use('/api/me', studentSelfRoutes)
+app.use('/api/terms', termsRoutes)
+app.use('/api/courses', catalogueRoutes)
+app.use('/api/course-offerings', offeringsRoutes)
+app.use('/api/schedule-templates', templatesRoutes)
+app.use('/api/schedules', schedulesRoutes)
+app.use('/api/electives', electivesRoutes)
+
+if (env.isDevelopment) {
+  app.use('/api/dev', devRoutes)
+}
+
+app.use('/api', notFound)
+app.use(errorHandler)
+
+export default app

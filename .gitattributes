@@ -1,0 +1,6 @@
+# Keep LF line endings on every OS so Prettier doesn't flag whole files on Windows.
+* text=auto eol=lf
+*.pdf binary
+*.xlsx binary
+*.png binary
+*.svg text
