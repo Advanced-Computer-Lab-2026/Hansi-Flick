@@ -16,6 +16,7 @@ import {
 import { PUBLICATION_STATUS, PUBLICATION_STATUS_LABELS } from '@/constants'
 import api, { getErrorMessage } from '@/lib/api'
 import AssignStudentsDialog from './AssignStudentsDialog'
+import ElectivesDialog from './ElectivesDialog'
 import TemplateDetailsDialog from './TemplateDetailsDialog'
 import TemplateFormSheet from './TemplateFormSheet'
 import { TEMPLATE_MAJORS } from './template-helpers'
@@ -83,6 +84,7 @@ export default function ScheduleTemplatesPage() {
   const [detailsLoaded, setDetailsLoaded] = useState({ id: null, data: null })
   const [detailsReload, setDetailsReload] = useState(0)
   const [assignOpen, setAssignOpen] = useState(false)
+  const [electivesOpen, setElectivesOpen] = useState(false)
 
   const term = chosenTerm || options?.currentTerm || ''
   const termLabel = options?.terms.find((t) => t._id === term)?.label ?? 'this term'
@@ -180,11 +182,22 @@ export default function ScheduleTemplatesPage() {
           <span>Standard weekly schedules for normal students, by major, semester and group</span>
         }
         actions={
-          <Button onClick={openCreate} disabled={!options}>
-            <Plus data-icon="inline-start" aria-hidden="true" />
-            Create template
-          </Button>
+          <>
+            <Button variant="outline" onClick={() => setElectivesOpen(true)} disabled={!term}>
+              Electives
+            </Button>
+            <Button onClick={openCreate} disabled={!options}>
+              <Plus data-icon="inline-start" aria-hidden="true" />
+              Create template
+            </Button>
+          </>
         }
+      />
+      <ElectivesDialog
+        open={electivesOpen}
+        onOpenChange={setElectivesOpen}
+        term={term}
+        termLabel={termLabel}
       />
 
       <div className="flex items-center gap-3">
