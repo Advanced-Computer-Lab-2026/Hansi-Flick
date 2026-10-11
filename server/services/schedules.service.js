@@ -1,5 +1,6 @@
 import mongoose from 'mongoose'
 import {
+  COURSE_TYPES,
   PUBLICATION_STATUS,
   ROLES,
   SCHEDULE_STATUS,
@@ -40,7 +41,10 @@ export const termSummary = (term) => ({
 
 export function loadSchedule(studentId, termId) {
   return StudentSchedule.findOne({ student: studentId, term: termId })
-    .populate('entries.course', 'code name creditHours lectureHours tutorialHours labHours')
+    .populate(
+      'entries.course',
+      'code name creditHours courseType lectureHours tutorialHours labHours',
+    )
     .populate('entries.offering', 'instructors')
     .populate('entries.slots', 'slotType groupNumber lectureGroup meetings')
     .populate('template', 'studyGroup')
@@ -113,9 +117,16 @@ const courseCodeSet = (entries) =>
     .sort()
     .join('|')
 
+const isElective = (entry) => entry.course.courseType === COURSE_TYPES.ELECTIVE
+
 // Published standard groups in the same term whose course codes exactly match the
 // student's processed schedule (nothing extra, nothing missing), each with its
 // complete weekly schedule. The student's own group is left out.
+//
+// Electives are each student's own, and swapping students must have the same ones.
+// So for a student with electives, a group matches on its shared courses and is
+// shown only if one of its students has exactly the same electives; its week then
+// includes those electives as that student takes them.
 export async function getSwapGroups(user, { term: termId } = {}) {
   const term = await resolveTerm(termId)
   const schedule = await loadSchedule(user._id, term._id)
@@ -128,21 +139,47 @@ export async function getSwapGroups(user, { term: termId } = {}) {
     status: PUBLICATION_STATUS.PUBLISHED,
     ...(schedule.template && { _id: { $ne: schedule.template._id } }),
   })
-    .populate('entries.course', 'code name creditHours lectureHours tutorialHours labHours')
+    .populate(
+      'entries.course',
+      'code name creditHours courseType lectureHours tutorialHours labHours',
+    )
     .populate('entries.offering', 'instructors')
     .populate('entries.slots', 'slotType groupNumber lectureGroup meetings')
     .sort({ studyGroup: 1 })
     .lean()
 
-  const mine = courseCodeSet(schedule.entries)
-  const groups = templates
-    .filter((template) => courseCodeSet(template.entries) === mine)
-    .map((template) => ({
+  const shared = schedule.entries.filter((entry) => !isElective(entry))
+  const myElectives = courseCodeSet(schedule.entries.filter(isElective))
+  const matching = templates.filter(
+    (template) => courseCodeSet(template.entries) === courseCodeSet(shared),
+  )
+
+  const groups = []
+  for (const template of matching) {
+    let entries = template.entries
+    if (myElectives) {
+      const others = await StudentSchedule.find({
+        template: template._id,
+        status: SCHEDULE_STATUS.PROCESSED,
+        student: { $ne: user._id },
+      })
+        .populate('entries.course', 'code name creditHours courseType')
+        .populate('entries.offering', 'instructors')
+        .populate('entries.slots', 'slotType groupNumber lectureGroup meetings')
+        .lean()
+      const partner = others.find(
+        (other) => courseCodeSet(other.entries.filter(isElective)) === myElectives,
+      )
+      if (!partner) continue
+      entries = [...template.entries, ...partner.entries.filter(isElective)]
+    }
+    groups.push({
       templateId: template._id,
       major: template.major,
       semester: template.semester,
-      ...formatSchedule({ ...template, template: { studyGroup: template.studyGroup } }),
-    }))
+      ...formatSchedule({ ...template, entries, template: { studyGroup: template.studyGroup } }),
+    })
+  }
 
   return { term: termSummary(term), eligible: true, current: formatSchedule(schedule), groups }
 }
