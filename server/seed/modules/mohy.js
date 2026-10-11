@@ -20,7 +20,9 @@ import seedAcademicHistory from './mohy-academic-history.js'
 // Add only what your pages need that base doesn't already provide.
 export default async function seed(base) {
   // Req 54–56 examples need base's catalogue and terms, so they run only in the full seed.
-  if (base) {
+  // They are test fixtures for the Postman collections ("Req 55 ... fixture", a test
+  // course CSEN 956), so the evaluation database (npm run seed:eval) leaves them out.
+  if (base && !process.argv.includes('--eval')) {
     await seedAcademicHistory(base)
     await seedTranscriptFixtures()
   }
