@@ -6,6 +6,7 @@ import {
   COURSE_RECORD_STATUS,
   COURSE_TYPES,
   DAYS,
+  DEFAULT_ELECTIVE_GROUPS,
   EMAIL_DOMAINS,
   GRADE_SCALE,
   MAJORS,
@@ -26,6 +27,7 @@ import {
   AcademicRecord,
   Course,
   CourseOffering,
+  ElectivePreference,
   Notification,
   Preference,
   ScheduleTemplate,
@@ -216,6 +218,19 @@ const NORMAL_STUDENTS = [
   ['Mostafa Gamal', '58-23210', DMET, 5],
 ]
 
+// CSEN semester 9 normal students: [name, ID, study group, GPA, ranked electives].
+// CSEN 911 Machine Learning, CSEN 913 Cloud Computing, CSEN 914 Distributed
+// Systems, DMET 913 Human-Computer Interaction. Null: hasn't ranked yet.
+const ELECTIVE_STUDENTS = [
+  ['Nadine Samir', '58-30011', 1, 1.2, ['DMET 913', 'CSEN 911', 'CSEN 913']],
+  ['Hana Mostafa', '58-30024', 1, 1.5, ['CSEN 911', 'CSEN 913']],
+  ['Karim Adel', '58-30037', 1, 2.1, ['DMET 913', 'CSEN 911', 'CSEN 914']],
+  ['Salma Fawzy', '58-30042', 2, 2.4, ['DMET 913', 'CSEN 911', 'CSEN 914', 'CSEN 913']],
+  ['Youssef Hany', '58-30055', 2, 2.4, ['CSEN 911', 'CSEN 913']],
+  ['Mai Tamer', '58-30068', 2, 3.0, ['CSEN 914', 'CSEN 913', 'CSEN 911']],
+  ['Omar Sherif', '58-30071', 1, 2.7, null],
+]
+
 async function seedUsers() {
   const passwordHash = await bcrypt.hash(SEED_PASSWORD, 10)
   const staff = (role, fullName) => ({
@@ -389,9 +404,22 @@ const evenWeeks = (day, slotNumber) => [
 //   DMET semester 7: lecture group 3 -> groups 5-6, lecture group 4 -> groups 7-8
 // Every group's week is clash-free, and each pair of every-other-week lectures at
 // the same time alternates (odd and even weeks). Everyone has Thursday off.
-const L = (group, meetings) => [LECTURE, group, null, meetings]
-const T = (group, lectureGroup, meetings) => [TUTORIAL, group, lectureGroup, meetings]
-const P = (group, lectureGroup, meetings) => [LAB, group, lectureGroup, meetings]
+// An optional last argument overrides the group's capacity (default CAPACITY).
+const L = (group, meetings, capacity) => [LECTURE, group, null, meetings, capacity]
+const T = (group, lectureGroup, meetings, capacity) => [
+  TUTORIAL,
+  group,
+  lectureGroup,
+  meetings,
+  capacity,
+]
+const P = (group, lectureGroup, meetings, capacity) => [
+  LAB,
+  group,
+  lectureGroup,
+  meetings,
+  capacity,
+]
 
 const WINTER_SLOTS = {
   // 3 lecture hours, 2 tutorial; both majors (DMET in lecture groups 3-4)
@@ -485,6 +513,27 @@ const WINTER_SLOTS = {
   ],
 }
 
+// CSEN semester 9: lecture group 1 with groups 1-2 (DMET 901 is shared with DMET).
+// Thursday stays off, and Saturday 11:45 onwards is left free for electives.
+const WINTER_SEMESTER_9_SLOTS = {
+  'CSEN 901': [L(1, [weekly(SAT, 1)]), T(1, 1, [weekly(TUE, 1)]), T(2, 1, [weekly(TUE, 2)])],
+  'DMET 901': [L(1, [weekly(SAT, 2)]), T(1, 1, [weekly(WED, 1)]), T(2, 1, [weekly(WED, 2)])],
+  'CSEN 903': [
+    P(1, 1, [weekly(SUN, 1), weekly(SUN, 2)]),
+    P(2, 1, [weekly(MON, 1), weekly(MON, 2)]),
+  ],
+}
+
+// Published electives for semesters 9-10, each with its own groups. Distributed
+// Systems' lecture is at Machine Learning tutorial 1's time, and Human-Computer
+// Interaction has 1 seat, so the assignment shows "full" and "clashes" fallbacks.
+const WINTER_ELECTIVES = {
+  'CSEN 911': [L(1, [weekly(SAT, 3)], 60), T(1, 1, [weekly(SUN, 3)]), T(2, 1, [weekly(MON, 3)])],
+  'CSEN 913': [L(1, [weekly(SAT, 4)]), T(1, 1, [weekly(TUE, 3)]), T(2, 1, [weekly(WED, 3)])],
+  'CSEN 914': [L(1, [weekly(SUN, 3)], 60), T(1, 1, [weekly(WED, 4)])],
+  'DMET 913': [L(1, [weekly(SAT, 5)], 1), T(1, 1, [weekly(TUE, 4)], 1)],
+}
+
 // Unpublished winter offerings, complete so they can be published (reqs 26, 27).
 const WINTER_DRAFT_SLOTS = {
   'CSEN 501': [L(1, [weekly(THU, 1)]), T(1, 1, [weekly(THU, 2)]), P(1, 1, [weekly(THU, 5)])],
@@ -519,14 +568,18 @@ async function seedOfferings(terms, courses) {
       course: course._id,
       term: term._id,
       instructors: [pick(INSTRUCTORS)],
-      eligibleGroups: course.curriculum
-        .filter((placement) => placement.semester)
-        .map(({ major, semester }) => ({ major, semester })),
+      // Electives have no fixed semester: open to CSEN and DMET semesters 9-10.
+      eligibleGroups:
+        course.courseType === COURSE_TYPES.ELECTIVE
+          ? DEFAULT_ELECTIVE_GROUPS.map((group) => ({ ...group }))
+          : course.curriculum
+              .filter((placement) => placement.semester)
+              .map(({ major, semester }) => ({ major, semester })),
       publicationStatus,
       publishedAt:
         publicationStatus === PUBLICATION_STATUS.PUBLISHED ? date(term.termStart) : undefined,
     })
-    const toSlot = ([slotType, groupNumber, lectureGroup, meetingRows]) => ({
+    const toSlot = ([slotType, groupNumber, lectureGroup, meetingRows, capacity]) => ({
       offering: offering._id,
       term: term._id,
       slotType,
@@ -540,7 +593,7 @@ async function seedOfferings(terms, courses) {
         frequency,
         weeks,
       })),
-      maxCapacity: CAPACITY[slotType],
+      maxCapacity: capacity ?? CAPACITY[slotType],
     })
     // Lecture groups first: tutorials and labs are checked against theirs.
     const lectures = await Slot.create(layout.filter(([type]) => type === LECTURE).map(toSlot))
@@ -559,10 +612,19 @@ async function seedOfferings(terms, courses) {
       ]),
     ).then(Object.fromEntries)
 
-  const winter = await createAll(terms.current, WINTER_SLOTS, PUBLICATION_STATUS.PUBLISHED)
+  const winter = await createAll(
+    terms.current,
+    { ...WINTER_SLOTS, ...WINTER_SEMESTER_9_SLOTS },
+    PUBLICATION_STATUS.PUBLISHED,
+  )
+  const winterElectives = await createAll(
+    terms.current,
+    WINTER_ELECTIVES,
+    PUBLICATION_STATUS.PUBLISHED,
+  )
   const winterDrafts = await createAll(terms.current, WINTER_DRAFT_SLOTS, PUBLICATION_STATUS.DRAFT)
   const spring = await createAll(terms.previous, SPRING_SLOTS, PUBLICATION_STATUS.PUBLISHED)
-  return { winter, winterDrafts, spring }
+  return { winter, winterElectives, winterDrafts, spring }
 }
 
 // A course entry for study group `group` in a winter offering: tutorial and lab
@@ -663,10 +725,16 @@ export async function seedBase() {
     ['CSEN 701', 'DMET 502', 'CSEN 703', 'CSEN 702', 'CSEN 704'].map((code) => entry(code, g))
   const dmetGroup = (g) =>
     ['CSEN 701', 'DMET 702', 'DMET 703', 'DMET 704', 'DMET 706'].map((code) => entry(code, g))
-  const template = (major, studyGroup, entries, status = PUBLICATION_STATUS.PUBLISHED) => ({
+  const template = (
+    major,
+    studyGroup,
+    entries,
+    status = PUBLICATION_STATUS.PUBLISHED,
+    semester = 7,
+  ) => ({
     term: terms.current._id,
     major,
-    semester: 7,
+    semester,
     studyGroup,
     entries,
     status,
@@ -701,6 +769,62 @@ export async function seedBase() {
         processedBy: coordinator._id,
       }
     }),
+  )
+
+  // Semester 9 electives: CSEN groups 1-2, their students with fixed GPAs, and
+  // their ranked electives, left waiting so the coordinator can run the assignment.
+  // By GPA (then name), it gives Nadine HCI and ML, Hana ML and Cloud, Karim only ML
+  // (HCI is full and Distributed clashes with his ML tutorial), Salma ML and Cloud
+  // (after the same two fallbacks), Youssef ML and Cloud, and Mai Distributed and
+  // Cloud. Omar hasn't ranked yet. Group 1 then has a swap partner for Salma and
+  // Youssef (Hana, same electives) but not for Mai.
+  const semester9Group = (g) => ['CSEN 901', 'DMET 901', 'CSEN 903'].map((code) => entry(code, g))
+  const semester9Templates = await ScheduleTemplate.create([
+    template(CSEN, 1, semester9Group(1), PUBLICATION_STATUS.PUBLISHED, 9),
+    template(CSEN, 2, semester9Group(2), PUBLICATION_STATUS.PUBLISHED, 9),
+  ])
+  const electiveStudents = await User.create(
+    ELECTIVE_STUDENTS.map(([fullName, studentId, studyGroup, gpa]) => ({
+      fullName,
+      email: toEmail(fullName, EMAIL_DOMAINS.STUDENT),
+      passwordHash: normalStudents[0].passwordHash,
+      role: ROLES.NORMAL_STUDENT,
+      studentId,
+      major: CSEN,
+      currentSemester: 9,
+      studyGroup,
+      gpa,
+      completedHours: 220,
+    })),
+  )
+  await StudentSchedule.create(
+    electiveStudents.map((student) => {
+      const groupTemplate = semester9Templates.find((t) => t.studyGroup === student.studyGroup)
+      return {
+        student: student._id,
+        term: terms.current._id,
+        template: groupTemplate._id,
+        entries: groupTemplate.entries.map((e) => e.toObject()),
+        status: SCHEDULE_STATUS.PROCESSED,
+        createdBy: coordinator._id,
+        processedAt: date('2026-09-15'),
+        processedBy: coordinator._id,
+      }
+    }),
+  )
+  const electiveOffering = (code) => offerings.winterElectives[code].offering._id
+  await ElectivePreference.create(
+    ELECTIVE_STUDENTS.flatMap(([, , , , ranking], index) =>
+      ranking
+        ? [
+            {
+              student: electiveStudents[index]._id,
+              term: terms.current._id,
+              choices: ranking.map(electiveOffering),
+            },
+          ]
+        : [],
+    ),
   )
 
   // Advising students in semester 7 cover each schedule state (reqs 31, 80-82).

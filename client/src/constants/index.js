@@ -202,6 +202,25 @@ export const SCHEDULE_STATUS = Object.freeze({
 })
 
 // Scheduling-preference categories the student ranks by priority (req 57).
+// Electives: the curriculum has Elective I and II in semesters 9 and 10, so a
+// student in those semesters takes 2 electives. Normal students rank the
+// published electives; the coordinator's assignment gives each student 2 of
+// their choices (by GPA, then name), skipping full or clashing ones.
+export const ELECTIVE_SEMESTERS = Object.freeze([9, 10])
+export const ELECTIVES_PER_SEMESTER = 2
+
+// Who an elective offering is open to unless the administrator changes it.
+export const DEFAULT_ELECTIVE_GROUPS = Object.freeze(
+  ['CSEN', 'DMET'].flatMap((major) => ELECTIVE_SEMESTERS.map((semester) => ({ major, semester }))),
+)
+
+export const ELECTIVE_STATUS = Object.freeze({
+  PENDING: 'pending',
+  ASSIGNED: 'assigned',
+  PARTIAL: 'partial',
+  UNASSIGNED: 'unassigned',
+})
+
 export const PREFERENCE_CATEGORIES = Object.freeze({
   PREFERRED_DAYS: 'preferredDays',
   AVOIDED_DAYS: 'avoidedDays',
@@ -248,6 +267,7 @@ export const ADVISING_REASONS = Object.freeze({
 // Covers every event in reqs 5, 117, 119, 120 and 121, so Sprint 2 adds no new types.
 export const NOTIFICATION_TYPES = Object.freeze({
   GENERAL: 'general',
+  ELECTIVES_ASSIGNED: 'electivesAssigned',
   // Students (req 117)
   SWAP_OPENED: 'swapOpened',
   SWAP_COMPLETED: 'swapCompleted',
@@ -338,6 +358,13 @@ export const SLOT_TYPE_LABELS = Object.freeze({
   [SLOT_TYPES.LECTURE]: 'Lecture',
   [SLOT_TYPES.TUTORIAL]: 'Tutorial',
   [SLOT_TYPES.LAB]: 'Lab',
+})
+
+export const ELECTIVE_STATUS_LABELS = Object.freeze({
+  [ELECTIVE_STATUS.PENDING]: 'Waiting for assignment',
+  [ELECTIVE_STATUS.ASSIGNED]: 'Both electives assigned',
+  [ELECTIVE_STATUS.PARTIAL]: 'One elective assigned',
+  [ELECTIVE_STATUS.UNASSIGNED]: 'No elective could be assigned',
 })
 
 export const MEETING_FREQUENCY_LABELS = Object.freeze({

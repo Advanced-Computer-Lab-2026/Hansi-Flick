@@ -1,0 +1,488 @@
+{
+  "info": {
+    "name": "Goda - Electives: ranking and assignment",
+    "description": "Run with the API on port 5001 right after `npm run seed`: it runs the elective assignment, which changes the data (`npm run seed` resets it).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "ml",
+      "value": ""
+    },
+    {
+      "key": "cloud",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Semester 7 student: not eligible",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"farida.ashraf@student.guc.edu.eg\",\"password\":\"Password123\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('Logged in', () => pm.response.to.have.status(200))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Electives for a semester 7 student",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/electives/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  const { data } = pm.response.json()",
+              "  pm.test('Not eligible, with the reason', () => {",
+              "    pm.expect(data.eligible).to.eql(false)",
+              "    pm.expect(data.reason).to.include('semesters 9 and 10')",
+              "  })",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as a semester 9 student (Youssef)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"youssef.hany@student.guc.edu.eg\",\"password\":\"Password123\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('Logged in', () => pm.response.to.have.status(200))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Electives open to Youssef and his ranking",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/electives/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  const { data } = pm.response.json()",
+              "  pm.test('4 electives with seats, ranking in order', () => {",
+              "    pm.expect(data.eligible).to.eql(true)",
+              "    pm.expect(data.electives).to.have.length(4)",
+              "    pm.expect(data.preference.choices.map((c) => c.course.code)).to.eql(['CSEN 911', 'CSEN 913'])",
+              "  })",
+              "  pm.collectionVariables.set('ml', data.electives.find((e) => e.course.code === 'CSEN 911')._id)",
+              "  pm.collectionVariables.set('cloud', data.electives.find((e) => e.course.code === 'CSEN 913')._id)",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ranking only 1 elective is refused",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/electives/me",
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"choices\": [\"{{ml}}\"] }",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('400: at least 2', () => {",
+              "    pm.response.to.have.status(400)",
+              "    pm.expect(pm.response.json().message).to.include('at least 2')",
+              "  })",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Save the ranking again",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/electives/me",
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"choices\": [\"{{ml}}\", \"{{cloud}}\"] }",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('Saved', () => pm.response.to.have.status(200))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Students cannot run the assignment",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/electives/assign",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('403', () => pm.response.to.have.status(403))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as the coordinator",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/coordinator"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('Logged in', () => pm.response.to.have.status(200))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Electives overview",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/electives/overview"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  const { data } = pm.response.json()",
+              "  pm.test('7 students, 6 ranked and waiting', () => {",
+              "    pm.expect(data.totals.students).to.eql(7)",
+              "    pm.expect(data.totals.pending).to.eql(6)",
+              "  })",
+              "  pm.test('In assignment order: GPA, then name', () => {",
+              "    pm.expect(data.rows[0].student.fullName).to.eql('Nadine Samir')",
+              "  })",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Assign electives",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/electives/assign"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  const { data } = pm.response.json()",
+              "  const got = Object.fromEntries(data.results.map((r) => [r.student, r.assigned.join('+')]))",
+              "  pm.test('By GPA with fallbacks (full, clash)', () => {",
+              "    pm.expect(got['Nadine Samir']).to.eql('DMET 913+CSEN 911')",
+              "    pm.expect(got['Karim Adel']).to.eql('CSEN 911')",
+              "    pm.expect(got['Salma Fawzy']).to.eql('CSEN 911+CSEN 913')",
+              "    pm.expect(got['Mai Tamer']).to.eql('CSEN 914+CSEN 913')",
+              "  })",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Running it again changes nothing",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/electives/assign",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('Nothing waiting', () => pm.expect(pm.response.json().message).to.include('No rankings were waiting'))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as Youssef again",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"youssef.hany@student.guc.edu.eg\",\"password\":\"Password123\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('Logged in', () => pm.response.to.have.status(200))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Youssef's schedule has his electives",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/schedules/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  const { schedule } = pm.response.json().data",
+              "  pm.test('ML and Cloud added', () => {",
+              "    const codes = schedule.entries.map((e) => e.course.code)",
+              "    pm.expect(codes).to.include.members(['CSEN 911', 'CSEN 913'])",
+              "    pm.expect(schedule.totalCreditHours).to.eql(20)",
+              "  })",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "The ranking is final now",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/electives/me",
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"choices\": [\"{{ml}}\", \"{{cloud}}\"] }",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('409', () => pm.response.to.have.status(409))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Swap groups need the same electives (req 34)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/schedules/me/swap-groups"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  const { groups } = pm.response.json().data",
+              "  pm.test('Group 1 shown (Hana has ML and Cloud), with those electives', () => {",
+              "    const g1 = groups.find((g) => g.studyGroup === 1)",
+              "    pm.expect(g1).to.exist",
+              "    pm.expect(g1.entries.map((e) => e.course.code)).to.include.members(['CSEN 911', 'CSEN 913'])",
+              "  })",
+              "}"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

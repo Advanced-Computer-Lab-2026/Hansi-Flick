@@ -9,6 +9,7 @@
 export { default as AcademicRecord } from './academic-record.model.js'
 export { default as Course } from './course.model.js'
 export { default as CourseOffering } from './course-offering.model.js'
+export { default as ElectivePreference } from './elective-preference.model.js'
 export { default as Notification } from './notification.model.js'
 export { default as Otp } from './otp.model.js'
 export { default as Preference } from './preference.model.js'

@@ -13,6 +13,7 @@ import {
   meetingsClash,
 } from '../constants/index.js'
 import {
+  Course,
   CourseOffering,
   ScheduleTemplate,
   Slot,
@@ -128,6 +129,14 @@ export async function resolveEntries(
     }
     if (seenCourses.has(code)) throw new AppError(400, `${code} is added more than once`)
     seenCourses.add(code)
+    // Students choose their own electives, so a group's standard schedule holds only
+    // its shared courses.
+    if (studyGroup != null && offering.course.courseType === COURSE_TYPES.ELECTIVE) {
+      throw new AppError(
+        400,
+        `${code} is an elective. Students choose their own electives, so standard schedules hold only shared courses`,
+      )
+    }
 
     const entrySlots = [...new Set(entry.slots.map(String))].map((slotId) => {
       const slot = slotById.get(slotId)
@@ -269,6 +278,7 @@ export async function getEligibleOfferings({ term, major, semester }) {
     .lean()
 
   return offerings
+    .filter((offering) => offering.course.courseType !== COURSE_TYPES.ELECTIVE)
     .map((offering) => ({
       _id: offering._id,
       course: offering.course,
@@ -408,6 +418,49 @@ async function inTransaction(work) {
   }
 }
 
+// A student's own electives in their schedule. They aren't part of the group's
+// template, so they stay when the student moves group or the template changes.
+async function electiveEntriesOf(schedule) {
+  const courseIds = schedule.entries.map((entry) => entry.course)
+  const electives = await Course.find({
+    _id: { $in: courseIds },
+    courseType: COURSE_TYPES.ELECTIVE,
+  })
+    .select('_id')
+    .lean()
+  const isElective = new Set(electives.map((course) => String(course._id)))
+  return schedule.entries
+    .filter((entry) => isElective.has(String(entry.course)))
+    .map((entry) => (entry.toObject ? entry.toObject() : entry))
+}
+
+// A student's electives must still fit around the group's (new) shared courses.
+async function assertElectivesFit(student, groupSlotIds, electives) {
+  if (!electives.length) return
+  const slots = await Slot.find({
+    _id: { $in: [...groupSlotIds, ...slotIdsOf(electives)] },
+  })
+    .populate({ path: 'offering', select: 'course', populate: { path: 'course', select: 'code' } })
+    .lean()
+  const byId = new Map(slots.map((slot) => [String(slot._id), slot]))
+  const electiveIds = new Set(slotIdsOf(electives))
+  const meetingsOf = (ids) =>
+    ids.flatMap((id) => {
+      const slot = byId.get(id)
+      return slot ? slot.meetings.map((meeting) => ({ slot, meeting })) : []
+    })
+  const group = meetingsOf(groupSlotIds.filter((id) => !electiveIds.has(id)))
+  for (const own of meetingsOf([...electiveIds])) {
+    const clash = group.find((other) => meetingsClash(own.meeting, other.meeting))
+    if (clash) {
+      throw new AppError(
+        409,
+        `${student.fullName}'s elective ${describeMeeting(own.slot.offering.course.code, own.slot, own.meeting)} clashes with ${describeMeeting(clash.slot.offering.course.code, clash.slot, clash.meeting)}`,
+      )
+    }
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Create (req 28)
 // ---------------------------------------------------------------------------
@@ -468,12 +521,23 @@ export async function updateTemplate(id, input, coordinator) {
   const changes = new Map()
   for (let i = 0; i < assigned; i += 1) addSeatChanges(changes, { from: before, to: after })
 
+  // Students keep their own electives, which must still fit the new times.
+  const electivesOf = new Map()
+  for (const schedule of schedules) {
+    const electives = await electiveEntriesOf(schedule)
+    if (electives.length) {
+      const student = await User.findById(schedule.student).select('fullName').lean()
+      await assertElectivesFit(student, after, electives)
+    }
+    electivesOf.set(String(schedule._id), electives)
+  }
+
   await inTransaction(async (session) => {
     await applySeatChanges(changes, session)
     template.set({ ...fields, term: template.term, entries })
     await template.save({ session })
     for (const schedule of schedules) {
-      schedule.entries = entries
+      schedule.entries = [...entries, ...electivesOf.get(String(schedule._id))]
       schedule.version += 1
       schedule.processedAt = new Date()
       schedule.processedBy = coordinator._id
@@ -561,9 +625,17 @@ export async function assignStudents(id, { studentIds } = {}, coordinator) {
 
   const newSlots = slotIdsOf(template.entries)
   const changes = new Map()
+  // Students keep their own electives (seats unchanged), which must fit the new group.
+  const electivesOf = new Map()
   for (const student of moving) {
     const existing = scheduleOf.get(String(student._id))
-    addSeatChanges(changes, { from: existing ? slotIdsOf(existing.entries) : [], to: newSlots })
+    const electives = existing ? await electiveEntriesOf(existing) : []
+    await assertElectivesFit(student, newSlots, electives)
+    electivesOf.set(String(student._id), electives)
+    addSeatChanges(changes, {
+      from: existing ? slotIdsOf(existing.entries) : [],
+      to: [...newSlots, ...slotIdsOf(electives)],
+    })
   }
 
   const now = new Date()
@@ -573,7 +645,10 @@ export async function assignStudents(id, { studentIds } = {}, coordinator) {
       const existing = scheduleOf.get(String(student._id))
       const fromTemplate = {
         template: template._id,
-        entries: template.entries.map((entry) => entry.toObject()),
+        entries: [
+          ...template.entries.map((entry) => entry.toObject()),
+          ...electivesOf.get(String(student._id)),
+        ],
         status: SCHEDULE_STATUS.PROCESSED,
         processedAt: now,
         processedBy: coordinator._id,
