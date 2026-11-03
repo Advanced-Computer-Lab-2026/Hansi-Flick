@@ -12,11 +12,13 @@ to the authenticated user on the server; changing a client ID does not grant acc
 - `GET /api/students/:id/transcript-years` returns `{ student, years, issues }`.
 - `GET /api/students/:id/transcripts?academicYear=2025%2F2026` returns
   `{ student, academicYear, records, issues }`. `:id` may be `me`.
-- AcademicRecord is the only available attendance/history source. Years are
-  distinct recorded years for that student, newest first; configured terms are
-  not used. Corrupt nonconsecutive years are reported as data issues, not offered
+- AcademicRecord is the attendance/history source. Years include distinct recorded
+  years and the current term's academic year, newest first, so an ungraded current
+  year can still be displayed. Corrupt nonconsecutive years are reported as data issues, not offered
   as selectable years. A valid year without records returns an empty list with
   that exact year and never falls back to another year.
+- All five exam-period tables remain visible, including empty periods, with no
+  invented grades, a GPA placeholder and zero hours when there are no records.
 - Every AcademicRecord remains a separate attempt, including failed attempts
   followed by passing makeup results. The five existing season constants define
   display order. Null grades display as “Not graded”; exact GRADE_SCALE matches

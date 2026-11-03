@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import DataTable from '@/components/DataTable'
+import StudentId from '@/components/StudentId'
 import PageHeader from '@/components/PageHeader'
 import StatusBadge from '@/components/StatusBadge'
+import { Button } from '@/components/ui/button'
 import {
   ACADEMIC_STANDING,
   ACADEMIC_STANDING_LABELS,
@@ -39,6 +41,7 @@ export default function AdvisingStudentsPage() {
   const { user } = useAuth()
   const [students, setStudents] = useState([])
   const [loading, setLoading] = useState(true)
+  const [scope, setScope] = useState('mine')
 
   const loadStudents = useCallback(async () => {
     setLoading(true)
@@ -63,19 +66,22 @@ export default function AdvisingStudentsPage() {
     const options = new Map()
     if (userId) options.set(userId, 'My assigned students')
     for (const student of students) {
-      if (student.assignedAdvisor) {
+      if (student.assignedAdvisor && student.assignedAdvisor._id !== userId) {
         options.set(student.assignedAdvisor._id, student.assignedAdvisor.fullName)
       }
     }
     return [...options].map(([value, label]) => ({ value, label }))
   }, [students, userId])
 
+  const myStudents = students.filter((student) => student.assignedAdvisor?._id === userId)
+  const visibleStudents = scope === 'mine' ? myStudents : students
+
   const columns = useMemo(
     () => [
       {
         accessorKey: 'studentId',
         header: 'Student ID',
-        cell: ({ getValue }) => <span className="font-mono">{getValue()}</span>,
+        cell: ({ getValue }) => <StudentId studentId={getValue()} />,
       },
       {
         // Name and GUC email, so the search box finds either (reqs 7, 51); the name
@@ -189,18 +195,45 @@ export default function AdvisingStudentsPage() {
 
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader title="Advising students" meta={`${students.length} assigned students`} />
+      <PageHeader
+        title="Advising students"
+        meta={`${myStudents.length} assigned to me · ${students.length} total advising students`}
+      />
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Student list scope">
+        <Button
+          variant={scope === 'mine' ? 'default' : 'outline'}
+          aria-pressed={scope === 'mine'}
+          onClick={() => setScope('mine')}
+        >
+          My students ({myStudents.length})
+        </Button>
+        <Button
+          variant={scope === 'all' ? 'default' : 'outline'}
+          aria-pressed={scope === 'all'}
+          onClick={() => setScope('all')}
+        >
+          All advising students ({students.length})
+        </Button>
+      </div>
       <DataTable
+        key={`${userId}:${scope}`}
         columns={columns}
-        data={students}
+        data={visibleStudents}
         loading={loading}
-        filters={filters}
+        filters={
+          scope === 'mine'
+            ? filters.filter((filter) => filter.column !== 'assignedAdvisor')
+            : filters
+        }
         searchPlaceholder="Search by ID, name or email"
         onRowClick={(student) => navigate(`/students/${student._id}`)}
         initialSorting={[{ id: 'fullName', desc: false }]}
         emptyState={{
-          title: 'No advising students found',
-          description: 'Students assigned to you will appear here after the seed data is loaded.',
+          title: scope === 'mine' ? 'No students assigned to you' : 'No advising students found',
+          description:
+            scope === 'mine'
+              ? 'Choose All advising students to view students assigned to other advisors.'
+              : 'Advising students will appear here once they are added.',
         }}
       />
     </div>

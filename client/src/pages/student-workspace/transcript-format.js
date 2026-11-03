@@ -81,17 +81,15 @@ export function transcriptSections(transcript) {
       ...transcript.records.map((record) => record.season),
     ]),
   ]
-  return seasons
-    .map((season) => {
-      const records = transcript.records.filter((record) => record.season === season)
-      return {
-        season,
-        label: periodLabel(season, transcript.academicYear),
-        records,
-        summary: periodSummary(records),
-      }
-    })
-    .filter(({ records }) => records.length)
+  return seasons.map((season) => {
+    const records = transcript.records.filter((record) => record.season === season)
+    return {
+      season,
+      label: periodLabel(season, transcript.academicYear),
+      records,
+      summary: periodSummary(records),
+    }
+  })
 }
 
 // The footer line of the real transcript, using the student's recorded GPA.

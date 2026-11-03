@@ -133,7 +133,7 @@
               "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
               "const body = pm.response.json();",
               "pm.test('Standard success response', () => pm.expect(body.success).to.eql(true));",
-              "pm.test('Only recorded years, newest first', () => pm.expect(body.data.years).to.eql(['2025/2026', '2024/2025']));",
+              "pm.test('Current year plus recorded years, newest first', () => pm.expect(body.data.years).to.eql(['2026/2027', '2025/2026', '2024/2025']));",
               "pm.test('Correct student', () => pm.expect(body.data.student._id).to.eql(pm.variables.get('populatedStudentId')));"
             ]
           }
@@ -206,7 +206,7 @@
               "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
               "const body = pm.response.json();",
               "pm.test('Standard success response', () => pm.expect(body.success).to.eql(true));",
-              "pm.test('No years', () => pm.expect(body.data.years).to.eql([]));"
+              "pm.test('Only the current year, with no grades yet', () => pm.expect(body.data.years).to.eql(['2026/2027']));"
             ]
           }
         }
@@ -545,7 +545,7 @@
               "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
               "const body = pm.response.json();",
               "pm.test('Standard success response', () => pm.expect(body.success).to.eql(true));",
-              "pm.test('Only recorded years, newest first', () => pm.expect(body.data.years).to.eql(['2025/2026', '2024/2025']));",
+              "pm.test('Current year plus recorded years, newest first', () => pm.expect(body.data.years).to.eql(['2026/2027', '2025/2026', '2024/2025']));",
               "pm.test('Correct student', () => pm.expect(body.data.student._id).to.eql(pm.variables.get('populatedStudentId')));"
             ]
           }
@@ -754,7 +754,7 @@
               "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
               "const body = pm.response.json();",
               "pm.test('Standard success response', () => pm.expect(body.success).to.eql(true));",
-              "pm.test('Only recorded years, newest first', () => pm.expect(body.data.years).to.eql(['2025/2026', '2024/2025']));",
+              "pm.test('Current year plus recorded years, newest first', () => pm.expect(body.data.years).to.eql(['2026/2027', '2025/2026', '2024/2025']));",
               "pm.test('Correct student', () => pm.expect(body.data.student._id).to.eql(pm.variables.get('populatedStudentId')));"
             ]
           }

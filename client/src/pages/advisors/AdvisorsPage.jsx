@@ -8,6 +8,7 @@ import FormDialog from '@/components/form/FormDialog'
 import FormField from '@/components/form/FormField'
 import PageHeader from '@/components/PageHeader'
 import StatusBadge from '@/components/StatusBadge'
+import StudentId from '@/components/StudentId'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -215,18 +216,25 @@ export default function AdvisorsPage() {
           <>
             <FormField form={form} name="studentId" label="Advising student">
               {({ value, onChange, ...field }) => (
-                <Select value={value} onValueChange={onChange}>
-                  <SelectTrigger {...field}>
-                    <SelectValue placeholder="Choose a student" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {students.map((student) => (
-                      <SelectItem key={student._id} value={student._id}>
-                        {student.fullName} ({student.studentId})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <div className="flex items-center gap-2">
+                  <Select value={value} onValueChange={onChange}>
+                    <SelectTrigger {...field}>
+                      <SelectValue placeholder="Choose a student" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {students.map((student) => (
+                        <SelectItem key={student._id} value={student._id}>
+                          {student.fullName} ({student.studentId})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {value && (
+                    <StudentId
+                      studentId={students.find((student) => student._id === value)?.studentId}
+                    />
+                  )}
+                </div>
               )}
             </FormField>
             <FormField form={form} name="advisorId" label="Advisor">

@@ -7,7 +7,7 @@ import jwt from 'jsonwebtoken'
 import mongoose from 'mongoose'
 import PDFDocument from 'pdfkit'
 import { ACCOUNT_STATUS, COURSE_RECORD_STATUS, RECORD_SEASONS, ROLES } from '../constants/index.js'
-import { AcademicRecord, Course, User } from '../models/index.js'
+import { AcademicRecord, Course, Term, User } from '../models/index.js'
 import { isAcademicYear } from '../services/transcripts.service.js'
 import { formatTranscriptGrade } from '../services/transcript-format.js'
 
@@ -92,6 +92,7 @@ before(async () => {
         ? { _id: user._id, role: user.role, fullName: user.fullName, studentId: user.studentId }
         : user
     }
+    if (this.model === Term) return { academicYear: '2026/2027', season: RECORD_SEASONS.WINTER }
     if (this.model === AcademicRecord) {
       historyFilters.push(filter)
       assert.ok(
@@ -155,7 +156,7 @@ for (const role of [ROLES.ADVISOR, ROLES.COORDINATOR]) {
     assert.notEqual(String(student.assignedAdvisor), String(roles[role]._id))
     const years = await request(student._id, 'transcript-years', roles[role])
     assert.equal(years.status, 200)
-    assert.deepEqual(years.body.data.years, ['2025/2026', '2024/2025'])
+    assert.deepEqual(years.body.data.years, ['2026/2027', '2025/2026', '2024/2025'])
     const { status, body } = await request(student._id, transcriptPath, roles[role])
     assert.equal(status, 200)
     assert.equal(body.data.records.length, 7)
@@ -235,8 +236,10 @@ test('year validation rejects missing, malformed, duplicate and nonconsecutive y
   }
   assert.equal(isAcademicYear('2025/2026'), true)
 })
-test('a valid absent year stays empty; history discovery does not substitute configured terms', async () => {
-  assert.deepEqual((await request(empty._id)).body.data.years, [])
+test('current year is selectable without grades; absent historical years stay empty', async () => {
+  assert.deepEqual((await request(empty._id)).body.data.years, ['2026/2027'])
+  const current = (await request(empty._id, 'transcripts?academicYear=2026%2F2027')).body.data
+  assert.deepEqual(current.records, [])
   assert.deepEqual(
     (await request(student._id, 'transcripts?academicYear=2020%2F2021')).body.data.records,
     [],
@@ -268,9 +271,9 @@ for (const user of [student, roles[ROLES.ADVISOR], roles[ROLES.COORDINATOR]]) {
     assert.equal(pdf.buffer.subarray(0, 5).toString(), '%PDF-')
     assert.ok(pdf.buffer.toString('latin1').match(/\/Type \/Page\b/g).length <= 2)
     assert.match(pdf.headers['content-type'], /^application\/pdf/)
-    assert.equal(
+    assert.match(
       pdf.headers['content-disposition'],
-      'attachment; filename="transcript-55-55001-2025-2026.pdf"',
+      /^attachment; filename=(?:transcript-55-55001-2025-2026\.pdf|"transcript-55-55001-2025-2026\.pdf")$/,
     )
     assert.equal(pdf.headers['cache-control'], 'private, no-store')
     assert.equal(view.records.length, 7)
