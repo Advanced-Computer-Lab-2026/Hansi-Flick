@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
+import { ArrowDown, ArrowUp, GripVertical, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { z } from 'zod'
+import ConfirmDialog from '@/components/ConfirmDialog'
 import EmptyState from '@/components/EmptyState'
 import FormField from '@/components/form/FormField'
 import FormSheet from '@/components/form/FormSheet'
@@ -28,6 +30,7 @@ import {
   formatTimeRange,
 } from '@/constants'
 import api, { getErrorMessage } from '@/lib/api'
+import { cn } from '@/lib/utils'
 
 const DAY_VALUES = Object.values(DAYS)
 const CATEGORY_VALUES = Object.values(PREFERENCE_CATEGORIES)
@@ -81,7 +84,7 @@ const EMPTY_FORM = {
   avoidedStartTime: '',
   avoidedEndTime: '',
   preferredGroups: '',
-  priorities: Array(6).fill(''),
+  priorities: [],
   note: '',
 }
 
@@ -97,7 +100,7 @@ function formValues(preference) {
     avoidedStartTime: avoidedRange.startTime ?? '',
     avoidedEndTime: avoidedRange.endTime ?? '',
     preferredGroups: (preference?.preferredGroups ?? []).join(', '),
-    priorities: Array.from({ length: 6 }, (_, index) => preference?.priorities?.[index] ?? ''),
+    priorities: preference?.priorities ?? [],
     note: preference?.note ?? '',
   }
 }
@@ -146,32 +149,106 @@ function PreferenceChecks({ value = [], onChange, name }) {
   )
 }
 
-function PriorityFields({ value = [], onChange, ...field }) {
-  const selected = Array.from({ length: 6 }, (_, index) => value[index] ?? '')
-  const update = (index, next) => {
-    const nextValues = [...selected]
-    nextValues[index] = next
-    onChange(nextValues)
+// Drag to reorder (product manager's request); the arrow buttons do the same from the
+// keyboard. Categories already ranked are not offered again.
+function PriorityFields({ value = [], onChange, id }) {
+  const ranked = value.filter(Boolean)
+  const available = CATEGORY_VALUES.filter((category) => !ranked.includes(category))
+  const [dragged, setDragged] = useState(null)
+  // The category waiting for "Remove" to be confirmed.
+  const [removing, setRemoving] = useState(null)
+  const move = (from, to) => {
+    if (to < 0 || to >= ranked.length || from === to) return
+    const next = [...ranked]
+    const [item] = next.splice(from, 1)
+    next.splice(to, 0, item)
+    onChange(next)
   }
   return (
-    <div className="flex flex-col gap-2">
-      {selected.map((current, index) => (
-        <div key={index} className="flex items-center gap-2">
-          <span className="w-6 font-mono text-xs text-muted-foreground">{index + 1}.</span>
-          <Select value={current} onValueChange={(next) => update(index, next)}>
-            <SelectTrigger {...field} className="bg-card">
-              <SelectValue placeholder="Choose a category" />
-            </SelectTrigger>
-            <SelectContent>
-              {CATEGORY_VALUES.map((category) => (
-                <SelectItem key={category} value={category}>
-                  {PREFERENCE_CATEGORY_LABELS[category]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      ))}
+    <div className="flex flex-col gap-3">
+      {ranked.length > 0 && (
+        <ol className="flex flex-col gap-2" aria-label="Ranked categories, most important first">
+          {ranked.map((category, index) => (
+            <li
+              key={category}
+              draggable
+              onDragStart={() => setDragged(index)}
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={() => {
+                if (dragged !== null) move(dragged, index)
+                setDragged(null)
+              }}
+              onDragEnd={() => setDragged(null)}
+              className={cn(
+                'flex cursor-grab items-center gap-2 rounded-md border bg-card px-2 py-1.5 active:cursor-grabbing',
+                dragged === index && 'opacity-50',
+              )}
+            >
+              <GripVertical className="size-4 text-muted-foreground" aria-hidden="true" />
+              <span className="w-6 font-mono text-xs text-muted-foreground">{index + 1}.</span>
+              <span className="flex-1 text-sm">{PREFERENCE_CATEGORY_LABELS[category]}</span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => move(index, index - 1)}
+                disabled={index === 0}
+                aria-label={`Move ${PREFERENCE_CATEGORY_LABELS[category]} up`}
+              >
+                <ArrowUp aria-hidden="true" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => move(index, index + 1)}
+                disabled={index === ranked.length - 1}
+                aria-label={`Move ${PREFERENCE_CATEGORY_LABELS[category]} down`}
+              >
+                <ArrowDown aria-hidden="true" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setRemoving(category)}
+                aria-label={`Remove ${PREFERENCE_CATEGORY_LABELS[category]}`}
+              >
+                <X aria-hidden="true" />
+              </Button>
+            </li>
+          ))}
+        </ol>
+      )}
+      {available.length > 0 ? (
+        <Select value="" onValueChange={(category) => onChange([...ranked, category])}>
+          <SelectTrigger id={id} className="bg-card">
+            <SelectValue
+              placeholder={ranked.length ? 'Add another category' : 'Choose a category'}
+            />
+          </SelectTrigger>
+          <SelectContent>
+            {available.map((category) => (
+              <SelectItem key={category} value={category}>
+                {PREFERENCE_CATEGORY_LABELS[category]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : (
+        <p className="text-xs text-muted-foreground">Every category is ranked.</p>
+      )}
+      <ConfirmDialog
+        open={Boolean(removing)}
+        onOpenChange={(open) => {
+          if (!open) setRemoving(null)
+        }}
+        title={`Remove ${PREFERENCE_CATEGORY_LABELS[removing] ?? 'this category'} from your ranking?`}
+        description="The categories below it move up one place. Save your preferences to keep the change."
+        confirmLabel="Remove"
+        destructive
+        onConfirm={() => onChange(ranked.filter((item) => item !== removing))}
+      />
     </div>
   )
 }
