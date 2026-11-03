@@ -5,6 +5,7 @@ import {
   meetingFrequencyLabel,
   SLOT_TYPE_LABELS,
   TIME_SLOTS,
+  formatTimeRange,
 } from '@/constants'
 import { formatDate } from './schedule-helpers'
 
@@ -62,7 +63,7 @@ function weekGrid(schedule) {
   ).join('')
   const rows = TIME_SLOTS.map(
     (timeSlot) =>
-      `<tr><th>${timeSlot.startTime}–${timeSlot.endTime}</th>${DAY_ORDER.map(
+      `<tr><th>${formatTimeRange(timeSlot.startTime, timeSlot.endTime)}</th>${DAY_ORDER.map(
         (day) =>
           `<td class="${busyDays.has(day) ? '' : 'off'}">${classesAt(day, timeSlot).join('')}</td>`,
       ).join('')}</tr>`,
@@ -78,7 +79,7 @@ function courseList(schedule) {
           .flatMap((s) =>
             s.meetings.map(
               (meeting) =>
-                `${escapeHtml(SLOT_TYPE_LABELS[s.slotType])} ${escapeHtml(s.groupNumber)}: ${escapeHtml(DAY_LABELS[meeting.day])} ${escapeHtml(meeting.startTime)}–${escapeHtml(meeting.endTime)}, ${escapeHtml(meeting.room)}${escapeHtml(everyOtherWeek(meeting))}`,
+                `${escapeHtml(SLOT_TYPE_LABELS[s.slotType])} ${escapeHtml(s.groupNumber)}: ${escapeHtml(DAY_LABELS[meeting.day])} ${escapeHtml(formatTimeRange(meeting.startTime, meeting.endTime))}, ${escapeHtml(meeting.room)}${escapeHtml(everyOtherWeek(meeting))}`,
             ),
           )
           .join('<br>')}</td><td>${escapeHtml(entry.course.creditHours)}</td></tr>`,

@@ -106,6 +106,7 @@ The approved visual direction is "Ledger". To see every shared component working
 - Destructive actions use `ConfirmDialog` and say what will happen.
 - When an action isn't allowed, show why (e.g. "Deadline passed") instead of silently hiding it.
 - Headings use `font-display`; course codes, student IDs, and times use `font-mono`.
+- Times are stored as 24-hour `HH:mm` but always shown in 12-hour form through `formatTime` / `formatTimeRange` from the constants (`1:45 PM`, `8:15 AM–9:45 AM`).
 - Copy is sentence case. No "successfully", no exclamation marks.
 
 ---

@@ -25,6 +25,7 @@ import {
   PREFERENCE_CATEGORIES,
   PREFERENCE_CATEGORY_LABELS,
   TIME_PATTERN,
+  formatTimeRange,
 } from '@/constants'
 import api, { getErrorMessage } from '@/lib/api'
 
@@ -115,7 +116,7 @@ function formatRanges(ranges) {
     ? ranges
         .map(
           ({ startTime, endTime, day }) =>
-            `${day ? `${DAY_LABELS[day]} ` : ''}${startTime}–${endTime}`,
+            `${day ? `${DAY_LABELS[day]} ` : ''}${formatTimeRange(startTime, endTime)}`,
         )
         .join(', ')
     : 'None selected'

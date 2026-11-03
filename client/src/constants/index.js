@@ -154,6 +154,19 @@ export const TIME_SLOTS = Object.freeze([
 ])
 export const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
 
+// Times are stored as 24-hour "HH:mm" but always shown in 12-hour form, as the
+// product manager asked: formatTime('13:45') -> '1:45 PM'. Anything that isn't
+// "HH:mm" is returned unchanged.
+export const formatTime = (time) => {
+  if (typeof time !== 'string' || !TIME_PATTERN.test(time)) return time
+  const [hours, minutes] = time.split(':').map(Number)
+  return `${hours % 12 || 12}:${String(minutes).padStart(2, '0')} ${hours < 12 ? 'AM' : 'PM'}`
+}
+
+// formatTimeRange('08:15', '09:45') -> '8:15 AM–9:45 AM'
+export const formatTimeRange = (startTime, endTime) =>
+  `${formatTime(startTime)}–${formatTime(endTime)}`
+
 // How often a group's meeting happens. A lecture, tutorial or lab group can have
 // several meetings; a student who picks the group attends all of them.
 export const MEETING_FREQUENCIES = Object.freeze({

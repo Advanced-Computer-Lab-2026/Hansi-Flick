@@ -8,6 +8,8 @@ import {
   TIME_SLOTS,
   meetingFrequencyLabel,
   meetingsClash,
+  formatTime,
+  formatTimeRange,
 } from '@/constants'
 import { cn } from '@/lib/utils'
 
@@ -91,10 +93,12 @@ export default function WeekCalendar({
               <tr key={timeSlot.number}>
                 <th
                   scope="row"
-                  className="pt-1.5 text-left align-top font-mono font-normal text-muted-foreground"
+                  className="pt-1.5 text-left align-top font-mono font-normal whitespace-nowrap text-muted-foreground"
                 >
-                  {timeSlot.startTime}
-                  {!compact && <span className="block opacity-70">{timeSlot.endTime}</span>}
+                  {formatTime(timeSlot.startTime)}
+                  {!compact && (
+                    <span className="block opacity-70">{formatTime(timeSlot.endTime)}</span>
+                  )}
                 </th>
                 {DAY_ORDER.map((day) => {
                   const here = cellSlots(day, row)
@@ -138,7 +142,7 @@ export default function WeekCalendar({
           {offTimes
             .map(
               (slot) =>
-                `${slot.courseCode} ${SLOT_TYPE_LABELS[slot.slotType]}, ${DAY_LABELS[slot.day]} ${slot.startTime}–${slot.endTime}`,
+                `${slot.courseCode} ${SLOT_TYPE_LABELS[slot.slotType]}, ${DAY_LABELS[slot.day]} ${formatTimeRange(slot.startTime, slot.endTime)}`,
             )
             .join('; ')}
         </p>

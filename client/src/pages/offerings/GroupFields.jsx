@@ -19,6 +19,7 @@ import {
   SLOT_TYPES,
   SLOT_TYPE_LABELS,
   TIME_SLOTS,
+  formatTimeRange,
 } from '@/constants'
 import { blankGroup, blankMeeting, groupTypes } from './offering-helpers'
 
@@ -262,7 +263,7 @@ export default function GroupFields({
               label={`Meeting ${index + 1} time`}
               options={TIME_SLOTS.map((t) => ({
                 value: t.startTime,
-                label: `${t.startTime}–${t.endTime}`,
+                label: formatTimeRange(t.startTime, t.endTime),
               }))}
               onValueChange={(start) =>
                 form.setValue(
