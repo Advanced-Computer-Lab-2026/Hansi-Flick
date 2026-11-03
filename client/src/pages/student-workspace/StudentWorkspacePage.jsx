@@ -1,3 +1,4 @@
+import StudentId from '@/components/StudentId'
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -81,6 +82,9 @@ function StudentWorkspace({ id, role }) {
   const [reload, setReload] = useState(0)
   const canViewAdvisingTabs =
     [ROLES.ADVISOR, ROLES.COORDINATOR].includes(role) && student?.role === ROLES.ADVISING_STUDENT
+  // The Coordinator can also open a normal student's transcript (product manager's request).
+  const canViewTranscript =
+    canViewAdvisingTabs || (role === ROLES.COORDINATOR && student?.role === ROLES.NORMAL_STUDENT)
 
   useEffect(() => {
     if (!allowed) return
@@ -113,7 +117,7 @@ function StudentWorkspace({ id, role }) {
             ? [{ label: 'Advising students', to: '/advising-students' }]
             : [{ label: 'Students', to: '/students' }]
         }
-        meta={student && <span className="font-mono">{student.studentId}</span>}
+        meta={student && <StudentId studentId={student.studentId} />}
       />
       {!allowed ? (
         <EmptyState
@@ -153,9 +157,9 @@ function StudentWorkspace({ id, role }) {
                   <TabsTrigger value="history">Academic history</TabsTrigger>
                   <TabsTrigger value="preferences">Preferences</TabsTrigger>
                   <TabsTrigger value="mandatory-courses">Mandatory-course candidates</TabsTrigger>
-                  <TabsTrigger value="transcript">Transcript</TabsTrigger>
                 </>
               )}
+              {canViewTranscript && <TabsTrigger value="transcript">Transcript</TabsTrigger>}
             </TabsList>
             <TabsContent value="schedule" className="pt-5">
               <StudentScheduleView studentId={id} />
@@ -171,10 +175,12 @@ function StudentWorkspace({ id, role }) {
                 <TabsContent value="mandatory-courses" className="pt-5">
                   <MandatoryCourses id={id} />
                 </TabsContent>
-                <TabsContent value="transcript" className="pt-5">
-                  <Transcript studentId={id} />
-                </TabsContent>
               </>
+            )}
+            {canViewTranscript && (
+              <TabsContent value="transcript" className="pt-5">
+                <Transcript studentId={id} />
+              </TabsContent>
             )}
           </Tabs>
         </>

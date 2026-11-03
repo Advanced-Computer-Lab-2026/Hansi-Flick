@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Download, LoaderCircle } from 'lucide-react'
 import { toast } from 'sonner'
-import DataTable from '@/components/DataTable'
 import EmptyState from '@/components/EmptyState'
-import StatusBadge from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import {
@@ -14,39 +12,78 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import api, { getErrorMessage } from '@/lib/api'
-import { transcriptCells, transcriptFilename, transcriptSections } from './transcript-format'
+import {
+  TRANSCRIPT_HEADINGS,
+  cumulativeGpaLine,
+  transcriptCells,
+  transcriptFilename,
+  transcriptSections,
+} from './transcript-format'
 import { fetchTranscriptPdf, saveTranscriptPdf } from './transcript-download'
 
-const columns = [
-  {
-    id: 'code',
-    header: 'Course code',
-    accessorFn: (record) => transcriptCells(record)[0],
-    cell: ({ getValue }) => <span className="font-mono">{getValue()}</span>,
-  },
-  {
-    id: 'name',
-    header: 'Course name',
-    accessorFn: (record) => transcriptCells(record)[1],
-    cell: ({ getValue }) => <span className="block max-w-sm break-words">{getValue()}</span>,
-  },
-  {
-    id: 'credits',
-    header: 'Credit hours',
-    accessorFn: (record) => transcriptCells(record)[2],
-  },
-  {
-    id: 'grade',
-    header: 'Recorded grade',
-    accessorFn: (record) => transcriptCells(record)[3],
-  },
-  {
-    accessorKey: 'status',
-    header: 'Status',
-    cell: ({ getValue }) => <StatusBadge status={getValue()} />,
-  },
-]
+// Laid out like the real GUC transcript (product manager's request): one table per
+// exam period, Semester | Course name | Numeric | Grade | Hours, and the period GPA.
+function PeriodTable({ label, records, summary, student }) {
+  return (
+    <section aria-label={label} className="min-w-0 space-y-3">
+      <h4 className="font-display text-lg font-semibold">{label}</h4>
+      <div className="overflow-x-auto rounded-lg border bg-card">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              {TRANSCRIPT_HEADINGS.map((heading, index) => (
+                <TableHead key={heading} className={index === 1 ? 'w-full' : 'text-right'}>
+                  {heading}
+                </TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {records.map((record) => {
+              const [semester, , numeric, grade, hours] = transcriptCells(record, student)
+              return (
+                <TableRow key={record._id}>
+                  <TableCell className="text-right font-mono">{semester}</TableCell>
+                  <TableCell className="whitespace-normal">
+                    {record.course ? (
+                      <>
+                        <span className="font-mono">{record.course.code}</span> {record.course.name}
+                      </>
+                    ) : (
+                      transcriptCells(record, student)[1]
+                    )}
+                  </TableCell>
+                  <TableCell className="text-right font-mono">{numeric}</TableCell>
+                  <TableCell className="text-right">{grade}</TableCell>
+                  <TableCell className="text-right font-mono">{hours}</TableCell>
+                </TableRow>
+              )
+            })}
+          </TableBody>
+          <TableFooter>
+            <TableRow>
+              <TableCell />
+              <TableCell className="font-semibold">Semester GPA in Current Study Group</TableCell>
+              <TableCell className="text-right font-mono font-semibold">{summary.gpa}</TableCell>
+              <TableCell />
+              <TableCell className="text-right font-mono font-semibold">{summary.hours}</TableCell>
+            </TableRow>
+          </TableFooter>
+        </Table>
+      </div>
+    </section>
+  )
+}
 
 function LoadError({ message, retry }) {
   return (
@@ -288,23 +325,20 @@ function YearTranscript({ studentId, year, onLoadedIdentity }) {
         </div>
       )}
       <Issues issues={transcript.issues} />
-      {!transcript.records.length ? (
-        <EmptyState
-          title="No results for this year"
-          description={`No academic records were found for ${transcript.academicYear}. Select another year or refresh the year list.`}
-        />
-      ) : (
-        transcriptSections(transcript).map(({ season, label, records }) => (
-          <section key={season} aria-label={label} className="min-w-0 space-y-3">
-            <h4 className="font-display text-lg font-semibold">{label}</h4>
-            <DataTable
-              columns={columns}
-              data={records}
-              searchPlaceholder={`Search ${label} results`}
-            />
-          </section>
-        ))
-      )}
+      <>
+        {transcriptSections(transcript).map(({ season, label, records, summary }) => (
+          <PeriodTable
+            key={season}
+            label={label}
+            records={records}
+            summary={summary}
+            student={transcript.student}
+          />
+        ))}
+        <p className="border-t pt-4 text-center font-medium">
+          {cumulativeGpaLine(transcript.student)}
+        </p>
+      </>
     </div>
   )
 }

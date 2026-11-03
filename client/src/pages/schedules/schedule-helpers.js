@@ -1,4 +1,10 @@
-import { DAY_LABELS, DAY_ORDER, MEETING_FREQUENCIES, meetingFrequencyLabel } from '@/constants'
+import {
+  DAY_LABELS,
+  DAY_ORDER,
+  MEETING_FREQUENCIES,
+  meetingFrequencyLabel,
+  formatTimeRange,
+} from '@/constants'
 
 // Owner: Goda. Shared by the schedule and template pages (reqs 28–34, 49).
 
@@ -30,9 +36,9 @@ export const daysOff = (schedule) => {
   return DAY_ORDER.filter((day) => !busy.has(day))
 }
 
-// "Saturday 15:45–17:15, H12 (every other week, odd weeks)"
+// "Saturday 3:45 PM–5:15 PM, H12 (every other week, odd weeks)"
 export const describeMeeting = (meeting) =>
-  `${DAY_LABELS[meeting.day]} ${meeting.startTime}–${meeting.endTime}, ${meeting.room}${
+  `${DAY_LABELS[meeting.day]} ${formatTimeRange(meeting.startTime, meeting.endTime)}, ${meeting.room}${
     meeting.frequency === MEETING_FREQUENCIES.BIWEEKLY
       ? ` (${meetingFrequencyLabel(meeting).toLowerCase()})`
       : ''

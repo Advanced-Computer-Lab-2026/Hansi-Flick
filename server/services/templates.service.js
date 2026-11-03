@@ -11,6 +11,7 @@ import {
   SLOT_TYPE_LABELS,
   SLOT_TYPES,
   meetingsClash,
+  formatTime,
 } from '../constants/index.js'
 import {
   Course,
@@ -46,7 +47,7 @@ const describeSlot = (code, slot) =>
 
 // "CSEN 704 lab 1 (Tuesday 11:45)": which meeting of a group, for clash messages.
 const describeMeeting = (code, slot, meeting) =>
-  `${describeSlot(code, slot)} (${DAY_LABELS[meeting.day]} ${meeting.startTime})`
+  `${describeSlot(code, slot)} (${DAY_LABELS[meeting.day]} ${formatTime(meeting.startTime)})`
 
 const populateTemplate = (query) =>
   query

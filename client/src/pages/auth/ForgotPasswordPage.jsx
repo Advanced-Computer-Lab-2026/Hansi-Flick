@@ -18,9 +18,11 @@ export default function ForgotPasswordPage() {
     schema,
     defaultValues: { email: '' },
     onSubmit: async ({ email }) => {
-      const { message } = await api.post('/auth/reset-password-request', { email })
+      const { data, message } = await api.post('/auth/reset-password-request', { email })
       toast.success(message)
-      navigate('/reset-password', { state: { email } })
+      // The reset page counts down to this moment (the code lasts 1 minute).
+      const expiresAt = Date.now() + data.expiresInSeconds * 1000
+      navigate('/reset-password', { state: { email, expiresAt } })
     },
     onDone: () => {},
   })

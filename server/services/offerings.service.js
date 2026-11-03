@@ -18,6 +18,8 @@ import {
   TIME_SLOTS,
   MEETING_WEEKS,
   meetingsClash,
+  DAY_LABELS,
+  formatTime,
 } from '../constants/index.js'
 import AppError from '../utils/app-error.js'
 
@@ -287,7 +289,7 @@ async function checkRooms(termId, candidates, exceptIds, session) {
       if (clash)
         throw new AppError(
           409,
-          `Room ${meeting.room} is already booked on ${meeting.day} at ${meeting.startTime} by ${clash.group}`,
+          `Room ${meeting.room} is already booked on ${DAY_LABELS[meeting.day] ?? meeting.day} at ${formatTime(meeting.startTime)} by ${clash.group}`,
         )
       booked.push({ ...meeting, group: `${group.slotType} group ${group.groupNumber}` })
     }

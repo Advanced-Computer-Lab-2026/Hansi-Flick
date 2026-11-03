@@ -91,7 +91,9 @@ const ADVISOR_NAMES = ['Rania Fathy', 'Omar Khaled', 'Salma Youssef', 'Hany Sami
 // The 10 advising students the Evaluation DB sheet requires. `advisor` is an index
 // into ADVISOR_NAMES (null = not yet assigned, for req 14). Records: `failed` and
 // `unattended` courses stay unresolved (mandatory candidates, req 61); `retake` is
-// failed once, then passed in the first makeup.
+// failed once, then passed in the first makeup; `secondMakeup` is failed in its term
+// and the first makeup, then passed in the second; `summer` is passed in Summer.
+// The makeups and Summer show every transcript period (reqs 55, 56).
 const ADVISING_STUDENTS = [
   {
     fullName: 'Ahmed Hossam',
@@ -115,6 +117,8 @@ const ADVISING_STUDENTS = [
     advisingReasons: [MORE_THAN_TWO_FAILED],
     advisor: 0,
     failed: ['CSEN 602', 'CSEN 603', 'MNGT 601'],
+    secondMakeup: 'CSEN 501',
+    summer: 'CPS 402',
   },
   {
     fullName: 'Yasmin Tarek',
@@ -661,14 +665,16 @@ function termBefore(stepsBack) {
 }
 
 // A passing grade near the student's GPA, from the GUC scale.
-function passingGradeNear(gpa) {
+function passingGradeNear(gpa, choose = pick) {
   const options = GRADE_SCALE.map((grade) => grade.value).filter(
     (value) => value <= 4.0 && Math.abs(value - gpa) <= 1.0,
   )
-  return pick(options.length ? options : [4.0])
+  return choose(options.length ? options : [4.0])
 }
 
-function buildAcademicRecords(student, spec, courses) {
+// `choose` lets a caller use its own random sequence, so adding records never
+// changes the grades and instructors generated for everything else.
+function buildAcademicRecords(student, spec, courses, choose = pick) {
   const failed = new Set(spec.failed ?? [])
   const unattended = new Set(spec.unattended ?? [])
   const records = []
@@ -693,10 +699,21 @@ function buildAcademicRecords(student, spec, courses) {
           records.push({ ...base, status: COURSE_RECORD_STATUS.FAILED, grade: 5.0 })
           base.season = RECORD_SEASONS.FIRST_MAKEUP
         }
+        if (course.code === spec.secondMakeup) {
+          records.push({ ...base, status: COURSE_RECORD_STATUS.FAILED, grade: 5.0 })
+          records.push({
+            ...base,
+            season: RECORD_SEASONS.FIRST_MAKEUP,
+            status: COURSE_RECORD_STATUS.FAILED,
+            grade: 5.0,
+          })
+          base.season = RECORD_SEASONS.SECOND_MAKEUP
+        }
+        if (course.code === spec.summer) base.season = RECORD_SEASONS.SUMMER
         records.push({
           ...base,
           status: COURSE_RECORD_STATUS.PASSED,
-          grade: passingGradeNear(spec.gpa),
+          grade: passingGradeNear(spec.gpa, choose),
         })
         completedHours += course.creditHours
       }
@@ -904,6 +921,17 @@ export async function seedBase() {
       season: RECORD_SEASONS.WINTER,
       status: COURSE_RECORD_STATUS.CURRENT,
     })
+  }
+  // Normal students' grades too, so the Coordinator can open their transcripts
+  // (product manager's request). Their own random sequence leaves the rest unchanged.
+  const normalChoose = (
+    (normalRandom) => (list) =>
+      list[Math.floor(normalRandom() * list.length)]
+  )(createRandom(7041))
+  for (const student of [...normalStudents, ...electiveStudents]) {
+    recordDocs.push(
+      ...buildAcademicRecords(student, { gpa: student.gpa }, courses, normalChoose).records,
+    )
   }
   await AcademicRecord.create(recordDocs)
 
