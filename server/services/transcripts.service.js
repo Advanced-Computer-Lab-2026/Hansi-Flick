@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { RECORD_SEASONS } from '../constants/index.js'
-import { AcademicRecord, Course } from '../models/index.js'
+import { AcademicRecord, Course, Term } from '../models/index.js'
 
 export function isAcademicYear(value) {
   if (typeof value !== 'string' || !/^\d{4}\/\d{4}$/.test(value)) return false
@@ -8,12 +8,15 @@ export function isAcademicYear(value) {
   return end === start + 1
 }
 
-// There is no attendance/enrolment history model: academic attempts are the source.
+// Historical years come from attempts; the current year remains available before grading.
 export async function getTranscriptYears(student) {
   const history = await AcademicRecord.distinct('academicYear', { student: student._id })
+  const currentTerm = await Term.findCurrent()
   return {
     student,
-    years: history.filter(isAcademicYear).sort().reverse(),
+    years: [...new Set([...history, currentTerm?.academicYear].filter(isAcademicYear))]
+      .sort()
+      .reverse(),
     issues: history
       .filter((year) => !isAcademicYear(year))
       .map((year) => ({

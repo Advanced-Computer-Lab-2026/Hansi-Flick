@@ -121,7 +121,13 @@ test('transcript periods use GUC names in date order with a GPA and hours row', 
   })
   assert.deepEqual(
     sections.map((section) => section.label),
-    ['Winter 2026', 'Spring 2027 February Makeup', 'Summer 2027 Round 1'],
+    [
+      'Winter 2026',
+      'Spring 2027 February Makeup',
+      'Spring 2027',
+      'Summer 2027 Round 1',
+      'Summer 2027 Second Makeup',
+    ],
   )
   // (1 * 6 + 5 * 2) / 8 = 2.00; the current course adds hours but no grade.
   assert.deepEqual(sections[0].summary, { gpa: '2.00', hours: 12 })
@@ -141,4 +147,21 @@ test('transcript periods use GUC names in date order with a GPA and hours row', 
     format.cumulativeGpaLine(student),
     'Current cumulative GPA for Media Engineering and Technology: 1.20',
   )
+})
+
+test('ungraded years retain all period tables with zero hours and no invented GPA', async () => {
+  for (const module of [
+    '../services/transcript-format.js',
+    '../../client/src/pages/student-workspace/transcript-format.js',
+  ]) {
+    const { transcriptSections } = await import(module)
+    const sections = transcriptSections({ academicYear: '2026/2027', records: [] })
+    assert.equal(sections.length, 5)
+    assert.equal(sections[0].label, 'Winter 2026')
+    assert.equal(sections[1].label, 'Spring 2027 February Makeup')
+    for (const section of sections) {
+      assert.deepEqual(section.records, [])
+      assert.deepEqual(section.summary, { gpa: '—', hours: 0 })
+    }
+  }
 })

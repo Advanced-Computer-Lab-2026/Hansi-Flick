@@ -325,27 +325,20 @@ function YearTranscript({ studentId, year, onLoadedIdentity }) {
         </div>
       )}
       <Issues issues={transcript.issues} />
-      {!transcript.records.length ? (
-        <EmptyState
-          title="No results for this year"
-          description={`No academic records were found for ${transcript.academicYear}. Select another year or refresh the year list.`}
-        />
-      ) : (
-        <>
-          {transcriptSections(transcript).map(({ season, label, records, summary }) => (
-            <PeriodTable
-              key={season}
-              label={label}
-              records={records}
-              summary={summary}
-              student={transcript.student}
-            />
-          ))}
-          <p className="border-t pt-4 text-center font-medium">
-            {cumulativeGpaLine(transcript.student)}
-          </p>
-        </>
-      )}
+      <>
+        {transcriptSections(transcript).map(({ season, label, records, summary }) => (
+          <PeriodTable
+            key={season}
+            label={label}
+            records={records}
+            summary={summary}
+            student={transcript.student}
+          />
+        ))}
+        <p className="border-t pt-4 text-center font-medium">
+          {cumulativeGpaLine(transcript.student)}
+        </p>
+      </>
     </div>
   )
 }
