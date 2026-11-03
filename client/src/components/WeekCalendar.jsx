@@ -8,7 +8,6 @@ import {
   TIME_SLOTS,
   meetingFrequencyLabel,
   meetingsClash,
-  formatTime,
   formatTimeRange,
 } from '@/constants'
 import { cn } from '@/lib/utils'
@@ -23,7 +22,7 @@ const COURSE_COLORS = [
 ]
 
 // Which of the five GUC slots a class starting at `startTime` falls in.
-const rowFor = (startTime) =>
+const slotIndexFor = (startTime) =>
   TIME_SLOTS.findIndex((slot) => startTime >= slot.startTime && startTime < slot.endTime)
 
 // The Saturday-Thursday week with the five GUC slots. Each course keeps one color,
@@ -55,10 +54,10 @@ export default function WeekCalendar({
   const courseCodes = [...new Set(slots.map((slot) => slot.courseCode))].sort()
   const colorOf = (code) => COURSE_COLORS[courseCodes.indexOf(code) % COURSE_COLORS.length]
   const daysWithClasses = new Set(slots.map((slot) => slot.day))
-  const offTimes = slots.filter((slot) => rowFor(slot.startTime) === -1)
+  const offTimes = slots.filter((slot) => slotIndexFor(slot.startTime) === -1)
 
   const cellSlots = (day, row) =>
-    slots.filter((slot) => slot.day === day && rowFor(slot.startTime) === row)
+    slots.filter((slot) => slot.day === day && slotIndexFor(slot.startTime) === row)
 
   return (
     <div className="flex flex-col gap-3">
@@ -67,71 +66,66 @@ export default function WeekCalendar({
           <caption className="sr-only">{caption}</caption>
           <thead>
             <tr>
-              <th scope="col" className="w-14">
-                <span className="sr-only">Time</span>
+              <th scope="col" className="w-24 pb-1 text-left font-medium">
+                Day
               </th>
-              {DAY_ORDER.map((day) => {
-                const off = !daysWithClasses.has(day)
-                return (
+              {TIME_SLOTS.map((timeSlot) => (
+                <th key={timeSlot.number} scope="col" className="pb-1 text-left font-medium">
+                  <span className="block">Slot {timeSlot.number}</span>
+                  <span className="font-mono font-normal text-muted-foreground">
+                    {formatTimeRange(timeSlot.startTime, timeSlot.endTime)}
+                  </span>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {DAY_ORDER.map((day) => {
+              const off = !daysWithClasses.has(day)
+              return (
+                <tr key={day}>
                   <th
-                    key={day}
-                    scope="col"
+                    scope="row"
                     className={cn(
-                      'pb-1 text-left font-medium',
+                      'pt-1.5 text-left align-top font-medium',
                       off ? 'text-muted-foreground' : 'text-foreground',
                     )}
                   >
                     {compact ? DAY_LABELS[day].slice(0, 3) : DAY_LABELS[day]}
-                    {off && ' · off'}
+                    {off && <span className="block font-normal">Off</span>}
                   </th>
-                )
-              })}
-            </tr>
-          </thead>
-          <tbody>
-            {TIME_SLOTS.map((timeSlot, row) => (
-              <tr key={timeSlot.number}>
-                <th
-                  scope="row"
-                  className="pt-1.5 text-left align-top font-mono font-normal whitespace-nowrap text-muted-foreground"
-                >
-                  {formatTime(timeSlot.startTime)}
-                  {!compact && (
-                    <span className="block opacity-70">{formatTime(timeSlot.endTime)}</span>
-                  )}
-                </th>
-                {DAY_ORDER.map((day) => {
-                  const here = cellSlots(day, row)
-                  const off = !daysWithClasses.has(day)
-                  return (
-                    <td
-                      key={day}
-                      className={cn(
-                        'rounded-md align-top',
-                        compact ? 'h-12' : 'h-20',
-                        here.length === 0 &&
-                          (off ? 'bg-muted' : 'border border-dashed border-border'),
-                      )}
-                    >
-                      <div className="flex h-full flex-col gap-1">
-                        {here.map((slot, index) => (
-                          <ClassBlock
-                            key={slot.id ?? `${slot.courseCode}-${slot.slotType}-${index}`}
-                            slot={slot}
-                            color={colorOf(slot.courseCode)}
-                            compact={compact}
-                            clash={
-                              markClashes &&
-                              here.some((other) => other !== slot && meetingsClash(slot, other))
-                            }
-                          />
-                        ))}
-                      </div>
-                    </td>
-                  )
-                })}
-              </tr>
-            ))}
+                  {TIME_SLOTS.map((timeSlot, index) => {
+                    const here = cellSlots(day, index)
+                    return (
+                      <td
+                        key={timeSlot.number}
+                        className={cn(
+                          'rounded-md align-top',
+                          compact ? 'h-12' : 'h-20',
+                          here.length === 0 &&
+                            (off ? 'bg-muted' : 'border border-dashed border-border'),
+                        )}
+                      >
+                        <div className="flex h-full flex-col gap-1">
+                          {here.map((slot, index) => (
+                            <ClassBlock
+                              key={slot.id ?? `${slot.courseCode}-${slot.slotType}-${index}`}
+                              slot={slot}
+                              color={colorOf(slot.courseCode)}
+                              compact={compact}
+                              clash={
+                                markClashes &&
+                                here.some((other) => other !== slot && meetingsClash(slot, other))
+                              }
+                            />
+                          ))}
+                        </div>
+                      </td>
+                    )
+                  })}
+                </tr>
+              )
+            })}
           </tbody>
         </table>
       </div>
