@@ -2,7 +2,7 @@ import { useState } from 'react'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import { Button } from '@/components/ui/button'
 import { SLOT_TYPES, SLOT_TYPE_LABELS } from '@/constants'
-import GroupFields from './GroupFields'
+import GroupFields, { SelectField } from './GroupFields'
 import { blankGroup, groupTypes } from './offering-helpers'
 
 export default function OfferingGroups({
@@ -28,6 +28,13 @@ export default function OfferingGroups({
         .filter((g) => types.includes(g.slotType))
         .map((g) => Number(g.groupNumber) || 0),
     ) + 1
+  const lectureNumbers = [
+    ...new Set(
+      groups
+        .filter((g) => g.slotType === SLOT_TYPES.LECTURE && Number(g.groupNumber) > 0)
+        .map((g) => Number(g.groupNumber)),
+    ),
+  ].sort((a, b) => a - b)
   const set = (index, field, value) =>
     form.setValue(`groups.${index}.${field}`, value, { shouldDirty: true })
   const renameLecture = (next, previous) =>
@@ -89,6 +96,20 @@ export default function OfferingGroups({
             Remove {partnerIndex < 0 ? 'group' : 'tutorial and lab'}
           </Button>
         </div>
+        {/* The Coordinator decides which lecture group each tutorial or lab belongs to
+            (product manager's request). Choosing another one moves it, with its lab, there. */}
+        <SelectField
+          form={form}
+          name={`groups.${index}.lectureGroup`}
+          label="Belongs to lecture group"
+          options={lectureNumbers.map((number) => ({
+            value: String(number),
+            label: `Lecture group ${number}`,
+          }))}
+          onValueChange={(next) => {
+            if (partnerIndex >= 0) set(partnerIndex, 'lectureGroup', next)
+          }}
+        />
         {card(index, {
           nested: true,
           onNumberChange: (next) => {
@@ -116,7 +137,7 @@ export default function OfferingGroups({
       </h2>
       <p className="text-sm text-muted-foreground">
         {hasLectures
-          ? 'Add tutorials and labs inside their lecture group. '
+          ? 'Add tutorials and labs inside a lecture group; you can move one to another lecture group at any time. '
           : 'Record the batch lecture group for each tutorial or lab. '}
         Group numbers continue across the offering. Meeting counts are suggestions; capacities are
         independent and editable.
