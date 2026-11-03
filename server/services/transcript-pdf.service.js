@@ -2,7 +2,12 @@ import { fileURLToPath } from 'node:url'
 import bidiFactory from 'bidi-js'
 import { openSync } from 'fontkit'
 import PDFDocument from 'pdfkit'
-import { transcriptCells, transcriptSections } from './transcript-format.js'
+import {
+  TRANSCRIPT_HEADINGS,
+  cumulativeGpaLine,
+  transcriptCells,
+  transcriptSections,
+} from './transcript-format.js'
 import AppError from '../utils/app-error.js'
 
 const bidi = bidiFactory()
@@ -10,8 +15,9 @@ const regular = fileURLToPath(new URL('./transcript-fonts/DejaVuSans.ttf', impor
 const bold = fileURLToPath(new URL('./transcript-fonts/DejaVuSans-Bold.ttf', import.meta.url))
 const coverage = openSync(regular)
 const graphemes = new Intl.Segmenter('en', { granularity: 'grapheme' })
-const widths = [82, 203, 66, 85, 75]
-const headings = ['Course code', 'Course name', 'Credit hours', 'Recorded grade', 'Status']
+// Semester | Course name | Numeric | Grade | Hours, as on the GUC transcript.
+const widths = [70, 251, 66, 64, 60]
+const headings = TRANSCRIPT_HEADINGS
 const left = 42
 const lineHeight = 15
 // Shape entire directional runs. PDFKit's default word cache otherwise lays out
@@ -158,7 +164,7 @@ export async function generateTranscriptPdf(transcript) {
       }
       tableHeader()
       for (const record of section.records) {
-        const cells = transcriptCells(record).map((value, index) =>
+        const cells = transcriptCells(record, transcript.student).map((value, index) =>
           lines(value, widths[index] - 12),
         )
         const height = Math.max(...cells.map((cell) => cell.length)) * lineHeight + 16
@@ -187,7 +193,34 @@ export async function generateTranscriptPdf(transcript) {
           .strokeColor('#cccccc')
           .stroke()
       }
-      y += 20
+      // "Semester GPA in Current Study Group" row, as on the GUC transcript.
+      const summaryHeight = lineHeight + 16
+      if (y + summaryHeight > bottom) {
+        doc.addPage()
+        y = left
+        identity()
+        tableHeader(true)
+      }
+      doc.rect(left, y, 511, summaryHeight).fill('#f5f5f5')
+      doc.fillColor('#222222').font('Heading').fontSize(10)
+      const summaryCells = [
+        '',
+        'Semester GPA in Current Study Group',
+        section.summary.gpa,
+        '',
+        section.summary.hours,
+      ]
+      let summaryX = left
+      summaryCells.forEach((value, index) => {
+        draw(String(value), summaryX + 6, y + 8, widths[index] - 12)
+        summaryX += widths[index]
+      })
+      doc.font('Body').fontSize(10)
+      y += summaryHeight + 20
+    }
+    if (transcript.records.length) {
+      paragraph(cumulativeGpaLine(transcript.student), 11, true)
+      paragraph(new Date().toLocaleDateString('en-GB', { timeZone: 'Africa/Cairo' }), 9)
     }
     const pages = doc.bufferedPageRange()
     for (let index = 0; index < pages.count; index++) {

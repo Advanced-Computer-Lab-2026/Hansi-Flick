@@ -28,7 +28,7 @@ export async function getTranscript(student, academicYear) {
     .sort({ _id: 1 })
     .lean()
   const courses = await Course.find({ _id: { $in: attempts.map((record) => record.course) } })
-    .select('code name creditHours')
+    .select('code name creditHours curriculum')
     .lean()
   const byId = new Map(courses.map((course) => [String(course._id), course]))
   const issues = []

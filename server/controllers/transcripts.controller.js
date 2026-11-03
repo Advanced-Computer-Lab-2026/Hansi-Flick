@@ -17,7 +17,7 @@ async function transcriptStudent(req) {
   if (req.user.role === ROLES.ADVISING_STUDENT && String(id) !== String(req.user._id)) {
     throw new AppError(403, 'You may view only your own transcript')
   }
-  const student = await User.findById(id).select('fullName studentId role').lean()
+  const student = await User.findById(id).select('fullName studentId role major faculty gpa').lean()
   // Advisors see advising students only (reqs 55, 56). The product manager asked that
   // the Coordinator can also open normal students' transcripts.
   const viewable =

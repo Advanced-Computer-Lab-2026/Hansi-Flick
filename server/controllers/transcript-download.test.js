@@ -100,3 +100,45 @@ test('req 55–56: the server and client transcript formats stay identical', asy
   assert.deepEqual(server.transcriptSections(sample), client.transcriptSections(sample))
   assert.equal(server.transcriptFilename(sample), client.transcriptFilename(sample))
 })
+
+test('transcript periods use GUC names in date order with a GPA and hours row', async () => {
+  const format = await import('../services/transcript-format.js')
+  const course = (creditHours, semester) => ({
+    code: 'CSEN 101',
+    name: 'Course',
+    creditHours,
+    curriculum: [{ major: 'CSEN', semester }],
+  })
+  const sections = format.transcriptSections({
+    academicYear: '2026/2027',
+    records: [
+      { season: 'summer', status: 'passed', grade: 2, course: course(4, 2) },
+      { season: 'firstMakeup', status: 'passed', grade: 3, course: course(4, 1) },
+      { season: 'winter', status: 'passed', grade: 1, course: course(6, 1) },
+      { season: 'winter', status: 'failed', grade: 5, course: course(2, 1) },
+      { season: 'winter', status: 'current', grade: null, course: course(4, 1) },
+    ],
+  })
+  assert.deepEqual(
+    sections.map((section) => section.label),
+    ['Winter 2026', 'Spring 2027 February Makeup', 'Summer 2027 Round 1'],
+  )
+  // (1 * 6 + 5 * 2) / 8 = 2.00; the current course adds hours but no grade.
+  assert.deepEqual(sections[0].summary, { gpa: '2.00', hours: 12 })
+  const student = { major: 'CSEN', faculty: 'MET', gpa: 1.2 }
+  assert.deepEqual(format.transcriptCells(sections[0].records[0], student), [
+    1,
+    'CSEN 101 Course',
+    '1.00',
+    'A',
+    6,
+  ])
+  assert.deepEqual(format.transcriptCells(sections[0].records[2], student).slice(2, 4), [
+    '—',
+    'Current',
+  ])
+  assert.equal(
+    format.cumulativeGpaLine(student),
+    'Current cumulative GPA for Media Engineering and Technology: 1.20',
+  )
+})
