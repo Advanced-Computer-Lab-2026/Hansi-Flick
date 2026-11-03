@@ -8,6 +8,9 @@ import authRoutes from './routes/auth.routes.js'
 import catalogueRoutes from './routes/catalogue.routes.js'
 import devRoutes from './routes/dev.routes.js'
 import notificationsRoutes from './routes/notifications.routes.js'
+import slotChangeRequestsRoutes from './routes/slot-change-requests.routes.js'
+import pendingWorkRoutes from './routes/pending-work.routes.js'
+import activityHistoryRoutes from './routes/activity-history.routes.js'
 import offeringsRoutes from './routes/offerings.routes.js'
 import profileRoutes from './routes/profile.routes.js'
 import schedulesRoutes from './routes/schedules.routes.js'
@@ -33,6 +36,9 @@ app.get('/api/health', (_req, res) => {
 app.use('/api/auth', authRoutes)
 app.use('/api/profile', profileRoutes)
 app.use('/api/notifications', notificationsRoutes)
+app.use('/api/slot-change-requests', slotChangeRequestsRoutes)
+app.use('/api/pending-work', pendingWorkRoutes)
+app.use('/api/activity-history', activityHistoryRoutes)
 app.use('/api/students', studentsRoutes)
 app.use('/api/students', studentWorkspaceRoutes)
 app.use('/api/advisors', advisorsRoutes)

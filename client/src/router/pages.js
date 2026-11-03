@@ -33,6 +33,9 @@ import AcademicRecordPage from '@/pages/student-workspace/AcademicRecordPage'
 import StudentWorkspacePage from '@/pages/student-workspace/StudentWorkspacePage'
 import AdvisingStudentsPage from '@/pages/students/AdvisingStudentsPage'
 import StudentsPage from '@/pages/students/StudentsPage'
+import SlotChangeRequestsPage from '@/pages/slot-change-requests/SlotChangeRequestsPage'
+import PendingWorkPage from '@/pages/pending-work/PendingWorkPage'
+import ActivityHistoryPage from '@/pages/activity-history/ActivityHistoryPage'
 import ScheduleTemplatesPage from '@/pages/templates/ScheduleTemplatesPage'
 import TermsPage from '@/pages/terms/TermsPage'
 
@@ -131,10 +134,16 @@ export const PAGES = [
     path: '/slot-change-requests',
     title: 'Slot-change requests',
     icon: Repeat,
-    roles: [ADVISOR],
-    sprint: 2,
+    roles: [ADVISOR, COORDINATOR],
+    element: SlotChangeRequestsPage,
   },
-  { path: '/requests', title: 'Requests', icon: ListChecks, roles: [COORDINATOR], sprint: 2 },
+  {
+    path: '/requests',
+    title: 'Requests',
+    icon: ListChecks,
+    roles: [COORDINATOR],
+    element: PendingWorkPage,
+  },
   {
     path: '/graduation-plans',
     title: 'Graduation plans',
@@ -184,7 +193,13 @@ export const PAGES = [
     roles: STAFF,
     sprint: 2,
   },
-  { path: '/activity-history', title: 'Activity history', icon: History, roles: STAFF, sprint: 2 },
+  {
+    path: '/activity-history',
+    title: 'Activity history',
+    icon: History,
+    roles: [COORDINATOR, ADMINISTRATOR],
+    element: ActivityHistoryPage,
+  },
 
   // Everyone
   {
