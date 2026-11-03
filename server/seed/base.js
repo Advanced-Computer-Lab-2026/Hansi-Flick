@@ -7,32 +7,51 @@ import {
   COURSE_TYPES,
   DAYS,
   DEFAULT_ELECTIVE_GROUPS,
+  EXTRA_HOURS_DECISION,
   EMAIL_DOMAINS,
   GRADE_SCALE,
   MAJORS,
+  MANDATORY_REMOVAL_REASONS,
   MEETING_FREQUENCIES,
   MEETING_WEEKS,
   NOTIFICATION_TYPES,
+  PAYMENT_METHODS,
+  PAYMENT_STATUS,
   PREFERENCE_CATEGORIES,
   PUBLICATION_STATUS,
   RECORD_SEASONS,
+  REFERENCE_PREFIXES,
+  REQUEST_DECISION,
   ROLES,
+  SCHEDULE_ACTIVITY_ACTIONS,
   SCHEDULE_STATUS,
   SEASONS,
+  SETTLEMENT_OPTIONS,
+  SETTLEMENT_STATUS,
+  SLOT_CHANGE_STATUS,
   SLOT_TYPES,
+  SWAP_REQUEST_STATUS,
   TIME_SLOTS,
   TRANSACTION_TYPES,
+  getCreditAllowance,
 } from '../constants/index.js'
 import {
   AcademicRecord,
+  Counter,
   Course,
   CourseOffering,
   ElectivePreference,
+  ExtraHoursRequest,
+  MandatoryRemovalRequest,
   Notification,
+  Payment,
   Preference,
+  ScheduleActivity,
   ScheduleTemplate,
   Slot,
+  SlotChangeRequest,
   StudentSchedule,
+  SwapRequest,
   Term,
   User,
   Wallet,
@@ -309,8 +328,9 @@ async function seedUsers() {
 // Terms and courses
 // ---------------------------------------------------------------------------
 
-// Current term deadlines sit after Sprint 1 evaluation week, so deadline-guarded
-// actions (preferences, swaps) can still be demonstrated.
+// Current term deadlines sit after the Sprint 2 deadline (21 Nov 2026) and its
+// evaluation, so deadline-guarded actions (preferences, swaps, slot changes) can
+// still be demonstrated. Move them forward again before each evaluation.
 async function seedTerms() {
   const [previous, current] = await Term.create([
     {
@@ -330,8 +350,8 @@ async function seedTerms() {
       termEnd: date('2027-01-30'),
       teachingStart: date('2026-09-19'),
       teachingEnd: date('2026-12-24'),
-      advisingDeadline: date('2026-10-31'),
-      swapDeadline: date('2026-10-31'),
+      advisingDeadline: date('2026-12-15'),
+      swapDeadline: date('2026-12-15'),
     },
   ])
   return { previous, current }
@@ -723,6 +743,272 @@ function buildAcademicRecords(student, spec, courses, choose = pick) {
 }
 
 // ---------------------------------------------------------------------------
+// Sprint 2 requests: a little data for each shared request model, so every owner
+// can build against real records from day one. Owners add more in their modules.
+// ---------------------------------------------------------------------------
+
+const stamped = (when) => ({ createdAt: date(when), updatedAt: date(when) })
+const staffCopy = (user) => ({
+  user: user._id,
+  fullName: user.fullName,
+  email: user.email,
+  role: user.role,
+})
+
+async function seedSprint2Requests({
+  coordinator,
+  advisingStudents,
+  normalStudents,
+  advisingSchedules,
+  terms,
+  courses,
+}) {
+  const [ahmed, ali, yasmin, karim] = advisingStudents
+  const laila = advisingStudents.find((s) => s.fullName === 'Laila Magdy')
+  const hassan = advisingStudents.find((s) => s.fullName === 'Hassan Ibrahim')
+  const [ahmedSchedule, aliSchedule, , karimSchedule] = advisingSchedules
+  const advisors = await User.find({ role: ROLES.ADVISOR })
+  const advisorOf = (student) => advisors.find((a) => a._id.equals(student.assignedAdvisor))
+
+  // Activity history of the seeded processed and reopened schedules (reqs 123-126).
+  await saveWithDates(ScheduleActivity, [
+    {
+      student: ahmed._id,
+      schedule: ahmedSchedule._id,
+      action: SCHEDULE_ACTIVITY_ACTIONS.PROCESSED,
+      scheduleVersion: 1,
+      staff: staffCopy(advisorOf(ahmed)),
+      ...stamped('2026-09-24T10:00:00'),
+    },
+    {
+      student: karim._id,
+      schedule: karimSchedule._id,
+      action: SCHEDULE_ACTIVITY_ACTIONS.PROCESSED,
+      scheduleVersion: 1,
+      staff: staffCopy(advisorOf(karim)),
+      ...stamped('2026-09-20T10:00:00'),
+    },
+    {
+      student: karim._id,
+      schedule: karimSchedule._id,
+      action: SCHEDULE_ACTIVITY_ACTIONS.REOPENED,
+      scheduleVersion: 2,
+      staff: staffCopy(coordinator),
+      reason: karimSchedule.reopenReason,
+      ...stamped('2026-09-27T10:00:00'),
+    },
+  ])
+
+  // Ali asks to change one tutorial of his schedule under review (reqs 40-48).
+  const [aliEntry] = aliSchedule.entries
+  const aliSlots = await Slot.find({ _id: { $in: aliEntry.slots } })
+  const aliSlot = aliSlots.find((slot) => slot.slotType !== LECTURE) ?? aliSlots[0]
+  await saveWithDates(SlotChangeRequest, [
+    {
+      student: ali._id,
+      term: terms.current._id,
+      schedule: aliSchedule._id,
+      course: aliEntry.course,
+      offering: aliEntry.offering,
+      slotType: aliSlot.slotType,
+      currentSlot: aliSlot._id,
+      preferenceNote: 'Any group on Monday, please. I work on Wednesday mornings.',
+      advisor: ali.assignedAdvisor,
+      status: SLOT_CHANGE_STATUS.PENDING,
+      history: [
+        { status: SLOT_CHANGE_STATUS.PENDING, by: ali._id, at: date('2026-09-28T11:00:00') },
+      ],
+      ...stamped('2026-09-28T11:00:00'),
+    },
+  ])
+
+  // Ahmed's Advisor asks to remove one mandatory course (reqs 64-69).
+  await saveWithDates(MandatoryRemovalRequest, [
+    {
+      student: ahmed._id,
+      course: courses['CSEN 604']._id,
+      term: terms.current._id,
+      requestedBy: ahmed.assignedAdvisor,
+      reason: MANDATORY_REMOVAL_REASONS.MAKEUP_ELIGIBILITY,
+      explanation:
+        'Ahmed has exactly two failed courses, so he can sit the second makeup of CSEN 604 instead of retaking it.',
+      status: REQUEST_DECISION.PENDING,
+      history: [
+        {
+          status: REQUEST_DECISION.PENDING,
+          by: ahmed.assignedAdvisor,
+          at: date('2026-09-22T09:00:00'),
+        },
+      ],
+      ...stamped('2026-09-22T09:00:00'),
+    },
+  ])
+
+  // Farida offers her group 1 schedule for group 2 (reqs 35-39).
+  const farida = normalStudents[0]
+  const faridaSchedule = await StudentSchedule.findOne({
+    student: farida._id,
+    term: terms.current._id,
+  })
+  await saveWithDates(SwapRequest, [
+    {
+      student: farida._id,
+      term: terms.current._id,
+      schedule: faridaSchedule._id,
+      currentGroup: farida.studyGroup,
+      desiredGroups: [2],
+      status: SWAP_REQUEST_STATUS.OPEN,
+      history: [
+        { status: SWAP_REQUEST_STATUS.OPEN, by: farida._id, at: date('2026-10-02T15:00:00') },
+      ],
+      ...stamped('2026-10-02T15:00:00'),
+    },
+  ])
+
+  // Extra hours (reqs 83-102), one request in each stage: Ali's waits for the
+  // Coordinator, Yasmin's waits for her payment choice, and last term Laila paid by
+  // gateway after one failed attempt, while Hassan's went on the next installment.
+  const eligibility = (student, hours) => {
+    const standardAllowance = getCreditAllowance(student.currentSemester, student.academicStanding)
+    return {
+      standardAllowance,
+      hoursBefore: standardAllowance - 1,
+      hoursAfter: standardAllowance - 1 + hours,
+      graduatingWithinYear: student.currentSemester >= 9,
+      probation: student.academicStanding === ACADEMIC_STANDING.PROBATION,
+    }
+  }
+  const item = (code, isRepeat) => ({
+    course: courses[code]._id,
+    creditHours: courses[code].creditHours,
+    isRepeat,
+  })
+  const approved = (when) => ({
+    decision: EXTRA_HOURS_DECISION.APPROVED,
+    decidedBy: coordinator._id,
+    decidedAt: date(when),
+    responseNote: 'Eligible and within the allowed hours.',
+  })
+  const step = (status, by, when, note) => ({ status, by: by._id ?? by, at: date(when), note })
+  const [aliRequest, yasminRequest, lailaRequest, hassanRequest] = await saveWithDates(
+    ExtraHoursRequest,
+    [
+      {
+        reference: 'EH-0001',
+        student: ali._id,
+        term: terms.current._id,
+        requestedBy: ali.assignedAdvisor,
+        items: [item('CSEN 602', true)],
+        eligibility: eligibility(ali, 4),
+        history: [step(EXTRA_HOURS_DECISION.PENDING, ali.assignedAdvisor, '2026-10-05T10:00:00')],
+        ...stamped('2026-10-05T10:00:00'),
+      },
+      {
+        reference: 'EH-0002',
+        student: yasmin._id,
+        term: terms.current._id,
+        requestedBy: yasmin.assignedAdvisor,
+        items: [item('DMET 601', true)],
+        eligibility: eligibility(yasmin, 4),
+        ...approved('2026-10-07T12:00:00'),
+        settlementStatus: SETTLEMENT_STATUS.AWAITING_PAYMENT_CHOICE,
+        history: [
+          step(EXTRA_HOURS_DECISION.PENDING, yasmin.assignedAdvisor, '2026-10-06T10:00:00'),
+          step(EXTRA_HOURS_DECISION.APPROVED, coordinator, '2026-10-07T12:00:00'),
+          step(SETTLEMENT_STATUS.AWAITING_PAYMENT_CHOICE, coordinator, '2026-10-07T12:00:00'),
+        ],
+        ...stamped('2026-10-06T10:00:00'),
+      },
+      {
+        reference: 'EH-0003',
+        student: laila._id,
+        term: terms.previous._id,
+        requestedBy: laila.assignedAdvisor,
+        items: [item('CSEN 503', true)],
+        eligibility: eligibility(laila, 4),
+        ...approved('2026-02-05T12:00:00'),
+        settlementOption: SETTLEMENT_OPTIONS.PAY_NOW,
+        settlementStatus: SETTLEMENT_STATUS.PAID,
+        history: [
+          step(EXTRA_HOURS_DECISION.PENDING, laila.assignedAdvisor, '2026-02-04T10:00:00'),
+          step(EXTRA_HOURS_DECISION.APPROVED, coordinator, '2026-02-05T12:00:00'),
+          step(SETTLEMENT_STATUS.AWAITING_PAYMENT_CHOICE, coordinator, '2026-02-05T12:00:00'),
+          step(SETTLEMENT_STATUS.FAILED, laila, '2026-02-06T09:00:00', 'Card declined (sandbox)'),
+          step(SETTLEMENT_STATUS.PAID, laila, '2026-02-06T09:10:00'),
+        ],
+        ...stamped('2026-02-04T10:00:00'),
+      },
+      {
+        reference: 'EH-0004',
+        student: hassan._id,
+        term: terms.previous._id,
+        requestedBy: hassan.assignedAdvisor,
+        items: [item('CSEN 704', true)],
+        eligibility: eligibility(hassan, 4),
+        ...approved('2026-02-08T12:00:00'),
+        settlementOption: SETTLEMENT_OPTIONS.NEXT_INSTALLMENT,
+        settlementStatus: SETTLEMENT_STATUS.DEFERRED_TO_NEXT_INSTALLMENT,
+        history: [
+          step(EXTRA_HOURS_DECISION.PENDING, hassan.assignedAdvisor, '2026-02-07T10:00:00'),
+          step(EXTRA_HOURS_DECISION.APPROVED, coordinator, '2026-02-08T12:00:00'),
+          step(SETTLEMENT_STATUS.AWAITING_PAYMENT_CHOICE, coordinator, '2026-02-08T12:00:00'),
+          step(SETTLEMENT_STATUS.DEFERRED_TO_NEXT_INSTALLMENT, hassan, '2026-02-09T16:00:00'),
+        ],
+        ...stamped('2026-02-07T10:00:00'),
+      },
+    ],
+  )
+  await saveWithDates(Payment, [
+    {
+      extraHoursRequest: lailaRequest._id,
+      student: laila._id,
+      amount: lailaRequest.totalAmount,
+      settlementOption: SETTLEMENT_OPTIONS.PAY_NOW,
+      method: PAYMENT_METHODS.GATEWAY,
+      status: PAYMENT_STATUS.FAILED,
+      failureReason: 'Card declined (sandbox)',
+      history: [
+        step(PAYMENT_STATUS.PENDING, laila, '2026-02-06T09:00:00'),
+        step(PAYMENT_STATUS.FAILED, laila, '2026-02-06T09:01:00', 'Card declined (sandbox)'),
+      ],
+      ...stamped('2026-02-06T09:00:00'),
+    },
+    {
+      extraHoursRequest: lailaRequest._id,
+      student: laila._id,
+      amount: lailaRequest.totalAmount,
+      settlementOption: SETTLEMENT_OPTIONS.PAY_NOW,
+      method: PAYMENT_METHODS.GATEWAY,
+      status: PAYMENT_STATUS.PAID,
+      transactionReference: 'sandbox_txn_4QH8M2ZK',
+      paidAt: date('2026-02-06T09:10:00'),
+      history: [
+        step(PAYMENT_STATUS.PENDING, laila, '2026-02-06T09:09:00'),
+        step(PAYMENT_STATUS.PAID, laila, '2026-02-06T09:10:00'),
+      ],
+      ...stamped('2026-02-06T09:09:00'),
+    },
+    {
+      extraHoursRequest: hassanRequest._id,
+      student: hassan._id,
+      amount: hassanRequest.totalAmount,
+      settlementOption: SETTLEMENT_OPTIONS.NEXT_INSTALLMENT,
+      status: PAYMENT_STATUS.OUTSTANDING,
+      deferredReference: 'DEF-0001',
+      installmentTerm: terms.current._id,
+      history: [step(PAYMENT_STATUS.OUTSTANDING, hassan, '2026-02-09T16:00:00')],
+      ...stamped('2026-02-09T16:00:00'),
+    },
+  ])
+  // New references continue after the seeded ones (EH-0005, DEF-0002).
+  await Counter.create([
+    { _id: REFERENCE_PREFIXES.EXTRA_HOURS_REQUEST, seq: 4 },
+    { _id: REFERENCE_PREFIXES.DEFERRED_CHARGE, seq: 1 },
+  ])
+  return { aliRequest, yasminRequest }
+}
+
+// ---------------------------------------------------------------------------
 // Base seed
 // ---------------------------------------------------------------------------
 
@@ -1043,7 +1329,7 @@ export async function seedBase() {
       note(
         student,
         NOTIFICATION_TYPES.GENERAL,
-        'Swap requests close on 31 October',
+        'Swap requests close on 15 December',
         'After the deadline you can no longer request a whole-schedule swap.',
         '/schedule-swap',
         '2026-09-28T09:00:00',
@@ -1142,6 +1428,15 @@ export async function seedBase() {
     ),
   ]
   await saveWithDates(Notification, notes)
+
+  await seedSprint2Requests({
+    coordinator,
+    advisingStudents,
+    normalStudents,
+    advisingSchedules,
+    terms,
+    courses,
+  })
 
   // Everything created above, for seed/modules/* to build on.
   return {
