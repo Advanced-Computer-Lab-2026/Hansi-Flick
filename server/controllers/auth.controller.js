@@ -28,7 +28,9 @@ export async function login(req, res) {
   respond.success(res, { data: user })
 }
 
-const OTP_MINUTES = 15
+// The product manager asked for a 1-minute code. The reset page shows a countdown
+// and a "Send a new code" button, so an expired code is never a dead end.
+const OTP_SECONDS = 60
 const MAX_ATTEMPTS = 5
 const MIN_PASSWORD_LENGTH = 8
 const RESET_REQUESTED = 'If that GUC email has an account, a reset code was sent to it'
@@ -49,7 +51,7 @@ export async function requestPasswordReset(req, res) {
     await Otp.create({
       email: normalizedEmail,
       codeHash: await bcrypt.hash(otpCode, 10),
-      expiresAt: new Date(Date.now() + OTP_MINUTES * 60 * 1000),
+      expiresAt: new Date(Date.now() + OTP_SECONDS * 1000),
     })
     await sendEmail(
       user.email,
@@ -57,10 +59,11 @@ export async function requestPasswordReset(req, res) {
       `<p>Hello ${user.fullName},</p>
 <p>Your code to reset your GUC scheduling password is:</p>
 <p style="font-size:24px;font-weight:bold;letter-spacing:4px">${otpCode}</p>
-<p>It expires in ${OTP_MINUTES} minutes. If you didn't ask for it, you can ignore this email.</p>`,
+<p>It expires in 1 minute. If you didn't ask for it, you can ignore this email.</p>`,
     )
   }
-  respond.success(res, { message: RESET_REQUESTED })
+  // expiresInSeconds is sent either way, so it doesn't reveal whether the account exists.
+  respond.success(res, { data: { expiresInSeconds: OTP_SECONDS }, message: RESET_REQUESTED })
 }
 
 // POST /api/auth/reset-password-verify (req 2)
