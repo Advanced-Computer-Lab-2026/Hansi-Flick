@@ -1,0 +1,173 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import DataTable from '@/components/DataTable'
+import PageHeader from '@/components/PageHeader'
+import StatCard, { StatGroup } from '@/components/StatCard'
+import StatusBadge from '@/components/StatusBadge'
+import api, { getErrorMessage } from '@/lib/api'
+import { toast } from 'sonner'
+
+const TYPE_LABELS = { normal: 'Normal students', advising: 'Advising students' }
+const formatDate = (value) =>
+  value
+    ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(
+        new Date(value),
+      )
+    : '—'
+
+export default function PendingWorkPage() {
+  const [payload, setPayload] = useState({ rows: [], grouped: {} })
+  const [loading, setLoading] = useState(true)
+  const [selected, setSelected] = useState(null)
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      const { data } = await api.get('/pending-work')
+      setPayload(data)
+    } catch (error) {
+      toast.error(getErrorMessage(error))
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    // Initial request synchronizes the dashboard with the API.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    load()
+  }, [load])
+
+  const columns = useMemo(
+    () => [
+      {
+        accessorKey: 'studentId',
+        header: 'Student ID',
+        cell: ({ getValue }) => <span className="font-mono">{getValue()}</span>,
+      },
+      {
+        accessorKey: 'fullName',
+        header: 'Student',
+        cell: ({ row }) => (
+          <div>
+            <div className="font-medium">{row.original.fullName}</div>
+            <div className="text-xs text-muted-foreground">{row.original.email}</div>
+          </div>
+        ),
+      },
+      {
+        accessorKey: 'studentType',
+        header: 'Student type',
+        cell: ({ getValue }) => TYPE_LABELS[getValue()] ?? getValue(),
+      },
+      {
+        accessorKey: 'workflowStatus',
+        header: 'Workflow status',
+        cell: ({ getValue }) => <StatusBadge status={getValue()} />,
+      },
+      {
+        accessorKey: 'blockingStep',
+        header: 'Blocking step',
+        cell: ({ getValue }) => getValue() ?? 'None',
+      },
+      { accessorKey: 'pendingRequestCount', header: 'Requests awaiting action' },
+      {
+        id: 'advisor',
+        accessorFn: (row) => row.advisor?._id ?? 'unassigned',
+        header: 'Advisor',
+        cell: ({ row }) => row.original.advisor?.fullName ?? 'Unassigned',
+      },
+      {
+        accessorKey: 'updatedAt',
+        header: 'Last update',
+        cell: ({ getValue }) => formatDate(getValue()),
+      },
+    ],
+    [],
+  )
+
+  const filters = [
+    {
+      column: 'studentType',
+      label: 'Student type',
+      options: Object.entries(TYPE_LABELS).map(([value, label]) => ({ value, label })),
+    },
+    {
+      column: 'workflowStatus',
+      label: 'Workflow status',
+      options: [...new Set(payload.rows.map((row) => row.workflowStatus))].map((value) => ({
+        value,
+        label: value,
+      })),
+    },
+    {
+      column: 'pendingRequestCount',
+      label: 'Requests',
+      options: [
+        { value: '0', label: 'No pending requests' },
+        { value: '1', label: 'At least one request' },
+      ],
+    },
+  ]
+
+  const rows = payload.rows.map((row) => ({
+    ...row,
+    pendingRequestCount: row.pendingRequestCount > 0 ? '1' : '0',
+  }))
+  return (
+    <div className="flex flex-col gap-8">
+      <PageHeader
+        title="Pending work"
+        meta="Coordinator workflow dashboard"
+        action={
+          <button className="rounded-md border px-3 py-2 text-sm" onClick={load}>
+            Refresh
+          </button>
+        }
+      />
+      <StatGroup>
+        <StatCard label={TYPE_LABELS.normal} value={payload.grouped.byStudentType?.normal ?? 0} />
+        <StatCard
+          label={TYPE_LABELS.advising}
+          value={payload.grouped.byStudentType?.advising ?? 0}
+        />
+        <StatCard
+          label="Slot-change requests"
+          value={payload.grouped.byRequestType?.slotChange ?? 0}
+          tone="warning"
+        />
+      </StatGroup>
+      <DataTable
+        columns={columns}
+        data={rows}
+        loading={loading}
+        filters={filters}
+        searchPlaceholder="Search by student ID, name or email"
+        onRowClick={setSelected}
+        initialSorting={[{ id: 'pendingRequestCount', desc: true }]}
+        emptyState={{
+          title: 'No pending work',
+          description: 'All seeded students and requests are currently clear.',
+        }}
+      />
+      {selected && (
+        <section className="rounded-xl border bg-card p-5">
+          <h2 className="font-display text-xl font-semibold">{selected.fullName}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {selected.blockingStep ?? 'No blocking step'} · {selected.pendingRequests.length}{' '}
+            request(s) awaiting action
+          </p>
+          {selected.pendingRequests.length > 0 && (
+            <ul className="mt-4 space-y-2 text-sm">
+              {selected.pendingRequests.map((request) => (
+                <li key={request._id} className="rounded-lg border p-3">
+                  <span className="font-medium">{request.type}</span> · {request.courseCode} ·{' '}
+                  {request.status}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+    </div>
+  )
+}
