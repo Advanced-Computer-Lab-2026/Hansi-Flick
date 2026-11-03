@@ -1,3 +1,4 @@
+import StudentId from '@/components/StudentId'
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -116,7 +117,7 @@ function StudentWorkspace({ id, role }) {
             ? [{ label: 'Advising students', to: '/advising-students' }]
             : [{ label: 'Students', to: '/students' }]
         }
-        meta={student && <span className="font-mono">{student.studentId}</span>}
+        meta={student && <StudentId studentId={student.studentId} />}
       />
       {!allowed ? (
         <EmptyState

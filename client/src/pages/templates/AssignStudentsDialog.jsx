@@ -1,3 +1,4 @@
+import StudentId from '@/components/StudentId'
 import { useEffect, useState } from 'react'
 import { Loader2, Search } from 'lucide-react'
 import { toast } from 'sonner'
@@ -140,9 +141,9 @@ export default function AssignStudentsDialog({ open, onOpenChange, template, onA
                       onCheckedChange={(checked) => toggle(student._id, checked === true)}
                     />
                     <Label htmlFor={id} className="flex flex-1 items-baseline gap-3 font-normal">
-                      <span className="font-mono text-sm">{student.studentId}</span>
                       <span>{student.fullName}</span>
                     </Label>
+                    <StudentId studentId={student.studentId} />
                     <span className="text-xs text-muted-foreground">
                       {student.inThisGroup
                         ? 'In this group'

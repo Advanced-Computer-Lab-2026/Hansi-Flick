@@ -1,3 +1,4 @@
+import StudentId from '@/components/StudentId'
 import { Pencil, UserPlus, Users } from 'lucide-react'
 import EmptyState from '@/components/EmptyState'
 import StatCard, { StatGroup } from '@/components/StatCard'
@@ -111,7 +112,9 @@ export default function TemplateDetailsDialog({ open, onOpenChange, details, onE
                   <tbody>
                     {students.map((student) => (
                       <tr key={student._id} className="border-b">
-                        <td className="py-3 pr-4 font-mono">{student.studentId}</td>
+                        <td className="py-3 pr-4 font-mono">
+                          <StudentId studentId={student.studentId} />
+                        </td>
                         <td className="py-3 pr-4">{student.fullName}</td>
                         <td className="py-3 text-muted-foreground">{student.email}</td>
                       </tr>

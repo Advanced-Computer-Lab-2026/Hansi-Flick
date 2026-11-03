@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import DataTable from '@/components/DataTable'
+import StudentId from '@/components/StudentId'
 import PageHeader from '@/components/PageHeader'
 import StatusBadge from '@/components/StatusBadge'
 import {
@@ -75,7 +76,7 @@ export default function AdvisingStudentsPage() {
       {
         accessorKey: 'studentId',
         header: 'Student ID',
-        cell: ({ getValue }) => <span className="font-mono">{getValue()}</span>,
+        cell: ({ getValue }) => <StudentId studentId={getValue()} />,
       },
       {
         // Name and GUC email, so the search box finds either (reqs 7, 51); the name
