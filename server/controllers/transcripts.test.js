@@ -95,7 +95,9 @@ before(async () => {
     if (this.model === AcademicRecord) {
       historyFilters.push(filter)
       assert.ok(
-        [student, empty, large].some((target) => String(target._id) === String(filter.student)),
+        [student, empty, large, roles[ROLES.NORMAL_STUDENT]].some(
+          (target) => String(target._id) === String(filter.student),
+        ),
       )
       const records = rows.filter(
         (row) =>
@@ -212,6 +214,13 @@ test('malformed, nonexistent and non-advising targets are rejected on both endpo
     assert.equal((await request('invalid', path)).status, 400)
     for (const target of [id(), roles[ROLES.NORMAL_STUDENT]._id, roles[ROLES.ADVISOR]._id])
       assert.equal((await request(target, path)).status, 404)
+  }
+})
+test('the Coordinator can also open a normal student transcript; Advisors still cannot', async () => {
+  const normal = roles[ROLES.NORMAL_STUDENT]._id
+  for (const path of ['transcript-years', transcriptPath]) {
+    assert.equal((await request(normal, path, roles[ROLES.COORDINATOR])).status, 200)
+    assert.equal((await request(normal, path, roles[ROLES.ADVISOR])).status, 404)
   }
 })
 test('year validation rejects missing, malformed, duplicate and nonconsecutive years', async () => {

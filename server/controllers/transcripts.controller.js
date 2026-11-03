@@ -18,9 +18,12 @@ async function transcriptStudent(req) {
     throw new AppError(403, 'You may view only your own transcript')
   }
   const student = await User.findById(id).select('fullName studentId role').lean()
-  if (!student || student.role !== ROLES.ADVISING_STUDENT) {
-    throw new AppError(404, 'Advising student not found')
-  }
+  // Advisors see advising students only (reqs 55, 56). The product manager asked that
+  // the Coordinator can also open normal students' transcripts.
+  const viewable =
+    student?.role === ROLES.ADVISING_STUDENT ||
+    (student?.role === ROLES.NORMAL_STUDENT && req.user.role === ROLES.COORDINATOR)
+  if (!viewable) throw new AppError(404, 'Student transcript not found')
   return student
 }
 

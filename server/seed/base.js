@@ -661,14 +661,16 @@ function termBefore(stepsBack) {
 }
 
 // A passing grade near the student's GPA, from the GUC scale.
-function passingGradeNear(gpa) {
+function passingGradeNear(gpa, choose = pick) {
   const options = GRADE_SCALE.map((grade) => grade.value).filter(
     (value) => value <= 4.0 && Math.abs(value - gpa) <= 1.0,
   )
-  return pick(options.length ? options : [4.0])
+  return choose(options.length ? options : [4.0])
 }
 
-function buildAcademicRecords(student, spec, courses) {
+// `choose` lets a caller use its own random sequence, so adding records never
+// changes the grades and instructors generated for everything else.
+function buildAcademicRecords(student, spec, courses, choose = pick) {
   const failed = new Set(spec.failed ?? [])
   const unattended = new Set(spec.unattended ?? [])
   const records = []
@@ -696,7 +698,7 @@ function buildAcademicRecords(student, spec, courses) {
         records.push({
           ...base,
           status: COURSE_RECORD_STATUS.PASSED,
-          grade: passingGradeNear(spec.gpa),
+          grade: passingGradeNear(spec.gpa, choose),
         })
         completedHours += course.creditHours
       }
@@ -904,6 +906,17 @@ export async function seedBase() {
       season: RECORD_SEASONS.WINTER,
       status: COURSE_RECORD_STATUS.CURRENT,
     })
+  }
+  // Normal students' grades too, so the Coordinator can open their transcripts
+  // (product manager's request). Their own random sequence leaves the rest unchanged.
+  const normalChoose = (
+    (normalRandom) => (list) =>
+      list[Math.floor(normalRandom() * list.length)]
+  )(createRandom(7041))
+  for (const student of [...normalStudents, ...electiveStudents]) {
+    recordDocs.push(
+      ...buildAcademicRecords(student, { gpa: student.gpa }, courses, normalChoose).records,
+    )
   }
   await AcademicRecord.create(recordDocs)
 
