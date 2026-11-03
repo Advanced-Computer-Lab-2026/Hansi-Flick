@@ -103,7 +103,7 @@ The approved visual direction is "Ledger". To see every shared component working
 - Don't create your own tables, dialogs, badges, or page headers; use the shared ones. If a shared one can't do what you need, extend it through a shared-file PR.
 - Every page follows one of these patterns: list page (`DataTable`), details with underline tabs (like the Student Workspace), form dialog/sheet, or weekly calendar (`WeekCalendar`).
 - Every page has a `PageHeader` with breadcrumbs (never rely on the browser back button), loading skeletons, an `EmptyState`, and a toast after every action.
-- Destructive actions use `ConfirmDialog` and say what will happen.
+- Destructive actions use `ConfirmDialog` and say what will happen. This includes removing an item from a form or list (a meeting, an instructor, a ranked choice), even before saving.
 - When an action isn't allowed, show why (e.g. "Deadline passed") instead of silently hiding it.
 - Headings use `font-display`; course codes, student IDs, and times use `font-mono`.
 - Times are stored as 24-hour `HH:mm` but always shown in 12-hour form through `formatTime` / `formatTimeRange` from the constants (`1:45 PM`, `8:15 AM–9:45 AM`).
