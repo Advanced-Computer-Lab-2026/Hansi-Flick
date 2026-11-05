@@ -153,7 +153,13 @@ test('a stored probation reason is kept even when the GPA says otherwise', () =>
 
 const placement = (semester, majors = [MAJORS.CSEN, MAJORS.DMET]) =>
   majors.map((major) => ({ major, semester }))
-const catalogueCourse = (code, curriculum) => ({ _id: code, code, curriculum })
+const catalogueCourse = (code, curriculum) => ({
+  _id: code,
+  code,
+  name: `${code} name`,
+  curriculum,
+})
+const summary = (code, semester) => ({ code, name: `${code} name`, semester })
 
 const CATALOGUE = [
   catalogueCourse('AS 102', placement(1)),
@@ -438,16 +444,16 @@ test('the eligibility lists name each course, sorted, under the right heading', 
     'CSEN 102': [STATUS.FAILED],
   })
   assert.equal(result.status, NOT_ELIGIBLE)
-  assert.deepEqual(result.englishNotPassed, ['AS 102', 'RPW 401'])
-  assert.deepEqual(result.incompleteCourses, ['CSEN 301', 'CSEN 501'])
-  assert.deepEqual(result.failedCourses, ['CSEN 102', 'CSEN 202'])
+  assert.deepEqual(result.englishNotPassed, [summary('AS 102', 1), summary('RPW 401', 3)])
+  assert.deepEqual(result.incompleteCourses, [summary('CSEN 301', 3), summary('CSEN 501', 5)])
+  assert.deepEqual(result.failedCourses, [summary('CSEN 102', 1), summary('CSEN 202', 2)])
   assert.equal(result.failedCount, 2)
 })
 
 test('an eligible student with allowed failures still lists them, with the other lists empty', () => {
   const result = check({ 'CSEN 102': [STATUS.FAILED] })
   assertEligible(result, 1)
-  assert.deepEqual(result.failedCourses, ['CSEN 102'])
+  assert.deepEqual(result.failedCourses, [summary('CSEN 102', 1)])
   assert.deepEqual(result.englishNotPassed, [])
   assert.deepEqual(result.incompleteCourses, [])
 })
@@ -457,4 +463,70 @@ test('an undeclared major has empty lists, since nothing was checked', () => {
   assert.deepEqual(result.failedCourses, [])
   assert.deepEqual(result.englishNotPassed, [])
   assert.deepEqual(result.incompleteCourses, [])
+})
+
+test('courses sort by semester first, then code', () => {
+  const result = check({
+    'CSEN 601': [STATUS.FAILED],
+    'CSEN 102': [STATUS.FAILED],
+    'MATH 103': [STATUS.FAILED],
+    'CSEN 501': [],
+    'DE 101': [],
+  })
+  assert.deepEqual(
+    result.failedCourses.map(({ code }) => code),
+    ['CSEN 102', 'MATH 103', 'CSEN 601'],
+  )
+  assert.deepEqual(
+    result.incompleteCourses.map(({ code }) => code),
+    ['DE 101', 'CSEN 501'],
+  )
+})
+
+test("a course's semester is its placement in the student's own major", () => {
+  const dmet = check({ 'DMET 502': [STATUS.FAILED] }, { major: MAJORS.DMET })
+  assert.deepEqual(dmet.failedCourses, [summary('DMET 502', 5)])
+
+  const courses = [
+    catalogueCourse('CSEN 999', [
+      { major: MAJORS.CSEN, semester: 2 },
+      { major: MAJORS.DMET, semester: 6 },
+    ]),
+  ]
+  const incompleteIn = (major) =>
+    getBachelorEligibility({ major, courses }).incompleteCourses[0].semester
+  assert.equal(incompleteIn(MAJORS.CSEN), 2)
+  assert.equal(incompleteIn(MAJORS.DMET), 6)
+})
+
+test('English keeps its own order for the summary, not semester order', () => {
+  const result = check({ 'RPW 401': [], 'CPS 402': [] })
+  assert.deepEqual(result.englishNotPassed, [summary('CPS 402', 4), summary('RPW 401', 3)])
+})
+
+test('an English course missing from the catalogue is listed with no name or semester', () => {
+  const result = getBachelorEligibility({
+    major: MAJORS.CSEN,
+    records: [],
+    courses: CATALOGUE.filter(({ code }) => code !== 'RPW 401'),
+  })
+  assert.deepEqual(
+    result.englishNotPassed.find(({ code }) => code === 'RPW 401'),
+    { code: 'RPW 401', name: null, semester: null },
+  )
+})
+
+test('a course with no name is still listed, with a null name', () => {
+  const courses = [{ _id: 'X', code: 'CSEN 999', curriculum: placement(2) }]
+  assert.deepEqual(getBachelorEligibility({ major: MAJORS.CSEN, courses }).incompleteCourses, [
+    { code: 'CSEN 999', name: null, semester: 2 },
+  ])
+})
+
+test('the reason sentences still use course codes', () => {
+  const { reasons } = check({ 'RPW 401': [], 'CSEN 501': [] })
+  assert.deepEqual(reasons, [
+    'English course not completed: RPW 401',
+    'Semester 1–6 course not completed: CSEN 501',
+  ])
 })

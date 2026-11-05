@@ -11,7 +11,7 @@
     },
     {
       "key": "expectedFixtures",
-      "value": "{\"59-59001\":{\"workflowStatus\":\"notStarted\",\"probationNote\":null,\"allowanceNote\":null,\"failedCourses\":[],\"englishNotPassed\":[\"CPS 402\",\"RPW 401\"],\"reasons\":[\"probation\"],\"probation\":true,\"allowance\":26,\"standardAllowance\":34,\"reduced\":true,\"eligibility\":\"notEligible\",\"failedCount\":0,\"hasIncomplete\":true},\"59-59002\":{\"workflowStatus\":\"notStarted\",\"probationNote\":null,\"allowanceNote\":null,\"failedCourses\":[],\"englishNotPassed\":[\"CPS 402\",\"RPW 401\"],\"reasons\":[\"transfer\"],\"probation\":false,\"allowance\":34,\"standardAllowance\":34,\"reduced\":false,\"eligibility\":\"notEligible\",\"failedCount\":0,\"hasIncomplete\":true},\"59-59003\":{\"workflowStatus\":\"notStarted\",\"probationNote\":null,\"allowanceNote\":null,\"failedCourses\":[],\"englishNotPassed\":[],\"reasons\":[\"probation\"],\"probation\":true,\"allowance\":23,\"standardAllowance\":30,\"reduced\":true,\"eligibility\":\"notEligible\",\"failedCount\":0,\"hasIncomplete\":true},\"59-59004\":{\"workflowStatus\":\"notStarted\",\"probationNote\":null,\"allowanceNote\":null,\"failedCourses\":[],\"englishNotPassed\":[],\"reasons\":[\"transfer\"],\"probation\":false,\"allowance\":28,\"standardAllowance\":28,\"reduced\":false,\"eligibility\":\"eligible\",\"failedCount\":0,\"hasIncomplete\":false},\"59-59005\":{\"workflowStatus\":\"notStarted\",\"probationNote\":null,\"allowanceNote\":null,\"failedCourses\":[\"CSEN 102\",\"MATH 103\"],\"englishNotPassed\":[],\"reasons\":[\"transfer\"],\"probation\":false,\"allowance\":28,\"standardAllowance\":28,\"reduced\":false,\"eligibility\":\"eligible\",\"failedCount\":2,\"hasIncomplete\":false},\"59-59006\":{\"workflowStatus\":\"notStarted\",\"probationNote\":null,\"allowanceNote\":null,\"failedCourses\":[\"CSEN 102\",\"MATH 103\",\"PHYS 101\"],\"englishNotPassed\":[],\"reasons\":[\"moreThanTwoFailed\"],\"probation\":false,\"allowance\":28,\"standardAllowance\":28,\"reduced\":false,\"eligibility\":\"notEligible\",\"failedCount\":3,\"hasIncomplete\":false},\"59-59007\":{\"workflowStatus\":\"notStarted\",\"probationNote\":null,\"allowanceNote\":null,\"failedCourses\":[],\"englishNotPassed\":[\"RPW 401\"],\"reasons\":[\"transfer\"],\"probation\":false,\"allowance\":28,\"standardAllowance\":28,\"reduced\":false,\"eligibility\":\"notEligible\",\"failedCount\":0,\"hasIncomplete\":false},\"59-59008\":{\"workflowStatus\":\"notStarted\",\"probationNote\":null,\"allowanceNote\":null,\"failedCourses\":[],\"englishNotPassed\":[],\"reasons\":[\"unattendedCourses\"],\"probation\":false,\"allowance\":28,\"standardAllowance\":28,\"reduced\":false,\"eligibility\":\"eligible\",\"failedCount\":0,\"hasIncomplete\":false},\"59-59009\":{\"workflowStatus\":\"notStarted\",\"probationNote\":null,\"allowanceNote\":null,\"failedCourses\":[\"ELCT 301\",\"MATH 301\",\"PHYSt 301\"],\"englishNotPassed\":[\"CPS 402\",\"RPW 401\"],\"reasons\":[\"probation\",\"moreThanTwoFailed\",\"unattendedCourses\"],\"probation\":true,\"allowance\":26,\"standardAllowance\":34,\"reduced\":true,\"eligibility\":\"notEligible\",\"failedCount\":3,\"hasIncomplete\":true},\"59-59010\":{\"workflowStatus\":\"notStarted\",\"probationNote\":null,\"allowanceNote\":null,\"failedCourses\":[],\"englishNotPassed\":[],\"reasons\":[\"undeclaredMajor\"],\"probation\":false,\"allowance\":34,\"standardAllowance\":34,\"reduced\":false,\"eligibility\":\"cannotBeDetermined\",\"failedCount\":null,\"hasIncomplete\":false},\"59-59011\":{\"workflowStatus\":\"notStarted\",\"probationNote\":\"GPA missing, cannot determine probation\",\"allowanceNote\":\"May be reduced if the student is on probation\",\"failedCourses\":[],\"englishNotPassed\":[],\"reasons\":[\"transfer\"],\"probation\":null,\"allowance\":30,\"standardAllowance\":30,\"reduced\":false,\"eligibility\":\"notEligible\",\"failedCount\":0,\"hasIncomplete\":true}}"
+      "value": "{\"59-59001\":{\"workflowStatus\":\"notStarted\",\"probationNote\":null,\"allowanceNote\":null,\"failedCourses\":[],\"englishNotPassed\":[{\"code\":\"CPS 402\",\"name\":\"Communication and Presentation Skills\",\"semester\":4},{\"code\":\"RPW 401\",\"name\":\"Research Paper Writing\",\"semester\":3}],\"reasons\":[\"probation\"],\"probation\":true,\"allowance\":26,\"standardAllowance\":34,\"reduced\":true,\"eligibility\":\"notEligible\",\"failedCount\":0,\"hasIncomplete\":true},\"59-59002\":{\"workflowStatus\":\"notStarted\",\"probationNote\":null,\"allowanceNote\":null,\"failedCourses\":[],\"englishNotPassed\":[{\"code\":\"CPS 402\",\"name\":\"Communication and Presentation Skills\",\"semester\":4},{\"code\":\"RPW 401\",\"name\":\"Research Paper Writing\",\"semester\":3}],\"reasons\":[\"transfer\"],\"probation\":false,\"allowance\":34,\"standardAllowance\":34,\"reduced\":false,\"eligibility\":\"notEligible\",\"failedCount\":0,\"hasIncomplete\":true},\"59-59003\":{\"workflowStatus\":\"notStarted\",\"probationNote\":null,\"allowanceNote\":null,\"failedCourses\":[],\"englishNotPassed\":[],\"reasons\":[\"probation\"],\"probation\":true,\"allowance\":23,\"standardAllowance\":30,\"reduced\":true,\"eligibility\":\"notEligible\",\"failedCount\":0,\"hasIncomplete\":true},\"59-59004\":{\"workflowStatus\":\"notStarted\",\"probationNote\":null,\"allowanceNote\":null,\"failedCourses\":[],\"englishNotPassed\":[],\"reasons\":[\"transfer\"],\"probation\":false,\"allowance\":28,\"standardAllowance\":28,\"reduced\":false,\"eligibility\":\"eligible\",\"failedCount\":0,\"hasIncomplete\":false},\"59-59005\":{\"workflowStatus\":\"notStarted\",\"probationNote\":null,\"allowanceNote\":null,\"failedCourses\":[{\"code\":\"CSEN 102\",\"name\":\"Introduction to Computer Science\",\"semester\":1},{\"code\":\"MATH 103\",\"name\":\"Maths\",\"semester\":1}],\"englishNotPassed\":[],\"reasons\":[\"transfer\"],\"probation\":false,\"allowance\":28,\"standardAllowance\":28,\"reduced\":false,\"eligibility\":\"eligible\",\"failedCount\":2,\"hasIncomplete\":false},\"59-59006\":{\"workflowStatus\":\"notStarted\",\"probationNote\":null,\"allowanceNote\":null,\"failedCourses\":[{\"code\":\"CSEN 102\",\"name\":\"Introduction to Computer Science\",\"semester\":1},{\"code\":\"MATH 103\",\"name\":\"Maths\",\"semester\":1},{\"code\":\"PHYS 101\",\"name\":\"Physics\",\"semester\":1}],\"englishNotPassed\":[],\"reasons\":[\"moreThanTwoFailed\"],\"probation\":false,\"allowance\":28,\"standardAllowance\":28,\"reduced\":false,\"eligibility\":\"notEligible\",\"failedCount\":3,\"hasIncomplete\":false},\"59-59007\":{\"workflowStatus\":\"notStarted\",\"probationNote\":null,\"allowanceNote\":null,\"failedCourses\":[],\"englishNotPassed\":[{\"code\":\"RPW 401\",\"name\":\"Research Paper Writing\",\"semester\":3}],\"reasons\":[\"transfer\"],\"probation\":false,\"allowance\":28,\"standardAllowance\":28,\"reduced\":false,\"eligibility\":\"notEligible\",\"failedCount\":0,\"hasIncomplete\":false},\"59-59008\":{\"workflowStatus\":\"notStarted\",\"probationNote\":null,\"allowanceNote\":null,\"failedCourses\":[],\"englishNotPassed\":[],\"reasons\":[\"unattendedCourses\"],\"probation\":false,\"allowance\":28,\"standardAllowance\":28,\"reduced\":false,\"eligibility\":\"eligible\",\"failedCount\":0,\"hasIncomplete\":false},\"59-59009\":{\"workflowStatus\":\"notStarted\",\"probationNote\":null,\"allowanceNote\":null,\"failedCourses\":[{\"code\":\"ELCT 301\",\"name\":\"Electric Circuits I\",\"semester\":3},{\"code\":\"MATH 301\",\"name\":\"Mathematics III\",\"semester\":3},{\"code\":\"PHYSt 301\",\"name\":\"Physics III (theory)\",\"semester\":3}],\"englishNotPassed\":[{\"code\":\"CPS 402\",\"name\":\"Communication and Presentation Skills\",\"semester\":4},{\"code\":\"RPW 401\",\"name\":\"Research Paper Writing\",\"semester\":3}],\"reasons\":[\"probation\",\"moreThanTwoFailed\",\"unattendedCourses\"],\"probation\":true,\"allowance\":26,\"standardAllowance\":34,\"reduced\":true,\"eligibility\":\"notEligible\",\"failedCount\":3,\"hasIncomplete\":true},\"59-59010\":{\"workflowStatus\":\"notStarted\",\"probationNote\":null,\"allowanceNote\":null,\"failedCourses\":[],\"englishNotPassed\":[],\"reasons\":[\"undeclaredMajor\"],\"probation\":false,\"allowance\":34,\"standardAllowance\":34,\"reduced\":false,\"eligibility\":\"cannotBeDetermined\",\"failedCount\":null,\"hasIncomplete\":false},\"59-59011\":{\"workflowStatus\":\"notStarted\",\"probationNote\":\"GPA missing, cannot determine probation\",\"allowanceNote\":\"May be reduced if the student is on probation\",\"failedCourses\":[],\"englishNotPassed\":[],\"reasons\":[\"transfer\"],\"probation\":null,\"allowance\":30,\"standardAllowance\":30,\"reduced\":false,\"eligibility\":\"notEligible\",\"failedCount\":0,\"hasIncomplete\":true}}"
     },
     {
       "key": "normalStudentId",
@@ -232,6 +232,11 @@
               " pm.expect(result.failedCourses).to.eql(expected.failedCourses);",
               " pm.expect(result.englishNotPassed).to.eql(expected.englishNotPassed);",
               " pm.expect(result.incompleteCourses.length > 0).to.eql(expected.hasIncomplete);",
+              " for (const course of result.incompleteCourses) {",
+              "  pm.expect(Object.keys(course).sort()).to.eql(['code', 'name', 'semester']);",
+              "  pm.expect(course.name).to.be.a('string');",
+              "  pm.expect(course.semester).to.be.within(1, 6);",
+              " }",
               "});"
             ]
           }
@@ -297,6 +302,11 @@
               " pm.expect(result.failedCourses).to.eql(expected.failedCourses);",
               " pm.expect(result.englishNotPassed).to.eql(expected.englishNotPassed);",
               " pm.expect(result.incompleteCourses.length > 0).to.eql(expected.hasIncomplete);",
+              " for (const course of result.incompleteCourses) {",
+              "  pm.expect(Object.keys(course).sort()).to.eql(['code', 'name', 'semester']);",
+              "  pm.expect(course.name).to.be.a('string');",
+              "  pm.expect(course.semester).to.be.within(1, 6);",
+              " }",
               "});"
             ]
           }
@@ -362,6 +372,11 @@
               " pm.expect(result.failedCourses).to.eql(expected.failedCourses);",
               " pm.expect(result.englishNotPassed).to.eql(expected.englishNotPassed);",
               " pm.expect(result.incompleteCourses.length > 0).to.eql(expected.hasIncomplete);",
+              " for (const course of result.incompleteCourses) {",
+              "  pm.expect(Object.keys(course).sort()).to.eql(['code', 'name', 'semester']);",
+              "  pm.expect(course.name).to.be.a('string');",
+              "  pm.expect(course.semester).to.be.within(1, 6);",
+              " }",
               "});"
             ]
           }
@@ -427,6 +442,11 @@
               " pm.expect(result.failedCourses).to.eql(expected.failedCourses);",
               " pm.expect(result.englishNotPassed).to.eql(expected.englishNotPassed);",
               " pm.expect(result.incompleteCourses.length > 0).to.eql(expected.hasIncomplete);",
+              " for (const course of result.incompleteCourses) {",
+              "  pm.expect(Object.keys(course).sort()).to.eql(['code', 'name', 'semester']);",
+              "  pm.expect(course.name).to.be.a('string');",
+              "  pm.expect(course.semester).to.be.within(1, 6);",
+              " }",
               "});"
             ]
           }
@@ -492,6 +512,11 @@
               " pm.expect(result.failedCourses).to.eql(expected.failedCourses);",
               " pm.expect(result.englishNotPassed).to.eql(expected.englishNotPassed);",
               " pm.expect(result.incompleteCourses.length > 0).to.eql(expected.hasIncomplete);",
+              " for (const course of result.incompleteCourses) {",
+              "  pm.expect(Object.keys(course).sort()).to.eql(['code', 'name', 'semester']);",
+              "  pm.expect(course.name).to.be.a('string');",
+              "  pm.expect(course.semester).to.be.within(1, 6);",
+              " }",
               "});"
             ]
           }
@@ -557,6 +582,11 @@
               " pm.expect(result.failedCourses).to.eql(expected.failedCourses);",
               " pm.expect(result.englishNotPassed).to.eql(expected.englishNotPassed);",
               " pm.expect(result.incompleteCourses.length > 0).to.eql(expected.hasIncomplete);",
+              " for (const course of result.incompleteCourses) {",
+              "  pm.expect(Object.keys(course).sort()).to.eql(['code', 'name', 'semester']);",
+              "  pm.expect(course.name).to.be.a('string');",
+              "  pm.expect(course.semester).to.be.within(1, 6);",
+              " }",
               "});"
             ]
           }
@@ -622,6 +652,11 @@
               " pm.expect(result.failedCourses).to.eql(expected.failedCourses);",
               " pm.expect(result.englishNotPassed).to.eql(expected.englishNotPassed);",
               " pm.expect(result.incompleteCourses.length > 0).to.eql(expected.hasIncomplete);",
+              " for (const course of result.incompleteCourses) {",
+              "  pm.expect(Object.keys(course).sort()).to.eql(['code', 'name', 'semester']);",
+              "  pm.expect(course.name).to.be.a('string');",
+              "  pm.expect(course.semester).to.be.within(1, 6);",
+              " }",
               "});"
             ]
           }
@@ -687,6 +722,11 @@
               " pm.expect(result.failedCourses).to.eql(expected.failedCourses);",
               " pm.expect(result.englishNotPassed).to.eql(expected.englishNotPassed);",
               " pm.expect(result.incompleteCourses.length > 0).to.eql(expected.hasIncomplete);",
+              " for (const course of result.incompleteCourses) {",
+              "  pm.expect(Object.keys(course).sort()).to.eql(['code', 'name', 'semester']);",
+              "  pm.expect(course.name).to.be.a('string');",
+              "  pm.expect(course.semester).to.be.within(1, 6);",
+              " }",
               "});"
             ]
           }
@@ -752,6 +792,11 @@
               " pm.expect(result.failedCourses).to.eql(expected.failedCourses);",
               " pm.expect(result.englishNotPassed).to.eql(expected.englishNotPassed);",
               " pm.expect(result.incompleteCourses.length > 0).to.eql(expected.hasIncomplete);",
+              " for (const course of result.incompleteCourses) {",
+              "  pm.expect(Object.keys(course).sort()).to.eql(['code', 'name', 'semester']);",
+              "  pm.expect(course.name).to.be.a('string');",
+              "  pm.expect(course.semester).to.be.within(1, 6);",
+              " }",
               "});"
             ]
           }
@@ -817,6 +862,11 @@
               " pm.expect(result.failedCourses).to.eql(expected.failedCourses);",
               " pm.expect(result.englishNotPassed).to.eql(expected.englishNotPassed);",
               " pm.expect(result.incompleteCourses.length > 0).to.eql(expected.hasIncomplete);",
+              " for (const course of result.incompleteCourses) {",
+              "  pm.expect(Object.keys(course).sort()).to.eql(['code', 'name', 'semester']);",
+              "  pm.expect(course.name).to.be.a('string');",
+              "  pm.expect(course.semester).to.be.within(1, 6);",
+              " }",
               "});"
             ]
           }
@@ -882,6 +932,11 @@
               " pm.expect(result.failedCourses).to.eql(expected.failedCourses);",
               " pm.expect(result.englishNotPassed).to.eql(expected.englishNotPassed);",
               " pm.expect(result.incompleteCourses.length > 0).to.eql(expected.hasIncomplete);",
+              " for (const course of result.incompleteCourses) {",
+              "  pm.expect(Object.keys(course).sort()).to.eql(['code', 'name', 'semester']);",
+              "  pm.expect(course.name).to.be.a('string');",
+              "  pm.expect(course.semester).to.be.within(1, 6);",
+              " }",
               "});"
             ]
           }

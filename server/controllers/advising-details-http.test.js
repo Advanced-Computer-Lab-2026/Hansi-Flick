@@ -83,6 +83,7 @@ add(advisor, coordinator, administrator, removedAdvisor, deactivatedAdvisor, stu
 const course = (code, semester) => ({
   _id: id(),
   code,
+  name: `${code} name`,
   curriculum: [MAJORS.CSEN, MAJORS.DMET].map((major) => ({ major, semester })),
 })
 const COURSES = [
@@ -131,8 +132,13 @@ before(async () => {
       return recordsByStudent.get(String(filter.student)) ?? []
     }
     if (this.model === Course && this.op === 'find') {
-      dataReads.push({ model: 'Course', filter })
-      return COURSES
+      dataReads.push({ model: 'Course', filter, fields: this._fields })
+      // Honours select(), so a field the controller doesn't ask for really is missing.
+      return COURSES.map((entry) =>
+        Object.fromEntries(
+          Object.entries(entry).filter(([key]) => key === '_id' || this._fields?.[key]),
+        ),
+      )
     }
     if (this.model === StudentSchedule && this.op === 'findOne') {
       dataReads.push({ model: 'StudentSchedule', filter })
@@ -308,7 +314,7 @@ test('the response has exactly the expected shape', async () => {
         failedCount: 0,
         maxFailedCourses: 2,
         failedCourses: [],
-        englishNotPassed: ['RPW 401'],
+        englishNotPassed: [{ code: 'RPW 401', name: 'RPW 401 name', semester: 3 }],
         incompleteCourses: [],
       },
     },
@@ -336,6 +342,12 @@ test('no sensitive field or value reaches the response, for any allowed role', a
     assert.equal(text.includes(SECRET_HASH), false)
     assert.equal(text.includes(student.email), false)
   }
+})
+
+test('course queries select the name, and nothing beyond what the lists need', async () => {
+  await request(student._id)
+  const { fields } = dataReads.find(({ model }) => model === 'Course')
+  assert.deepEqual(Object.keys(fields).sort(), ['code', 'curriculum', 'name'])
 })
 
 test('queries read only what they need, for this student', async () => {
@@ -507,7 +519,10 @@ test('eligibility is calculated from the student records', async () => {
 
   const two = await result(twoFailed)
   assert.equal(two.status, BACHELOR_ELIGIBILITY.ELIGIBLE)
-  assert.deepEqual(two.failedCourses, ['CSEN 102', 'CSEN 301'])
+  assert.deepEqual(two.failedCourses, [
+    { code: 'CSEN 102', name: 'CSEN 102 name', semester: 1 },
+    { code: 'CSEN 301', name: 'CSEN 301 name', semester: 3 },
+  ])
 
   const three = await result(threeFailed)
   assert.equal(three.status, BACHELOR_ELIGIBILITY.NOT_ELIGIBLE)
@@ -519,7 +534,10 @@ test('eligibility is calculated from the student records', async () => {
 
   const missing = await result(incomplete)
   assert.equal(missing.status, BACHELOR_ELIGIBILITY.NOT_ELIGIBLE)
-  assert.deepEqual(missing.incompleteCourses, ['CSEN 501', 'CSEN 601'])
+  assert.deepEqual(missing.incompleteCourses, [
+    { code: 'CSEN 501', name: 'CSEN 501 name', semester: 5 },
+    { code: 'CSEN 601', name: 'CSEN 601 name', semester: 6 },
+  ])
 })
 
 test("another student's records are not used", async () => {

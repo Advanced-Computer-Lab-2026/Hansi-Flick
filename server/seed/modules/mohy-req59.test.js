@@ -35,7 +35,12 @@ const row = (reasons, probation, allowance, standardAllowance, eligibility, fail
   hasIncomplete: false,
   ...more,
 })
-const ENGLISH_AHEAD = ['CPS 402', 'RPW 401']
+const planned = (...codes) =>
+  codes.map((code) => {
+    const { name, curriculum } = CURRICULUM.find((entry) => entry.code === code)
+    return { code, name, semester: curriculum.find(({ major }) => major === 'CSEN').semester }
+  })
+const ENGLISH_AHEAD = planned('CPS 402', 'RPW 401')
 
 // The fixture table in the Req 59 report, and what the Postman collection asserts.
 const EXPECTED = {
@@ -50,13 +55,13 @@ const EXPECTED = {
   '59-59003': row(['probation'], true, 23, 30, 'notEligible', 0, { hasIncomplete: true }),
   '59-59004': row(['transfer'], false, 28, 28, 'eligible', 0),
   '59-59005': row(['transfer'], false, 28, 28, 'eligible', 2, {
-    failedCourses: ['CSEN 102', 'MATH 103'],
+    failedCourses: planned('CSEN 102', 'MATH 103'),
   }),
   '59-59006': row(['moreThanTwoFailed'], false, 28, 28, 'notEligible', 3, {
-    failedCourses: ['CSEN 102', 'MATH 103', 'PHYS 101'],
+    failedCourses: planned('CSEN 102', 'MATH 103', 'PHYS 101'),
   }),
   '59-59007': row(['transfer'], false, 28, 28, 'notEligible', 0, {
-    englishNotPassed: ['RPW 401'],
+    englishNotPassed: planned('RPW 401'),
   }),
   '59-59008': row(['unattendedCourses'], false, 28, 28, 'eligible', 0),
   '59-59009': row(
@@ -67,7 +72,7 @@ const EXPECTED = {
     'notEligible',
     3,
     {
-      failedCourses: ['ELCT 301', 'MATH 301', 'PHYSt 301'],
+      failedCourses: planned('ELCT 301', 'MATH 301', 'PHYSt 301'),
       englishNotPassed: ENGLISH_AHEAD,
       hasIncomplete: true,
     },

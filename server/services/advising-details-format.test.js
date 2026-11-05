@@ -5,6 +5,7 @@ import {
   describeAllowance,
   eligibilityBadge,
   eligibilityCourseLists,
+  groupCoursesBySemester,
   probationBadge,
   summarizeEligibility,
 } from '../../client/src/pages/student-workspace/advising-details-format.js'
@@ -23,7 +24,9 @@ const eligibility = (overrides = {}) => ({
   incompleteCourses: [],
   ...overrides,
 })
-const courses = (count) => Array.from({ length: count }, (_, index) => `CSEN ${index + 100}`)
+const course = (code, semester = 3, name = `${code} name`) => ({ code, name, semester })
+const courses = (count) =>
+  Array.from({ length: count }, (_, index) => course(`CSEN ${index + 100}`))
 
 test('the client eligibility values match the server', () => {
   assert.deepEqual({ ...BACHELOR_ELIGIBILITY }, { ...SERVER_ELIGIBILITY })
@@ -32,7 +35,7 @@ test('the client eligibility values match the server', () => {
 test('not eligible: the summary counts incomplete courses and names English courses', () => {
   assert.equal(
     summarizeEligibility(
-      eligibility({ incompleteCourses: courses(14), englishNotPassed: ['RPW 401'] }),
+      eligibility({ incompleteCourses: courses(14), englishNotPassed: [course('RPW 401')] }),
     ),
     'Not eligible: 14 semester 1–6 courses not completed, RPW 401 not passed',
   )
@@ -47,7 +50,9 @@ test('not eligible: one incomplete course reads as singular', () => {
 
 test('not eligible: several English courses are all named', () => {
   assert.equal(
-    summarizeEligibility(eligibility({ englishNotPassed: ['AS 102', 'RPW 401'] })),
+    summarizeEligibility(
+      eligibility({ englishNotPassed: [course('AS 102', 1), course('RPW 401')] }),
+    ),
     'Not eligible: AS 102, RPW 401 not passed',
   )
 })
@@ -62,7 +67,11 @@ test('not eligible: too many failures are stated with the limit from the API', (
 test('not eligible: failures within the limit are not named as the cause', () => {
   assert.equal(
     summarizeEligibility(
-      eligibility({ failedCount: 2, failedCourses: courses(2), englishNotPassed: ['RPW 401'] }),
+      eligibility({
+        failedCount: 2,
+        failedCourses: courses(2),
+        englishNotPassed: [course('RPW 401')],
+      }),
     ),
     'Not eligible: RPW 401 not passed',
   )
@@ -102,15 +111,69 @@ test('missing or unknown eligibility never throws', () => {
 
 test('the expandable lists leave out empty ones, and are empty when nothing is listed', () => {
   assert.deepEqual(eligibilityCourseLists(eligibility()), [])
+  const lists = eligibilityCourseLists(
+    eligibility({ englishNotPassed: [course('RPW 401')], failedCourses: [course('CSEN 102', 1)] }),
+  )
   assert.deepEqual(
-    eligibilityCourseLists(
-      eligibility({ englishNotPassed: ['RPW 401'], failedCourses: ['CSEN 102'] }),
-    ),
+    lists.map(({ title }) => title),
+    ['English not passed', 'Unresolved failed courses'],
+  )
+})
+
+test('each list is grouped by semester, then sorted by code inside each group', () => {
+  const [list] = eligibilityCourseLists(
+    eligibility({
+      incompleteCourses: [
+        course('CSEN 601', 6),
+        course('MATH 301', 3),
+        course('CSEN 102', 1),
+        course('CSEN 301', 3),
+      ],
+    }),
+  )
+  assert.deepEqual(
+    list.groups.map(({ label, courses: grouped }) => [label, grouped.map(({ code }) => code)]),
     [
-      { title: 'English not passed', courses: ['RPW 401'] },
-      { title: 'Unresolved failed courses', courses: ['CSEN 102'] },
+      ['Semester 1', ['CSEN 102']],
+      ['Semester 3', ['CSEN 301', 'MATH 301']],
+      ['Semester 6', ['CSEN 601']],
     ],
   )
+})
+
+test('semesters sort as numbers, and groups keep each course name', () => {
+  const groups = groupCoursesBySemester([course('A 1', 10, 'Later'), course('B 1', 2, 'Earlier')])
+  assert.deepEqual(
+    groups.map(({ semester }) => semester),
+    [2, 10],
+  )
+  assert.equal(groups[0].courses[0].name, 'Earlier')
+})
+
+test('a course with no semester goes last, under its own heading', () => {
+  const groups = groupCoursesBySemester([
+    { code: 'RPW 401', name: null, semester: null },
+    course('AS 102', 1),
+  ])
+  assert.deepEqual(
+    groups.map(({ label }) => label),
+    ['Semester 1', 'No semester listed'],
+  )
+})
+
+test('grouping does not reorder the summary: English stays in API order', () => {
+  const data = eligibility({ englishNotPassed: [course('CPS 402', 4), course('RPW 401', 3)] })
+  assert.equal(summarizeEligibility(data), 'Not eligible: CPS 402, RPW 401 not passed')
+  const [list] = eligibilityCourseLists(data)
+  assert.deepEqual(
+    list.groups.map(({ semester }) => semester),
+    [3, 4],
+  )
+})
+
+test('grouping handles missing input', () => {
+  assert.deepEqual(groupCoursesBySemester(undefined), [])
+  assert.deepEqual(groupCoursesBySemester([]), [])
 })
 
 test('allowance wording, using the real service results', () => {

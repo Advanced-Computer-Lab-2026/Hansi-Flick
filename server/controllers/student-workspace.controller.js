@@ -105,7 +105,7 @@ export async function getAdvisingDetails(req, res) {
     Course.find({
       $or: [{ 'curriculum.major': student.major }, { code: { $in: ENGLISH_COURSE_CODES } }],
     })
-      .select('code curriculum')
+      .select('code name curriculum')
       .lean(),
     getWorkflowStatus(student),
   ])

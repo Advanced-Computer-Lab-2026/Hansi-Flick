@@ -80,10 +80,19 @@ export function getAdvisingReasons(student) {
   return [...(student.advisingReasons ?? [])]
 }
 
+const semesterIn = (course, major) =>
+  course.curriculum?.find((placement) => placement.major === major)?.semester ?? null
+
 const isRequiredForBachelor = (course, major) => {
-  const semester = course.curriculum?.find((placement) => placement.major === major)?.semester
+  const semester = semesterIn(course, major)
   return semester != null && semester <= LAST_BACHELOR_REQUIRED_SEMESTER
 }
+
+const courseSummary = (course, major) => ({
+  code: course.code,
+  name: course.name ?? null,
+  semester: semesterIn(course, major),
+})
 
 // `records` are one student's attempts (AcademicRecord) with `course` as an ID or a
 // populated course. `courses` is the catalogue, each with `code` and `curriculum`.
@@ -113,7 +122,14 @@ export function getBachelorEligibility({ major, records = [], courses = [] }) {
   const passedCodes = new Set(
     courses.filter((course) => statusesOf(course).has(PASSED)).map((course) => course.code),
   )
-  const englishNotPassed = ENGLISH_COURSE_CODES.filter((code) => !passedCodes.has(code))
+  // Keeps the list's own order, which the UI summary uses. A code missing from the
+  // catalogue still appears, with no name or semester.
+  const englishNotPassed = ENGLISH_COURSE_CODES.filter((code) => !passedCodes.has(code)).map(
+    (code) => {
+      const course = courses.find((entry) => entry.code === code)
+      return course ? courseSummary(course, major) : { code, name: null, semester: null }
+    },
+  )
 
   const failedCourses = []
   const incompleteCourses = []
@@ -122,17 +138,17 @@ export function getBachelorEligibility({ major, records = [], courses = [] }) {
       (course) =>
         !ENGLISH_COURSE_CODES.includes(course.code) && isRequiredForBachelor(course, major),
     )
-    .sort((a, b) => a.code.localeCompare(b.code))
+    .sort((a, b) => semesterIn(a, major) - semesterIn(b, major) || a.code.localeCompare(b.code))
   for (const course of required) {
     const statuses = statusesOf(course)
     if (statuses.has(PASSED)) continue
-    if (statuses.has(FAILED)) failedCourses.push(course.code)
-    else incompleteCourses.push(course.code)
+    if (statuses.has(FAILED)) failedCourses.push(courseSummary(course, major))
+    else incompleteCourses.push(courseSummary(course, major))
   }
 
   const reasons = [
-    ...englishNotPassed.map((code) => `English course not completed: ${code}`),
-    ...incompleteCourses.map((code) => `Semester 1–6 course not completed: ${code}`),
+    ...englishNotPassed.map(({ code }) => `English course not completed: ${code}`),
+    ...incompleteCourses.map(({ code }) => `Semester 1–6 course not completed: ${code}`),
   ]
   if (failedCourses.length > MAX_FAILED_COURSES_FOR_BACHELOR) {
     reasons.push(

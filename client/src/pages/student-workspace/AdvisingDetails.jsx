@@ -5,6 +5,14 @@ import EmptyState from '@/components/EmptyState'
 import StatusBadge from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { ADVISING_REASON_LABELS } from '@/constants'
 import api, { getErrorMessage } from '@/lib/api'
 import {
@@ -81,6 +89,32 @@ function ScheduleStatus({ workflow }) {
   )
 }
 
+function SemesterCourses({ listTitle, label, courses }) {
+  return (
+    <div className="space-y-1">
+      <h5 className="text-sm font-medium text-muted-foreground">{label}:</h5>
+      <div className="rounded-lg border">
+        <Table aria-label={`${listTitle}, ${label}`}>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Course code</TableHead>
+              <TableHead className="w-full whitespace-normal">Course name</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {courses.map(({ code, name }) => (
+              <TableRow key={code}>
+                <TableCell className="font-mono whitespace-nowrap">{code}</TableCell>
+                <TableCell className="wrap-anywhere whitespace-normal">{name ?? '—'}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  )
+}
+
 function BachelorEligibility({ eligibility }) {
   const lists = eligibilityCourseLists(eligibility)
   return (
@@ -90,17 +124,22 @@ function BachelorEligibility({ eligibility }) {
       {lists.length > 0 && (
         <details className="rounded-lg border bg-card p-4">
           <summary className="cursor-pointer text-sm font-medium">View course details</summary>
-          <div className="mt-4 grid gap-4 sm:grid-cols-3">
-            {lists.map(({ title, courses }) => (
-              <div key={title} className="space-y-2">
+          <div className="mt-4 space-y-4">
+            {lists.map(({ title, courses, groups }) => (
+              <div key={title} className="space-y-3">
                 <h4 className="text-sm font-medium">
                   {title} ({courses.length})
                 </h4>
-                <ul className="space-y-1 font-mono text-xs">
-                  {courses.map((code) => (
-                    <li key={code}>{code}</li>
+                <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 2xl:grid-cols-3">
+                  {groups.map(({ label, courses: grouped }) => (
+                    <SemesterCourses
+                      key={label}
+                      listTitle={title}
+                      label={label}
+                      courses={grouped}
+                    />
                   ))}
-                </ul>
+                </div>
               </div>
             ))}
           </div>

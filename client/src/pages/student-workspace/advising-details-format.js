@@ -46,11 +46,31 @@ export function summarizeEligibility(eligibility) {
       `${counted(incompleteCourses.length, 'semester 1–6 course', 'semester 1–6 courses')} not completed`,
     )
   }
-  if (englishNotPassed.length) parts.push(`${englishNotPassed.join(', ')} not passed`)
+  if (englishNotPassed.length) {
+    parts.push(`${englishNotPassed.map(({ code }) => code).join(', ')} not passed`)
+  }
   if (failedCount > maxFailedCourses) {
     parts.push(`${failedCourses(failedCount)} (at most ${maxFailedCourses} allowed)`)
   }
   return parts.length ? `Not eligible: ${parts.join(', ')}` : 'Not eligible'
+}
+
+// [{ semester: 3, label: 'Semester 3', courses: [...] }], by semester, then code.
+// A course with no semester goes last, under "No semester listed".
+export function groupCoursesBySemester(courses = []) {
+  const groups = new Map()
+  for (const course of courses) {
+    const semester = course.semester ?? null
+    if (!groups.has(semester)) groups.set(semester, [])
+    groups.get(semester).push(course)
+  }
+  return [...groups]
+    .sort(([a], [b]) => (a ?? Infinity) - (b ?? Infinity))
+    .map(([semester, grouped]) => ({
+      semester,
+      label: semester === null ? 'No semester listed' : `Semester ${semester}`,
+      courses: [...grouped].sort((a, b) => a.code.localeCompare(b.code)),
+    }))
 }
 
 // The headed lists for the expandable section. Empty lists are left out.
@@ -59,7 +79,9 @@ export function eligibilityCourseLists(eligibility) {
     { title: 'English not passed', courses: eligibility?.englishNotPassed },
     { title: 'Semester 1–6 not completed', courses: eligibility?.incompleteCourses },
     { title: 'Unresolved failed courses', courses: eligibility?.failedCourses },
-  ].filter(({ courses }) => courses?.length)
+  ]
+    .filter(({ courses }) => courses?.length)
+    .map((list) => ({ ...list, groups: groupCoursesBySemester(list.courses) }))
 }
 
 export function describeAllowance(allowance) {
