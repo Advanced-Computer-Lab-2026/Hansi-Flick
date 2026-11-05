@@ -17,6 +17,8 @@ import studentWorkspaceRoutes from './routes/student-workspace.routes.js'
 import studentsRoutes from './routes/students.routes.js'
 import templatesRoutes from './routes/templates.routes.js'
 import termsRoutes from './routes/terms.routes.js'
+import graduationPlansRoutes from './routes/graduation-plans.routes.js'
+import exitExamsRoutes from './routes/exit-exams.routes.js'
 import respond from './utils/respond.js'
 
 const app = express()
@@ -31,6 +33,8 @@ app.get('/api/health', (_req, res) => {
   respond.success(res, { data: { status: 'ok' }, message: 'Server is running' })
 })
 
+app.use('/api/graduation-plans', graduationPlansRoutes)
+app.use('/api/exit-exams', exitExamsRoutes)
 app.use('/api/auth', authRoutes)
 app.use('/api/profile', profileRoutes)
 app.use('/api/notifications', notificationsRoutes)
