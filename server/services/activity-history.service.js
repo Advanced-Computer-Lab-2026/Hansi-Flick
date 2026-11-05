@@ -1,3 +1,4 @@
+import { SCHEDULE_ACTIVITY_ACTIONS } from '../constants/index.js'
 import { ScheduleActivity } from '../models/index.js'
 
 // Schedule processing code can call this helper after a successful process or
@@ -7,17 +8,20 @@ export async function recordScheduleActivity({
   student,
   schedule,
   action,
-  actor,
-  occurredAt = new Date(),
-  reopeningReason,
+  staff,
+  reason,
 }) {
   return ScheduleActivity.create({
     student: student?._id ?? student,
     schedule: schedule?._id ?? schedule,
     action,
     scheduleVersion: schedule.version,
-    actor: actor?._id ?? actor,
-    occurredAt,
-    reopeningReason,
+    staff: {
+      user: staff?._id ?? staff,
+      fullName: staff?.fullName,
+      email: staff?.email,
+      role: staff?.role,
+    },
+    ...(action === SCHEDULE_ACTIVITY_ACTIONS.REOPENED ? { reason } : {}),
   })
 }

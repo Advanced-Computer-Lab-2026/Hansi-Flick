@@ -17,7 +17,7 @@ function requestSummary(request) {
     _id: request._id,
     type: 'slotChange',
     status: request.status,
-    submittedAt: request.submittedAt,
+    submittedAt: request.submittedAt ?? request.createdAt,
     courseCode: request.course?.code,
     studentId: request.student?.studentId,
   }

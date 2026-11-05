@@ -11,6 +11,13 @@ import { COURSE_TYPES, MAJORS } from '../../constants/index.js'
 // - English and German courses are "usually semesters 1-4"; they're spread one per
 //   semester. German, Seminar, Introduction to Management and Project Management
 //   are humanities (req 60).
+// - The sheet gives English and German hours without a lecture/tutorial/lab split.
+//   Per the team: every English course is 1 weekly tutorial (2 tutorial hours) and
+//   every German course 2 weekly tutorials (4 tutorial hours).
+// - Lecture/tutorial/lab hours are that component's credit hours. Each meeting is a
+//   90-minute slot; per the product manager the hours suggest roughly one meeting
+//   per 2 hours (3 lecture hours -> 2 lectures, suggestedMeetingCount), and the
+//   instructor decides which meetings are weekly or every other week.
 
 const { CSEN, DMET } = MAJORS
 const both = (semester) => [
@@ -49,8 +56,8 @@ export const CURRICULUM = [
   course('CHEMt 102', 'Chemistry (theory)', [2, 2, 0], both(1)),
   course('PHYS 101', 'Physics', [3, 2, 0], both(1)),
   course('EDPT 201', 'Production Technology', [1, 2, 0], both(1)),
-  course('AS 102', 'English for Academic Purposes', [2, 0, 0], both(1)),
-  course('DE 101', 'German 1', [2, 2, 0], both(1), [], HUMA),
+  course('AS 102', 'English for Academic Purposes', [0, 2, 0], both(1)),
+  course('DE 101', 'German 1', [0, 4, 0], both(1), [], HUMA),
 
   // Semester 2
   course('MATH 203', 'Mathematics I', [4, 4, 0], both(2), ['MATH 103']),
@@ -58,8 +65,8 @@ export const CURRICULUM = [
   course('CSEN 202', 'Introduction to Computer Programming', [2, 2, 2], both(2), ['CSEN 102']),
   course('ENGD 301', 'Engineering Drawing and Design', [1, 2, 0], both(2)),
   course('ELCT 201', 'Digital Logic Design', [2, 2, 0], both(2)),
-  course('SM 101', 'Scientific Methods', [2, 0, 0], both(2)),
-  course('DE 202', 'German 2', [2, 2, 0], both(2), ['DE 101'], HUMA),
+  course('SM 101', 'Scientific Methods', [0, 2, 0], both(2)),
+  course('DE 202', 'German 2', [0, 4, 0], both(2), ['DE 101'], HUMA),
 
   // Semester 3
   course('MATH 301', 'Mathematics III', [4, 4, 0], both(3), ['MATH 103', 'MATH 203']),
@@ -70,8 +77,8 @@ export const CURRICULUM = [
     'CSEN 102',
     'CSEN 202',
   ]),
-  course('RPW 401', 'Research Paper Writing', [2, 0, 0], both(3)),
-  course('DE 303', 'German 3', [2, 2, 0], both(3), ['DE 202'], HUMA),
+  course('RPW 401', 'Research Paper Writing', [0, 2, 0], both(3)),
+  course('DE 303', 'German 3', [0, 4, 0], both(3), ['DE 202'], HUMA),
 
   // Semester 4
   course('MATH 401', 'Mathematics IV Probability and Statistics', [2, 2, 0], both(4), [
@@ -86,8 +93,8 @@ export const CURRICULUM = [
   course('CSEN 401', 'Computer Programming Lab', [2, 0, 2], both(4), ['CSEN 202', 'CSEN 301']),
   course('ELCT 401', 'Electric Circuits II', [2, 2, 2], both(4), ['ELCT 301']),
   course('COMM 401', 'Signal and System Theory', [2, 2, 2], both(4), ['MATH 103']),
-  course('CPS 402', 'Communication and Presentation Skills', [2, 0, 0], both(4)),
-  course('DE 404', 'German 4', [2, 2, 0], both(4), ['DE 303'], HUMA),
+  course('CPS 402', 'Communication and Presentation Skills', [0, 2, 0], both(4)),
+  course('DE 404', 'German 4', [0, 4, 0], both(4), ['DE 303'], HUMA),
 
   // Semester 5
   course('MATH 501', 'Mathematics V (Discrete Math)', [2, 2, 0], both(5)),

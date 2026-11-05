@@ -28,7 +28,7 @@ function summary(request) {
   return {
     _id: request._id,
     status: request.status,
-    submittedAt: request.submittedAt,
+    submittedAt: request.submittedAt ?? request.createdAt,
     decidedAt: request.decidedAt,
     preferenceNote: request.preferenceNote,
     responseNote: request.responseNote,
@@ -56,7 +56,7 @@ async function visibleRequestFilter(req, query) {
     filter.advisor = query.advisor
   }
   const range = dateRange(query)
-  if (Object.keys(range).length) filter.submittedAt = range
+  if (Object.keys(range).length) filter.createdAt = range
 
   const requests = await SlotChangeRequest.find(filter)
     .populate('student', 'fullName email studentId assignedAdvisor')
@@ -71,7 +71,7 @@ async function visibleRequestFilter(req, query) {
       'slotType groupNumber day startTime endTime room maxCapacity assignedCount',
     )
     .populate('schedule', 'status version term')
-    .sort({ submittedAt: -1 })
+    .sort({ createdAt: -1 })
     .lean()
 
   const search = String(query.search ?? '')

@@ -1,7 +1,6 @@
 import { Router } from 'express'
-import { ROLES } from '../constants/index.js'
+import { ROLES, SCHEDULE_ACTIVITY_ACTIONS } from '../constants/index.js'
 import { ScheduleActivity } from '../models/index.js'
-import { SCHEDULE_ACTIVITY_ACTIONS } from '../models/schedule-activity.model.js'
 import authenticate from '../middleware/authenticate.js'
 import requireRole from '../middleware/require-role.js'
 import AppError from '../utils/app-error.js'
@@ -29,13 +28,12 @@ async function findHistory(query) {
   if (query.studentId) filter.student = query.studentId
   const from = parseDate(query.from, 'from')
   const to = parseDate(query.to, 'to', true)
-  if (from || to) filter.occurredAt = { ...(from && { $gte: from }), ...(to && { $lte: to }) }
+  if (from || to) filter.createdAt = { ...(from && { $gte: from }), ...(to && { $lte: to }) }
 
   const records = await ScheduleActivity.find(filter)
     .populate('student', 'fullName email studentId')
-    .populate('actor', 'fullName email role')
     .populate('schedule', 'version status term')
-    .sort({ occurredAt: -1 })
+    .sort({ createdAt: -1 })
     .lean()
   const search = String(query.search ?? '')
     .trim()
@@ -45,8 +43,8 @@ async function findHistory(query) {
     [
       record.student?.studentId,
       record.student?.fullName,
-      record.actor?.fullName,
-      record.actor?.email,
+      record.staff?.fullName,
+      record.staff?.email,
     ]
       .filter(Boolean)
       .some((value) => String(value).toLowerCase().includes(search)),
@@ -57,11 +55,11 @@ function row(record) {
   return {
     _id: record._id,
     action: record.action,
-    occurredAt: record.occurredAt,
+    occurredAt: record.createdAt,
     scheduleVersion: record.scheduleVersion,
-    reopeningReason: record.reopeningReason,
+    reopeningReason: record.reason,
     student: record.student,
-    staff: record.actor,
+    staff: record.staff,
     schedule: record.schedule,
   }
 }
@@ -89,11 +87,11 @@ router.get('/export', authenticate, requireRole(...VIEWERS), async (req, res) =>
       record.student?.studentId ?? '',
       record.action,
       record.scheduleVersion,
-      record.actor?.fullName ?? '',
-      record.actor?.email ?? '',
-      record.actor?.role ?? '',
-      new Date(record.occurredAt).toISOString(),
-      record.reopeningReason ?? '',
+      record.staff?.fullName ?? '',
+      record.staff?.email ?? '',
+      record.staff?.role ?? '',
+      new Date(record.createdAt).toISOString(),
+      record.reason ?? '',
     ]),
   ]
   const csv = lines

@@ -1,5 +1,44 @@
-// Owner: Layal. Extra seed data for terms and course offerings (reqs 16, 17, 22, 23, 25–27).
-// Runs after seed/base.js; `base` holds everything base created (see the end of
-// base.js): users, terms, courses, offerings, templates, schedules and wallets.
-// Add only what your pages need that base doesn't already provide.
-export default async function seed(_base) {}
+import { CourseOffering } from '../../models/index.js'
+import {
+  DAYS,
+  TIME_SLOTS,
+  suggestedMeetingCount,
+  MEETING_FREQUENCIES,
+  SLOT_TYPES,
+} from '../../constants/index.js'
+import { createOffering, HOURS_FIELD } from '../../services/offerings.service.js'
+
+// Owner: Layal. A complete, unassigned draft with multi-meeting groups, suitable
+// for edit/delete/publish checks. Base already supplies used/published examples.
+// This module only runs when the user explicitly runs the project's seed command.
+export default async function seed(base) {
+  const course = base.courses['MATH 103']
+  const term = base.terms.current
+  if (!course || !term || (await CourseOffering.exists({ course: course._id, term: term._id })))
+    return
+  let timeIndex = 0
+  const groups = Object.entries(HOURS_FIELD)
+    .filter(([, field]) => course[field] > 0)
+    .map(([slotType, field]) => ({
+      slotType,
+      groupNumber: 1,
+      ...(slotType !== SLOT_TYPES.LECTURE ? { lectureGroup: 1 } : {}),
+      maxCapacity: slotType === SLOT_TYPES.LECTURE ? 250 : 25,
+      meetings: Array.from({ length: suggestedMeetingCount(course[field]) }, () => {
+        const time = TIME_SLOTS[timeIndex++ % TIME_SLOTS.length]
+        return {
+          day: DAYS.THURSDAY,
+          startTime: time.startTime,
+          endTime: time.endTime,
+          room: 'C7.901',
+          frequency: MEETING_FREQUENCIES.WEEKLY,
+        }
+      }),
+    }))
+  await createOffering({
+    course: String(course._id),
+    term: String(term._id),
+    instructors: ['Dr. Layal Demo'],
+    groups,
+  })
+}

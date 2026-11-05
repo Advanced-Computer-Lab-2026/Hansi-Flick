@@ -2,12 +2,12 @@ import { Navigate, Outlet } from 'react-router'
 import { DevLoginPanel } from '@/components/dev/DevRoleSwitcher'
 import ThemeToggle from '@/components/ThemeToggle'
 import { useAuth } from '@/context/auth-context'
-import { HOME_BY_ROLE } from '@/router/pages'
+import { homeFor } from '@/router/pages'
 
 // The frame for pages before login (log in, reset password).
 export default function AuthLayout() {
   const { user, loading } = useAuth()
-  if (!loading && user) return <Navigate to={HOME_BY_ROLE[user.role]} replace />
+  if (!loading && user) return <Navigate to={homeFor(user)} replace />
 
   return (
     <div className="flex min-h-svh flex-col">

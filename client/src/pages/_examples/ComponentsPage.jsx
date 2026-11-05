@@ -30,6 +30,8 @@ import {
   ADVISING_WORKFLOW_STATUS_LABELS,
   COURSE_RECORD_STATUS,
   MAJORS,
+  MEETING_FREQUENCIES,
+  MEETING_WEEKS,
   NORMAL_WORKFLOW_STATUS,
   PUBLICATION_STATUS,
   SEASON_LABELS,
@@ -62,16 +64,63 @@ const GROUP_1 = [
   ['tuesday', '10:00', '11:30', 'CSEN 702', 'Microprocessors', TUTORIAL, 1, 'C7.201'],
   ['wednesday', '08:15', '09:45', 'DMET 502', 'Computer Graphics', LAB, 1, 'C6.101'],
   ['wednesday', '10:00', '11:30', 'CSEN 704', 'Advanced Computer Lab', LAB, 1, 'C6.101'],
-].map(([day, startTime, endTime, courseCode, courseName, slotType, groupNumber, room]) => ({
-  day,
-  startTime,
-  endTime,
-  courseCode,
-  courseName,
-  slotType,
-  groupNumber,
-  room,
-}))
+  // CSEN 704's lab group 1 meets twice a week (4 lab hours): one group, two items.
+  ['tuesday', '11:45', '13:15', 'CSEN 704', 'Advanced Computer Lab', LAB, 1, 'C6.101'],
+  // 3 lecture hours: a weekly lecture plus one every other week.
+  [
+    'saturday',
+    '15:45',
+    '17:15',
+    'CSEN 701',
+    'Embedded System Architecture',
+    LECTURE,
+    1,
+    'H12',
+    MEETING_FREQUENCIES.BIWEEKLY,
+    MEETING_WEEKS.ODD,
+  ],
+  // Same time as CSEN 701 above, but in the other weeks: they alternate, no clash.
+  [
+    'saturday',
+    '15:45',
+    '17:15',
+    'CSEN 702',
+    'Microprocessors',
+    LECTURE,
+    1,
+    'H13',
+    MEETING_FREQUENCIES.BIWEEKLY,
+    MEETING_WEEKS.EVEN,
+  ],
+].map(
+  (
+    [
+      day,
+      startTime,
+      endTime,
+      courseCode,
+      courseName,
+      slotType,
+      groupNumber,
+      room,
+      frequency,
+      weeks,
+    ],
+    index,
+  ) => ({
+    id: `example-${index}`,
+    day,
+    startTime,
+    endTime,
+    courseCode,
+    courseName,
+    slotType,
+    groupNumber,
+    room,
+    frequency: frequency ?? MEETING_FREQUENCIES.WEEKLY,
+    weeks,
+  }),
+)
 
 const WITH_CLASH = [
   ...GROUP_1,

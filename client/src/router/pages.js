@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   Layers,
   ListChecks,
+  ListOrdered,
   Receipt,
   Repeat,
   ScrollText,
@@ -18,9 +19,10 @@ import {
   Users,
   Wallet,
 } from 'lucide-react'
-import { ROLES } from '@/constants'
+import { ELECTIVE_SEMESTERS, ROLES } from '@/constants'
 import AdvisorsPage from '@/pages/advisors/AdvisorsPage'
 import CataloguePage from '@/pages/catalogue/CataloguePage'
+import ElectivesPage from '@/pages/electives/ElectivesPage'
 import NotificationsPage from '@/pages/notifications/NotificationsPage'
 import OfferingDetailsPage from '@/pages/offerings/OfferingDetailsPage'
 import OfferingsPage from '@/pages/offerings/OfferingsPage'
@@ -62,6 +64,15 @@ export const PAGES = [
     icon: Repeat,
     roles: [NORMAL_STUDENT],
     element: ScheduleSwapPage,
+  },
+  {
+    path: '/electives',
+    title: 'Electives',
+    icon: ListOrdered,
+    roles: [NORMAL_STUDENT],
+    // Only students in semesters 9-10 choose electives; others don't see the link.
+    showFor: (user) => ELECTIVE_SEMESTERS.includes(user.currentSemester),
+    element: ElectivesPage,
   },
   {
     path: '/academic-record',
@@ -215,9 +226,21 @@ export const PAGES = [
 // Built pages only (Sprint 2 entries have no element yet).
 export const ROUTED_PAGES = PAGES.filter((page) => page.element)
 
-// Sidebar and palette entries for a role.
-export const navPagesFor = (role) =>
-  ROUTED_PAGES.filter((page) => page.nav !== false && page.roles.includes(role))
+// A removed advisor (req 12) keeps their login as GUC staff but loses the advisor
+// pages: they only get the pages every role has (notifications, profile).
+const isRemovedAdvisor = (user) => user?.role === ADVISOR && user.inAdvisingSystem === false
+
+// Whether this user may open a page meant for `roles`.
+export const canOpenPage = (roles, user) =>
+  isRemovedAdvisor(user)
+    ? ALL_ROLES.every((role) => roles.includes(role))
+    : roles.includes(user?.role)
+
+// Sidebar and palette entries for the logged-in user.
+export const navPagesFor = (user) =>
+  ROUTED_PAGES.filter(
+    (page) => page.nav !== false && canOpenPage(page.roles, user) && (page.showFor?.(user) ?? true),
+  )
 
 // Where each role lands after logging in.
 export const HOME_BY_ROLE = {
@@ -227,3 +250,7 @@ export const HOME_BY_ROLE = {
   [COORDINATOR]: '/students',
   [ADMINISTRATOR]: '/students',
 }
+
+// Where this user lands: their role's home, or their profile once removed from
+// the advising system.
+export const homeFor = (user) => (isRemovedAdvisor(user) ? '/profile' : HOME_BY_ROLE[user?.role])

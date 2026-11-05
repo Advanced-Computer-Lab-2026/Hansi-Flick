@@ -16,7 +16,7 @@ export default function Sidebar({ onNavigate }) {
       </div>
 
       <nav aria-label="Main" className="flex flex-col gap-0.5 text-sm">
-        {navPagesFor(user.role).map(({ path, title, icon: Icon }) => (
+        {navPagesFor(user).map(({ path, title, icon: Icon }) => (
           <NavLink
             key={path}
             to={path}
