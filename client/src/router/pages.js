@@ -36,6 +36,7 @@ import StudentWorkspacePage from '@/pages/student-workspace/StudentWorkspacePage
 import AdvisingStudentsPage from '@/pages/students/AdvisingStudentsPage'
 import StudentsPage from '@/pages/students/StudentsPage'
 import ScheduleTemplatesPage from '@/pages/templates/ScheduleTemplatesPage'
+import FinancialRecordsPage from '@/pages/financials/FinancialRecordsPage'
 import TermsPage from '@/pages/terms/TermsPage'
 
 const { NORMAL_STUDENT, ADVISING_STUDENT, ADVISOR, COORDINATOR, ADMINISTRATOR } = ROLES
@@ -193,7 +194,7 @@ export const PAGES = [
     title: 'Financial records',
     icon: Receipt,
     roles: STAFF,
-    sprint: 2,
+    element: FinancialRecordsPage,
   },
   { path: '/activity-history', title: 'Activity history', icon: History, roles: STAFF, sprint: 2 },
 

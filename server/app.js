@@ -10,6 +10,7 @@ import devRoutes from './routes/dev.routes.js'
 import notificationsRoutes from './routes/notifications.routes.js'
 import offeringsRoutes from './routes/offerings.routes.js'
 import profileRoutes from './routes/profile.routes.js'
+import adminRoutes from './routes/admin.routes.js'
 import schedulesRoutes from './routes/schedules.routes.js'
 import electivesRoutes from './routes/electives.routes.js'
 import studentSelfRoutes from './routes/student-self.routes.js'
@@ -38,6 +39,7 @@ app.use('/api/students', studentsRoutes)
 app.use('/api/students', studentWorkspaceRoutes)
 app.use('/api/advisors', advisorsRoutes)
 app.use('/api/me', studentSelfRoutes)
+app.use('/api/admin', adminRoutes)
 app.use('/api/terms', termsRoutes)
 app.use('/api/courses', catalogueRoutes)
 app.use('/api/course-offerings', offeringsRoutes)
