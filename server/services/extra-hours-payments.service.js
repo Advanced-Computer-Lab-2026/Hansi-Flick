@@ -2,15 +2,16 @@ import mongoose from 'mongoose'
 import {
   EXTRA_HOURS_DECISION,
   PAYMENT_METHODS,
+  ROLES,
   SETTLEMENT_OPTIONS,
   SETTLEMENT_STATUS,
 } from '../constants/index.js'
-import { ExtraHoursRequest, Payment } from '../models/index.js'
+import { ExtraHoursRequest, Payment, User } from '../models/index.js'
 import AppError from '../utils/app-error.js'
 
 // Owner: Adham (reqs 88, 90-95, 97). Everything an advising student does with an
 // approved extra-hours request after the Coordinator decides it: see its cost,
-// pay now or defer, retry, and read the payment history.
+// pay now or defer, retry, download receipts/confirmations, and read status history.
 
 // Settlement states in which the hours and courses count (reqs 91, 92): only after
 // a successful payment, or once the deferred charge is confirmed.
@@ -50,7 +51,7 @@ export function requestView(request, latestPayment = null) {
     _id: request._id,
     reference: request.reference,
     term: request.term,
-    items: request.items.map((item) => ({
+    items: (request.items ?? []).map((item) => ({
       course: item.course,
       creditHours: item.creditHours,
       isRepeat: item.isRepeat,
@@ -71,6 +72,7 @@ export function requestView(request, latestPayment = null) {
       latestPayment?.method === PAYMENT_METHODS.GATEWAY &&
       latestPayment.settlementOption === SETTLEMENT_OPTIONS.PAY_NOW,
     latestPayment: latestPayment ? paymentView(latestPayment) : null,
+    history: request.history ?? [],
     createdAt: request.createdAt,
   }
 }
@@ -79,7 +81,8 @@ function populateRequest(query) {
   return query
     .populate('items.course', COURSE_FIELDS)
     .populate('term', TERM_FIELDS)
-    .populate('requestedBy', 'fullName')
+    .populate('requestedBy', 'fullName email role')
+    .populate('history.by', 'fullName email role')
 }
 
 // The newest Payment of each request, by request id.
@@ -141,6 +144,73 @@ export async function listPayments(student) {
         }
       : null,
   }))
+}
+
+// Req 94: Load payment receipt data (or deferred confirmation data) for viewing or PDF export.
+export async function getPaymentReceiptData(student, paymentId) {
+  assertObjectId(paymentId, 'payment ID')
+  const payment = await Payment.findById(paymentId).populate('installmentTerm', TERM_FIELDS).lean()
+  if (!payment) throw new AppError(404, 'Payment not found')
+
+  // Advising students may only view their own payment receipts/confirmations.
+  if (student.role === ROLES.ADVISING_STUDENT && String(payment.student) !== String(student._id)) {
+    throw new AppError(403, 'You may view only your own payment receipts')
+  }
+
+  const [request, studentUser] = await Promise.all([
+    ExtraHoursRequest.findById(payment.extraHoursRequest)
+      .populate('items.course', COURSE_FIELDS)
+      .populate('term', TERM_FIELDS)
+      .lean(),
+    User.findById(payment.student).select('fullName studentId email').lean(),
+  ])
+
+  return {
+    payment: paymentView(payment),
+    request,
+    student: studentUser,
+    installmentTerm: payment.installmentTerm,
+  }
+}
+
+// Req 95: View the status and decision history of an extra-hours request.
+// Accessible to Advising Student (their own), Advisor, Coordinator and Administrator.
+export async function getExtraHoursRequestHistory(user, requestId) {
+  assertObjectId(requestId, 'request ID')
+  const request = await ExtraHoursRequest.findById(requestId)
+    .populate('items.course', COURSE_FIELDS)
+    .populate('term', TERM_FIELDS)
+    .populate('student', 'fullName studentId email')
+    .populate('requestedBy', 'fullName email role')
+    .populate('decidedBy', 'fullName email role')
+    .populate('history.by', 'fullName email role')
+    .lean()
+
+  if (!request) throw new AppError(404, 'Extra-hours request not found')
+
+  if (
+    user.role === ROLES.ADVISING_STUDENT &&
+    String(request.student?._id ?? request.student) !== String(user._id)
+  ) {
+    throw new AppError(403, 'You may view only your own requests')
+  }
+
+  return {
+    _id: request._id,
+    reference: request.reference,
+    student: request.student,
+    term: request.term,
+    items: request.items,
+    totalHours: request.totalHours,
+    totalAmount: request.totalAmount,
+    decision: request.decision,
+    decidedAt: request.decidedAt,
+    decidedBy: request.decidedBy,
+    responseNote: request.responseNote,
+    settlementStatus: request.settlementStatus,
+    settlementOption: request.settlementOption,
+    history: (request.history ?? []).sort((a, b) => new Date(b.at) - new Date(a.at)),
+  }
 }
 
 // Used by the pay, defer and retry actions: this student's approved request, as a
