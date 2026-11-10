@@ -71,7 +71,7 @@ export default function FinancialRecordsPage() {
     { 
       accessorKey: 'date', 
       header: 'Date', 
-      cell: ({ getValue }) => new Date(getValue()).toLocaleDateString() 
+      cell: ({ getValue }) => new Date(getValue()).toLocaleDateString('en-GB') 
     },
     { 
       accessorKey: 'status', 
