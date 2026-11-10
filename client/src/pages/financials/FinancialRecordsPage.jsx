@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router'
 import api from '@/lib/api'
 import DataTable from '@/components/DataTable'
 import PageHeader from '@/components/PageHeader'
@@ -23,6 +24,7 @@ function toLocalDateInputValue(value) {
 }
 
 export default function FinancialRecordsPage() {
+  const navigate = useNavigate()
   const [records, setRecords] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -90,6 +92,7 @@ export default function FinancialRecordsPage() {
           columns={columns} 
           data={visibleRecords} 
           loading={loading} 
+          onRowClick={(record) => navigate(`/financial-records/${record._id}`)}
           searchPlaceholder="Search financial records..."
           toolbar={
             <div className="flex items-center gap-2">

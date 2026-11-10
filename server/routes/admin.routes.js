@@ -2,7 +2,10 @@ import { Router } from 'express';
 import authenticate from '../middleware/authenticate.js';
 import requireRole from '../middleware/require-role.js';
 import { ROLES } from '../constants/index.js';
-import { getFinancialRecords } from '../controllers/financial.controller.js';
+import {
+  getFinancialRecord,
+  getFinancialRecords,
+} from '../controllers/financial.controller.js'
 
 const router = Router();
 
@@ -12,5 +15,12 @@ router.get('/financial-records',
   requireRole(...[ROLES.COORDINATOR, ROLES.ADMINISTRATOR]), 
   getFinancialRecords
 );
+
+router.get(
+  '/financial-records/:id',
+  authenticate,
+  requireRole(...[ROLES.COORDINATOR, ROLES.ADMINISTRATOR]),
+  getFinancialRecord,
+)
 
 export default router;

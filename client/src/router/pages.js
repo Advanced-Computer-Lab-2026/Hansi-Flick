@@ -37,6 +37,7 @@ import AdvisingStudentsPage from '@/pages/students/AdvisingStudentsPage'
 import StudentsPage from '@/pages/students/StudentsPage'
 import ScheduleTemplatesPage from '@/pages/templates/ScheduleTemplatesPage'
 import FinancialRecordsPage from '@/pages/financials/FinancialRecordsPage'
+import FinancialRecordDetailsPage from '@/pages/financials/FinancialRecordDetailsPage'
 import TermsPage from '@/pages/terms/TermsPage'
 
 const { NORMAL_STUDENT, ADVISING_STUDENT, ADVISOR, COORDINATOR, ADMINISTRATOR } = ROLES
@@ -195,6 +196,13 @@ export const PAGES = [
     icon: Receipt,
     roles: STAFF,
     element: FinancialRecordsPage,
+  },
+  {
+    path: '/financial-records/:id',
+    title: 'Financial record details',
+    roles: STAFF,
+    nav: false,
+    element: FinancialRecordDetailsPage,
   },
   { path: '/activity-history', title: 'Activity history', icon: History, roles: STAFF, sprint: 2 },
 
