@@ -25,15 +25,26 @@ export default function FinancialRecordsPage() {
   }, [])
 
   const columns = [
+    { accessorKey: 'studentId', header: 'Student ID' },
     { accessorKey: 'student', header: 'Student' },
     { accessorKey: 'request', header: 'Request' },
+    { accessorKey: 'requestId', header: 'Request ID' },
     { 
       accessorKey: 'amount', 
       header: 'Amount', 
       cell: ({ getValue }) => `EGP ${getValue()?.toLocaleString()}` 
     },
     { accessorKey: 'settlementOption', header: 'Settlement' },
-    { accessorKey: 'reference', header: 'Reference' },
+    {
+      accessorKey: 'transactionReference',
+      header: 'Transaction reference',
+      cell: ({ getValue }) => getValue() || 'N/A',
+    },
+    {
+      accessorKey: 'deferredReference',
+      header: 'Deferred reference',
+      cell: ({ getValue }) => getValue() || 'N/A',
+    },
     { 
       accessorKey: 'date', 
       header: 'Date', 
