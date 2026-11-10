@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { toast } from 'sonner'
 import { Plus, Pencil, Trash2 } from 'lucide-react'
 import PageHeader from '@/components/PageHeader'
+import OfferingConflicts from './OfferingConflicts'
 import EmptyState from '@/components/EmptyState'
 import DataTable from '@/components/DataTable'
 import StatusBadge from '@/components/StatusBadge'
@@ -223,6 +224,16 @@ export default function OfferingDetailsPage() {
         }
         actions={
           <>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setResult(null)
+                setRetry((value) => value + 1)
+                toast('Refreshing offering and conflicts')
+              }}
+            >
+              Refresh
+            </Button>
             <Button variant="outline" onClick={() => setEdit(true)}>
               <Pencil />
               Edit instructors
@@ -237,6 +248,7 @@ export default function OfferingDetailsPage() {
           </>
         }
       />
+      <OfferingConflicts conflicts={offering.conflicts} />
       <Tabs defaultValue="groups">
         <TabsList variant="line">
           <TabsTrigger value="groups">Groups and meetings</TabsTrigger>

@@ -1,5 +1,66 @@
 # Course offerings — Layal
 
+## Requirement 24: duplicate offerings
+
+On `/course-offerings`, choose the target term and select **Duplicate offerings**.
+The shared form sheet selects the source academic year/season and an existing
+target term. The source must start earlier than the target. All source offerings,
+published or draft, are copied; existing target courses are skipped without writes.
+Results list copied drafts, skipped offerings and room/potential instructor conflicts.
+Offering details recalculate conflicts from the target term; publication rejects
+unresolved room or potential instructor conflicts. Instructors are offering-level
+names, so warnings do not claim individual group assignments.
+
+`POST /api/course-offerings/duplicate` accepts only `{sourceTerm, targetTerm}` and
+requires an Administrator. It returns `{sourceTerm, targetTerm, copied, skipped,
+conflicts}` inside the standard response. A transaction locks both terms and saves
+new offering/group IDs with an explicit field allowlist. Counts start at zero;
+remaining capacity is the existing model virtual. No student, schedule, request,
+publication date or history data is copied. `copiedFrom` records the source offering.
+An empty source returns an empty summary. Invalid source data aborts the whole
+transaction; legacy groups need migration before copying. Incomplete drafts may
+be copied but still need the existing completeness checks before publication.
+
+**Question for Goda:** confirm cross-season duplication, including catalogue season
+restrictions. The current implementation permits cross-season copying as agreed
+with Layal; it does not alter normal creation's catalogue-season restriction.
+
+Run `node --test server/services/offerings-duplication.test.js
+server/services/offerings.validation.test.js` (on one line), `npm run lint` and
+`npm run build -w client`. The service test stubs database boundaries; it does not
+establish live transaction/concurrency behavior.
+
+Import `docs/postman/layal-requirement-24.postman_collection.json`, log in as an
+administrator, and set existing `sourceTerm` and `targetTerm` IDs in your personal
+database. This creates drafts, preserves them for review and never resets the DB.
+Use a source with published/draft offerings, several groups, odd/even meetings,
+assigned counts and an existing target course. Verify copied values and unchanged
+source/target records; check room and instructor conflicts against existing and
+copied offerings, repeat-copy skips, denied roles and rollback/concurrent runs.
+Browser checks should include loading/errors, empty source, all-skipped results,
+changing years/seasons, target switching, repeated clicks and mobile scrolling.
+
+### Verification on November 10, 2026
+
+- Live HTTP checks against the current Express app and `acl_layal`: active
+  Administrator access; denied non-administrator roles and missing, invalid,
+  expired and inactive sessions.
+- Isolated published/draft source offerings copied into isolated target terms;
+  source and existing target offerings stayed unchanged. Copies were drafts with
+  zero assigned counts and full remaining capacity. Named room/instructor flags
+  were returned and conflicting publication was rejected. Repeat copying skipped
+  all existing offerings.
+- Real MongoDB transaction rollback after an invalid second source group left no
+  partial target offerings or groups. Two concurrent HTTP duplication requests
+  created exactly one set of three offerings/groups; the other request skipped
+  them without duplicates or orphan groups.
+- Postman collection via Newman: **4 requests, 4 test assertions, zero failures**.
+- Every isolated QA term, course, offering, group and inactive user was removed;
+  cleanup counts were verified. Existing user offerings were not used as fixtures.
+- Focused automated tests, full lint and frontend production build passed. The
+  build retains its bundle-size warning. Layal performed the manual UI checks;
+  no independent automated browser run was performed.
+
 Requirements 22, 23, 25–27. Administrator-only APIs at `/api/course-offerings`.
 
 The creation form nests tutorials and matching labs inside their lecture group. Adding a tutorial also adds its lab when the course requires labs. New tutorial/lab numbers continue across the offering; changing a lecture number keeps its children linked, and changing a tutorial number updates its paired lab. Removing an unsaved lecture requires confirmation and removes its nested groups. Capacities remain independent; course hours suggest meeting rows, not limits on how many groups an administrator may create. Courses without lectures retain the batch lecture-group field.
