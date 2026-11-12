@@ -13,6 +13,14 @@ import {
 } from '../controllers/transcripts.controller.js'
 import authenticate from '../middleware/authenticate.js'
 import requireRole from '../middleware/require-role.js'
+// Req 60 (Mohy): start
+import {
+  deleteBachelorProject,
+  postBachelorProject,
+  readBachelorProject,
+} from '../controllers/bachelor-project.controller.js'
+import { BACHELOR_PROJECT_ROLES } from '../services/bachelor-project.service.js'
+// Req 60 (Mohy): end
 
 // Owner: Mohy (reqs 54–56, 58, 61). Mounted at /api/students in app.js, alongside
 // students.routes.js: use sub-paths such as /:id/academic-history and /:id/transcripts.
@@ -45,6 +53,28 @@ router.get(
   requireRole(ROLES.ADVISOR, ROLES.COORDINATOR),
   listMandatoryCourseCandidates,
 )
+
+// Req 60 (Mohy): start
+// The bachelor project on an advising student's draft schedule (?term=, default current).
+router.get(
+  '/:id/bachelor-project',
+  authenticate,
+  requireRole(...BACHELOR_PROJECT_ROLES),
+  readBachelorProject,
+)
+router.post(
+  '/:id/bachelor-project',
+  authenticate,
+  requireRole(...BACHELOR_PROJECT_ROLES),
+  postBachelorProject,
+)
+router.delete(
+  '/:id/bachelor-project',
+  authenticate,
+  requireRole(...BACHELOR_PROJECT_ROLES),
+  deleteBachelorProject,
+)
+// Req 60 (Mohy): end
 
 // Both discovery and transcript reads enforce the same roles and ownership.
 const TRANSCRIPT_ROLES = [ROLES.ADVISING_STUDENT, ROLES.ADVISOR, ROLES.COORDINATOR]

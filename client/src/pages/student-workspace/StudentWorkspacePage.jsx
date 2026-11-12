@@ -19,6 +19,9 @@ import { useAuth } from '@/context/auth-context'
 import api, { getErrorMessage } from '@/lib/api'
 import StudentScheduleView from '@/pages/schedules/StudentScheduleView'
 import AcademicHistory from './AcademicHistory'
+// Req 60 (Mohy): start
+import BachelorProject from './BachelorProject'
+// Req 60 (Mohy): end
 import SchedulingPreferences from './SchedulingPreferences'
 import StudentDetailsCard from './StudentDetailsCard'
 import Transcript from './Transcript'
@@ -157,6 +160,9 @@ function StudentWorkspace({ id, role }) {
                   <TabsTrigger value="history">Academic history</TabsTrigger>
                   <TabsTrigger value="preferences">Preferences</TabsTrigger>
                   <TabsTrigger value="mandatory-courses">Mandatory-course candidates</TabsTrigger>
+                  {/* Req 60 (Mohy): start */}
+                  <TabsTrigger value="bachelor-project">Bachelor project</TabsTrigger>
+                  {/* Req 60 (Mohy): end */}
                 </>
               )}
               {canViewTranscript && <TabsTrigger value="transcript">Transcript</TabsTrigger>}
@@ -175,6 +181,11 @@ function StudentWorkspace({ id, role }) {
                 <TabsContent value="mandatory-courses" className="pt-5">
                   <MandatoryCourses id={id} />
                 </TabsContent>
+                {/* Req 60 (Mohy): start */}
+                <TabsContent value="bachelor-project" className="pt-5">
+                  <BachelorProject studentId={id} />
+                </TabsContent>
+                {/* Req 60 (Mohy): end */}
               </>
             )}
             {canViewTranscript && (
