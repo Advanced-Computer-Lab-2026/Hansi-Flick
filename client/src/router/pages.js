@@ -20,6 +20,8 @@ import {
   Wallet,
 } from 'lucide-react'
 import { ELECTIVE_SEMESTERS, ROLES } from '@/constants'
+import GraduationPlansPage from '@/pages/graduation-plans/GraduationPlansPage'
+import ExitExamsPage from '@/pages/exit-exams/ExitExamsPage'
 import AdvisorsPage from '@/pages/advisors/AdvisorsPage'
 import CataloguePage from '@/pages/catalogue/CataloguePage'
 import ElectivesPage from '@/pages/electives/ElectivesPage'
@@ -105,7 +107,7 @@ export const PAGES = [
     title: 'Graduation plan',
     icon: GraduationCap,
     roles: [ADVISING_STUDENT],
-    sprint: 2,
+    element: GraduationPlansPage,
   },
 
   // Staff
@@ -157,8 +159,8 @@ export const PAGES = [
     path: '/graduation-plans',
     title: 'Graduation plans',
     icon: GraduationCap,
-    roles: [ADVISOR],
-    sprint: 2,
+    roles: [ADVISOR, COORDINATOR],
+    element: GraduationPlansPage,
   },
   {
     path: '/extra-hours-requests',
@@ -203,6 +205,28 @@ export const PAGES = [
     sprint: 2,
   },
   { path: '/activity-history', title: 'Activity history', icon: History, roles: STAFF, sprint: 2 },
+
+  {
+    path: '/graduation-plans/:id',
+    title: 'Graduation plan',
+    roles: [ADVISOR, COORDINATOR],
+    nav: false,
+    element: GraduationPlansPage,
+  },
+  {
+    path: '/graduation-plan/:id',
+    title: 'Accepted graduation plan',
+    roles: [ADVISING_STUDENT],
+    nav: false,
+    element: GraduationPlansPage,
+  },
+  {
+    path: '/exit-exams',
+    title: 'Exit-exam requests',
+    icon: GraduationCap,
+    roles: [ADVISOR, COORDINATOR, ADVISING_STUDENT],
+    element: ExitExamsPage,
+  },
 
   // Everyone
   {
