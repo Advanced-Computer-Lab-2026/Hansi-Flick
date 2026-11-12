@@ -12,6 +12,7 @@ import notificationsRoutes from './routes/notifications.routes.js'
 import offeringsRoutes from './routes/offerings.routes.js'
 import profileRoutes from './routes/profile.routes.js'
 import schedulesRoutes from './routes/schedules.routes.js'
+import swapRequestsRoutes from './routes/swap-requests.routes.js'
 import electivesRoutes from './routes/electives.routes.js'
 import studentSelfRoutes from './routes/student-self.routes.js'
 import studentWorkspaceRoutes from './routes/student-workspace.routes.js'
@@ -48,6 +49,7 @@ app.use('/api/courses', catalogueRoutes)
 app.use('/api/course-offerings', offeringsRoutes)
 app.use('/api/schedule-templates', templatesRoutes)
 app.use('/api/schedules', schedulesRoutes)
+app.use('/api/swap-requests', swapRequestsRoutes)
 app.use('/api/electives', electivesRoutes)
 app.use('/api/extra-hours-payments', extraHoursPaymentsRoutes)
 

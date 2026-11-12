@@ -27,6 +27,8 @@ const swapRequestSchema = new mongoose.Schema(
       enum: Object.values(SWAP_REQUEST_STATUS),
       default: SWAP_REQUEST_STATUS.OPEN,
     },
+    // On completion (req 37): the completer's group, which the requester moved into.
+    swappedGroup: { type: Number, min: 1 },
   },
   schemaOptions(),
 )
