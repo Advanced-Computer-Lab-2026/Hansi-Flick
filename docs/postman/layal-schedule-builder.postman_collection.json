@@ -1,0 +1,68 @@
+{
+  "info": {
+    "name": "Layal schedule builder groundwork \u2014 71\u201374",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Groundwork only. Log in as an Advisor or Coordinator using your own database and set an existing advising student ID. Reads are available; real saves intentionally return 503 until dependency policies are integrated. No database writes or seed resets occur. Practice mode is browser-local and is tested separately."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "studentId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Read existing draft (integration blocked)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/schedule-builder/students/{{studentId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Standard response\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Real save remains unavailable",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/schedule-builder/students/{{studentId}}/draft",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"optionalOfferingIds\": []}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 503\", () => pm.response.to.have.status(503));",
+              "pm.test(\"Standard response\", () => pm.expect(pm.response.json()).to.have.property(\"success\"));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
