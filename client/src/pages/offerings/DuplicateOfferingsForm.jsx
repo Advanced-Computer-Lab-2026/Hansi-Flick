@@ -89,8 +89,9 @@ function Fields({ form, terms }) {
         students.
       </p>
       <p className="text-sm text-muted-foreground">
-        Room and potential instructor conflicts will be reported. Review the copies and resolve
-        conflicts before publishing. Different source and target seasons are allowed.
+        Room and potential instructor conflicts will be reported. You can publish the first of
+        conflicting drafts; the others must resolve their conflicts with published offerings before
+        publishing. Different source and target seasons are allowed.
       </p>
     </>
   )

@@ -8,7 +8,10 @@ target term. The source must start earlier than the target. All source offerings
 published or draft, are copied; existing target courses are skipped without writes.
 Results list copied drafts, skipped offerings and room/potential instructor conflicts.
 Offering details recalculate conflicts from the target term; publication rejects
-unresolved room or potential instructor conflicts. Instructors are offering-level
+room or potential instructor conflicts with published offerings, as well as room
+collisions within the candidate offering. Conflicts against other drafts remain
+warnings, so the first conflicting draft can be published. Publishing reserves
+its rooms/instructors against later publications under the existing term lock. Instructors are offering-level
 names, so warnings do not claim individual group assignments.
 
 `POST /api/course-offerings/duplicate` accepts only `{sourceTerm, targetTerm}` and
@@ -70,7 +73,7 @@ The creation form nests tutorials and matching labs inside their lecture group. 
 - `PATCH /:id` updates `{instructors}`. Course and term remain fixed; eligibility is not user-editable.
 - `POST /:id/groups`, `PATCH /:id/groups/:groupId` create/update groups. Meeting counts are prefilled with `suggestedMeetingCount` and remain editable. Frequencies are administrator-selected, with odd/even weeks required for every-other-week meetings. Fixed daily times, unique group numbers and room bookings are enforced across the term. Room names are trimmed and compared without case sensitivity.
 - `DELETE /:id/groups/:groupId`, `DELETE /:id` reject assigned students, student schedule references, and template references. An offering delete removes its groups together. A published offering must retain every required group type.
-- `PATCH /:id/publication` accepts `{publicationStatus}`. Publishing checks group completeness and room bookings. Unpublishing rejects any student schedule reference.
+- `PATCH /:id/publication` accepts `{publicationStatus}`. Publishing checks group completeness, internal room collisions and conflicts with published offerings. Unpublishing rejects any student schedule reference.
 
 A group's meetings are compared against all other groups in the student schedules and templates using it. Clashes use shared `meetingsClash`: odd and even weeks can share a time and room. Used group types, numbers and lecture links cannot change. Tutorials and labs require a lecture-group number (a batch number for courses without lectures); matching tutorial/lab numbers share that lecture group. Lecture edits revalidate child groups and lecture deletion is blocked while children remain. Default capacities are 250 for lectures and 25 for tutorials/labs, independently editable. Counts are system-controlled. Legacy single-meeting slots can be displayed, but require migration or completed meetings before publishing.
 
@@ -99,3 +102,14 @@ Additional integrated checks before PR review:
 7. Verify concurrent room allocations and capacity changes against actual MongoDB transactions; isolated in-memory API tests do not establish database concurrency behavior.
 
 `server/seed/modules/layal.js` adds a complete unassigned MATH 103 draft with multiple meetings when the full seed command is explicitly run. Base seed already supplies published offerings used by schedules. Existing personal databases are not automatically seeded or migrated. Courses with no fixed curriculum semester need a team decision before they can use this normal-student offering flow.
+
+### Publication policy update — November 12, 2026
+
+Per TA clarification, conflicting drafts can be reviewed before deciding which
+offering to publish first. Drafts do not block publication of another offering.
+Once one is published, conflicting drafts must be edited before they can publish.
+Warnings continue to include all drafts and published offerings. Creation/editing
+room checks retain their existing behavior. Regression tests cover both draft
+publication orders, blocking after publication, unpublishing eligibility, internal
+room collisions and service use of the term lock. These tests stub database
+boundaries; this update has not been reverified against live MongoDB concurrency.

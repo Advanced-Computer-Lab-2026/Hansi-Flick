@@ -37,8 +37,18 @@ const normalized = (value) => String(value).trim().toLowerCase()
 
 // Instructors belong to offerings, not individual groups. These warnings are
 // potential conflicts between distinct offerings, not claimed staff assignments.
-export function offeringConflicts(offerings, groups) {
-  const byId = new Map(offerings.map((offering) => [String(offering._id), offering]))
+export function offeringConflicts(offerings, groups, publishingId = null) {
+  // Warnings include drafts. Publication reserves rooms/instructors only against
+  // published offerings, while still checking collisions within this offering.
+  const relevant =
+    publishingId == null
+      ? offerings
+      : offerings.filter(
+          (offering) =>
+            String(offering._id) === String(publishingId) ||
+            offering.publicationStatus === PUBLICATION_STATUS.PUBLISHED,
+        )
+  const byId = new Map(relevant.map((offering) => [String(offering._id), offering]))
   const conflicts = []
   for (let i = 0; i < groups.length; i += 1) {
     const first = groups[i]

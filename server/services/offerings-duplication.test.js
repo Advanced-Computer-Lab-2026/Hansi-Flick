@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import mongoose from 'mongoose'
 import { copiedGroup, copiedOffering, offeringConflicts } from './offerings-duplication.js'
-import { duplicateOfferings } from './offerings.service.js'
+import { duplicateOfferings, setPublication } from './offerings.service.js'
 import Slot from '../models/slot.model.js'
-import { Course, CourseOffering, Term } from '../models/index.js'
+import { Course, CourseOffering, ScheduleTemplate, StudentSchedule, Term } from '../models/index.js'
 import {
   DAYS,
   MAJORS,
@@ -142,6 +142,105 @@ test('same offering groups report room collisions without inventing instructor a
     offeringConflicts([a], [group(a._id), group(a._id)]).map((c) => c.type),
     ['room'],
   )
+})
+
+test('publication allows the first conflicting draft and blocks the other after publication', () => {
+  const a = { _id: id(), instructors: ['Dr A'], publicationStatus: PUBLICATION_STATUS.DRAFT }
+  const b = { _id: id(), instructors: ['Dr A'], publicationStatus: PUBLICATION_STATUS.DRAFT }
+  const groups = [group(a._id), group(b._id)]
+  assert.equal(offeringConflicts([a, b], groups).length, 2)
+  assert.deepEqual(offeringConflicts([a, b], groups, a._id), [])
+  assert.deepEqual(offeringConflicts([a, b], groups, b._id), [])
+  a.publicationStatus = PUBLICATION_STATUS.PUBLISHED
+  assert.deepEqual(offeringConflicts([a, b], groups, a._id), [])
+  assert.deepEqual(
+    offeringConflicts([a, b], groups, b._id).map((c) => c.type),
+    ['room', 'instructor'],
+  )
+  // Warnings remain visible even for the offering that won publication.
+  assert.equal(offeringConflicts([a, b], groups).length, 2)
+  a.publicationStatus = PUBLICATION_STATUS.DRAFT
+  assert.deepEqual(offeringConflicts([a, b], groups, b._id), [])
+})
+
+test('publication still rejects room collisions within the candidate draft', () => {
+  const a = { _id: id(), instructors: ['Dr A'], publicationStatus: PUBLICATION_STATUS.DRAFT }
+  assert.deepEqual(
+    offeringConflicts([a], [group(a._id), group(a._id)], a._id).map((c) => c.type),
+    ['room'],
+  )
+})
+
+test('publication service publishes the first draft, rejects its rival, and holds the term lock', async (t) => {
+  const term = id()
+  const course = {
+    _id: id(),
+    lectureHours: 2,
+    tutorialHours: 0,
+    labHours: 0,
+    curriculum: [{ major: MAJORS.CSEN, semester: 3 }],
+  }
+  const offerings = [0, 1].map(() => ({
+    _id: id(),
+    course: course._id,
+    term,
+    instructors: ['Dr A'],
+    publicationStatus: PUBLICATION_STATUS.DRAFT,
+    async save() {},
+  }))
+  const groups = offerings.map((offering) => group(offering._id, { term }))
+  const query = (value) => ({
+    session: () => query(value),
+    populate: () => query(value),
+    select: () => query(value),
+    sort: () => query(value),
+    lean: async () => value,
+    then: (resolve, reject) => Promise.resolve(value).then(resolve, reject),
+  })
+  let locks = 0
+  t.mock.method(mongoose, 'startSession', async () => ({
+    withTransaction: async (work) => work(),
+    endSession: async () => {},
+  }))
+  t.mock.method(Term, 'findById', () =>
+    query({
+      increment() {},
+      async save() {
+        locks += 1
+      },
+    }),
+  )
+  t.mock.method(Course, 'findById', () => query(course))
+  t.mock.method(CourseOffering, 'findById', (value) =>
+    query(offerings.find((offering) => String(offering._id) === String(value))),
+  )
+  t.mock.method(CourseOffering, 'find', () => query(offerings))
+  t.mock.method(Slot, 'find', (filter) =>
+    query(
+      filter.offering
+        ? groups.filter((item) => String(item.offering) === String(filter.offering))
+        : groups,
+    ),
+  )
+  t.mock.method(ScheduleTemplate, 'find', () => query([]))
+  t.mock.method(StudentSchedule, 'find', () => query([]))
+  const published = await setPublication(String(offerings[0]._id), {
+    publicationStatus: PUBLICATION_STATUS.PUBLISHED,
+  })
+  assert.equal(published.publicationStatus, PUBLICATION_STATUS.PUBLISHED)
+  assert.equal(published.conflicts.length, 2)
+  await assert.rejects(
+    setPublication(String(offerings[1]._id), { publicationStatus: PUBLICATION_STATUS.PUBLISHED }),
+    (error) => error.statusCode === 409 && /overlapping meetings/.test(error.message),
+  )
+  assert.equal(offerings[1].publicationStatus, PUBLICATION_STATUS.DRAFT)
+  groups[1].meetings[0].room = 'C7.202'
+  await assert.rejects(
+    setPublication(String(offerings[1]._id), { publicationStatus: PUBLICATION_STATUS.PUBLISHED }),
+    (error) => error.statusCode === 409 && /instructor conflict/.test(error.message),
+  )
+  assert.equal(offerings[1].publicationStatus, PUBLICATION_STATUS.DRAFT)
+  assert.equal(locks, 3)
 })
 
 test('invalid duplication requests fail before database access', async () => {

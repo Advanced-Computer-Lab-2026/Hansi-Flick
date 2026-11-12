@@ -51,8 +51,10 @@ export default function OfferingConflicts({ conflicts = [] }) {
     <section className="flex flex-col gap-3" aria-label="Offering conflicts">
       <h2 className="font-display text-xl">Conflicts to review</h2>
       <p className="text-sm text-muted-foreground">
-        Resolve conflicts before publishing. Instructors are assigned to whole offerings, so shared
-        names indicate potential instructor conflicts between their meetings.
+        Conflicts with other drafts are warnings. You can publish the first offering; conflicts with
+        published offerings or within this offering must be resolved before publishing. Instructors
+        are assigned to whole offerings, so shared names indicate potential instructor conflicts
+        between their meetings.
       </p>
       <DataTable columns={columns} data={conflicts} searchPlaceholder="Search conflicts" />
     </section>

@@ -275,18 +275,18 @@ async function lockTerm(termId, session) {
   await term.save({ session })
   return term
 }
-async function termConflicts(termId, session) {
+async function termConflicts(termId, session, publishingId = null) {
   const offerings = await CourseOffering.find({ term: termId })
     .session(session)
     .populate('course', 'code name')
     .populate('term', 'academicYear season')
     .lean()
   const groups = await Slot.find({ term: termId }).session(session).lean()
-  return offeringConflicts(offerings, groups)
+  return offeringConflicts(offerings, groups, publishingId)
 }
-async function conflictsForOffering(offering, session) {
-  return (await termConflicts(offering.term?._id ?? offering.term, session)).filter((conflict) =>
-    conflict.offeringIds.includes(String(offering._id)),
+async function conflictsForOffering(offering, session, publishingId = null) {
+  return (await termConflicts(offering.term?._id ?? offering.term, session, publishingId)).filter(
+    (conflict) => conflict.offeringIds.includes(String(offering._id)),
   )
 }
 
@@ -633,13 +633,7 @@ export async function setPublication(offeringId, body) {
       }
       validateGroupSet(groups, course)
       if (!groups.length) throw new AppError(400, 'Add groups before publishing')
-      await checkRooms(
-        offering.term,
-        groups,
-        groups.map((g) => g._id),
-        session,
-      )
-      const conflicts = await conflictsForOffering(offering, session)
+      const conflicts = await conflictsForOffering(offering, session, offering._id)
       if (conflicts.length) throw new AppError(409, conflicts[0].message, conflicts)
       offering.publishedAt ??= new Date()
     }
