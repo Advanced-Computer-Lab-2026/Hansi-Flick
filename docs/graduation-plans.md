@@ -1,6 +1,6 @@
 # Graduation plans and exit exams — requirements 103–115
 
-This implementation is based on `origin/dev` at `dfd7909`. Work is committed locally across the shared, graduation-plans and exit-exams review stack; nothing is pushed. The older implementation remains untouched in the original `Hansi-Flick` folder.
+The exit-exams branch builds on the graduation-plans branch. Together they cover requirements 103–115.
 
 ## Shared integrations
 
@@ -47,7 +47,7 @@ The tests create/drop only a uniquely named `acl_graduation_test_*` database. Th
 
 ## Review and Git
 
-The additive changes to the two shared models, API mounting, router entries and concurrency-error handling need a separate reviewed shared-files PR under the team rules. Feature files and the seed-module changes belong to 7amo. Local commits are prepared on `feature/7amo-graduation-shared`, `feature/7amo-graduation-plans` and `feature/7amo-exit-exams`. Follow `docs/graduation-review-order.md`. The exit-exams tip contains the complete tested implementation. Nothing is pushed and no PR or merge is created. The old working folder is unchanged.
+The shared models and route registration landed in `dev` through [PR #42](https://github.com/Advanced-Computer-Lab-2026/Hansi-Flick/pull/42). Review `feature/7amo-graduation-plans` against `dev` and `feature/7amo-exit-exams` against `feature/7amo-graduation-plans` while the graduation-plans PR is pending.
 
 ## Requirement-specific regression tests
 
