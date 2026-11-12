@@ -1,6 +1,9 @@
 import { Router } from 'express'
 import { ROLES } from '../constants/index.js'
 import { readAcademicHistory } from '../controllers/academic-history.controller.js'
+// Req 62 (Mohy)
+import { createDraft, readDraft } from '../controllers/draft-schedule.controller.js'
+// End Req 62 (Mohy)
 import {
   getWorkspaceStudent,
   getSchedulingPreferences,
@@ -45,6 +48,15 @@ router.get(
   requireRole(ROLES.ADVISOR, ROLES.COORDINATOR),
   listMandatoryCourseCandidates,
 )
+
+// Req 62 (Mohy)
+// Create an open draft schedule (POST) and read the term's schedule plus preferences
+// (GET). Who may create is checked in the service (assigned Advisor or Coordinator);
+// any Advisor or Coordinator may read, as in reqs 50-53 and 58.
+const DRAFT_SCHEDULE_ROLES = [ROLES.ADVISOR, ROLES.COORDINATOR]
+router.post('/:id/draft-schedule', authenticate, requireRole(...DRAFT_SCHEDULE_ROLES), createDraft)
+router.get('/:id/draft-schedule', authenticate, requireRole(...DRAFT_SCHEDULE_ROLES), readDraft)
+// End Req 62 (Mohy)
 
 // Both discovery and transcript reads enforce the same roles and ownership.
 const TRANSCRIPT_ROLES = [ROLES.ADVISING_STUDENT, ROLES.ADVISOR, ROLES.COORDINATOR]

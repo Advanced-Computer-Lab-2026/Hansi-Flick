@@ -1,4 +1,7 @@
 import { COURSE_RECORD_STATUS } from '../constants/index.js'
+// Req 62 (Mohy)
+import { Preference } from '../models/index.js'
+// End Req 62 (Mohy)
 import AppError from '../utils/app-error.js'
 
 const CANDIDATE_STATUSES = [COURSE_RECORD_STATUS.FAILED, COURSE_RECORD_STATUS.UNATTENDED]
@@ -37,3 +40,16 @@ export function getMandatoryCourseCandidates(records) {
 
   return [...candidates.values()].sort((a, b) => a.course.code.localeCompare(b.course.code))
 }
+
+// Req 62 (Mohy)
+// The fields req 58 shows: the latest submission for one term, its priority order and
+// last update time. Req 58's controller keeps its own inline query; the draft-schedule
+// flow (req 62) reads the same per-term document through this helper.
+export const PREFERENCE_FIELDS =
+  'preferredDays avoidedDays desiredDaysOff preferredTimeRanges avoidedTimeRanges preferredGroups priorities note updatedAt'
+
+// Read-only. Resolves to null when the student submitted nothing for the term.
+export function findTermPreference(studentId, termId) {
+  return Preference.findOne({ student: studentId, term: termId }).select(PREFERENCE_FIELDS).lean()
+}
+// End Req 62 (Mohy)

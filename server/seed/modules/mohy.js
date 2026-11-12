@@ -13,6 +13,9 @@ import {
 } from '../../constants/index.js'
 import { AcademicRecord, Course, Preference, Term, User } from '../../models/index.js'
 import seedAcademicHistory from './mohy-academic-history.js'
+// Req 62 (Mohy)
+import seedDraftScheduleFixtures from './mohy-draft-schedule.js'
+// End Req 62 (Mohy)
 
 // Owner: Mohy. Extra seed data for the Student Workspace: academic history, transcripts, advising tabs (reqs 54–56, 58, 61).
 // Runs after seed/base.js; `base` holds everything base created (see the end of
@@ -25,6 +28,9 @@ export default async function seed(base) {
   if (base && !process.argv.includes('--eval')) {
     await seedAcademicHistory(base)
     await seedTranscriptFixtures()
+    // Req 62 (Mohy)
+    await seedDraftScheduleFixtures()
+    // End Req 62 (Mohy)
   }
   // Yasmin exercises all read-only fields and multiple time ranges. Karim keeps
   // the base's no-preferences state. Never overwrite a req 57 submission.

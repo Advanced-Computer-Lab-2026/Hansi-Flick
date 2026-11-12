@@ -19,6 +19,9 @@ import { useAuth } from '@/context/auth-context'
 import api, { getErrorMessage } from '@/lib/api'
 import StudentScheduleView from '@/pages/schedules/StudentScheduleView'
 import AcademicHistory from './AcademicHistory'
+// Req 62 (Mohy)
+import DraftSchedule from './DraftSchedule'
+// End Req 62 (Mohy)
 import SchedulingPreferences from './SchedulingPreferences'
 import StudentDetailsCard from './StudentDetailsCard'
 import Transcript from './Transcript'
@@ -85,6 +88,14 @@ function StudentWorkspace({ id, role }) {
   // The Coordinator can also open a normal student's transcript (product manager's request).
   const canViewTranscript =
     canViewAdvisingTabs || (role === ROLES.COORDINATOR && student?.role === ROLES.NORMAL_STUDENT)
+  // Req 62 (Mohy): only Advisor and Coordinator, even if canViewAdvisingTabs widens later,
+  // so the Administrator never opens a tab whose GET returns 403.
+  const canViewDraftSchedule =
+    canViewAdvisingTabs && [ROLES.ADVISOR, ROLES.COORDINATOR].includes(role)
+  // Bumped after a draft is created so the details card refetches its workflow status.
+  const [summaryVersion, setSummaryVersion] = useState(0)
+  const refreshSummary = () => setSummaryVersion((value) => value + 1)
+  // End Req 62 (Mohy)
 
   useEffect(() => {
     if (!allowed) return
@@ -145,7 +156,9 @@ function StudentWorkspace({ id, role }) {
         />
       ) : (
         <>
-          <StudentDetailsCard studentId={id} />
+          {/* Req 62 (Mohy): remount to refetch the workflow after a create */}
+          <StudentDetailsCard key={summaryVersion} studentId={id} />
+          {/* End Req 62 (Mohy) */}
           <Tabs defaultValue="schedule">
             <TabsList
               aria-label="Student workspace"
@@ -160,6 +173,11 @@ function StudentWorkspace({ id, role }) {
                 </>
               )}
               {canViewTranscript && <TabsTrigger value="transcript">Transcript</TabsTrigger>}
+              {/* Req 62 (Mohy) */}
+              {canViewDraftSchedule && (
+                <TabsTrigger value="draft-schedule">Draft schedule</TabsTrigger>
+              )}
+              {/* End Req 62 (Mohy) */}
             </TabsList>
             <TabsContent value="schedule" className="pt-5">
               <StudentScheduleView studentId={id} />
@@ -182,6 +200,13 @@ function StudentWorkspace({ id, role }) {
                 <Transcript studentId={id} />
               </TabsContent>
             )}
+            {/* Req 62 (Mohy) */}
+            {canViewDraftSchedule && (
+              <TabsContent value="draft-schedule" className="pt-5">
+                <DraftSchedule studentId={id} onCreated={refreshSummary} />
+              </TabsContent>
+            )}
+            {/* End Req 62 (Mohy) */}
           </Tabs>
         </>
       )}
