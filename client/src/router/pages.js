@@ -28,6 +28,7 @@ import ElectivesPage from '@/pages/electives/ElectivesPage'
 import NotificationsPage from '@/pages/notifications/NotificationsPage'
 import OfferingDetailsPage from '@/pages/offerings/OfferingDetailsPage'
 import OfferingsPage from '@/pages/offerings/OfferingsPage'
+import PaymentsPage from '@/pages/extra-hours-payments/PaymentsPage'
 import ProfilePage from '@/pages/profile/ProfilePage'
 import MySchedulePage from '@/pages/schedules/MySchedulePage'
 import ScheduleSwapPage from '@/pages/schedules/ScheduleSwapPage'
@@ -94,7 +95,13 @@ export const PAGES = [
     roles: [ADVISING_STUDENT],
     element: WalletPage,
   },
-  { path: '/payments', title: 'Payments', icon: Receipt, roles: [ADVISING_STUDENT], sprint: 2 },
+  {
+    path: '/payments',
+    title: 'Payments',
+    icon: Receipt,
+    roles: [ADVISING_STUDENT],
+    element: PaymentsPage,
+  },
   {
     path: '/graduation-plan',
     title: 'Graduation plan',

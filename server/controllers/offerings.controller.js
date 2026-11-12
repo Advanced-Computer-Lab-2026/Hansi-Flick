@@ -1,6 +1,13 @@
 import * as service from '../services/offerings.service.js'
 import respond from '../utils/respond.js'
 
+export async function duplicate(req, res) {
+  respond.success(res, {
+    data: await service.duplicateOfferings(req.body),
+    message: 'Offering duplication completed; review drafts before publishing',
+  })
+}
+
 export async function list(req, res) {
   respond.success(res, { data: await service.listOfferings(req.query.term) })
 }
