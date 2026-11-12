@@ -11,6 +11,7 @@ import notificationsRoutes from './routes/notifications.routes.js'
 import offeringsRoutes from './routes/offerings.routes.js'
 import profileRoutes from './routes/profile.routes.js'
 import schedulesRoutes from './routes/schedules.routes.js'
+import scheduleBuilderRoutes from './routes/schedule-builder.routes.js'
 import electivesRoutes from './routes/electives.routes.js'
 import studentSelfRoutes from './routes/student-self.routes.js'
 import studentWorkspaceRoutes from './routes/student-workspace.routes.js'
@@ -43,6 +44,7 @@ app.use('/api/courses', catalogueRoutes)
 app.use('/api/course-offerings', offeringsRoutes)
 app.use('/api/schedule-templates', templatesRoutes)
 app.use('/api/schedules', schedulesRoutes)
+app.use('/api/schedule-builder', scheduleBuilderRoutes)
 app.use('/api/electives', electivesRoutes)
 
 if (env.isDevelopment) {

@@ -27,6 +27,7 @@ import NotificationsPage from '@/pages/notifications/NotificationsPage'
 import OfferingDetailsPage from '@/pages/offerings/OfferingDetailsPage'
 import OfferingsPage from '@/pages/offerings/OfferingsPage'
 import ProfilePage from '@/pages/profile/ProfilePage'
+import ScheduleBuilderPage from '@/pages/schedule-builder/ScheduleBuilderPage'
 import MySchedulePage from '@/pages/schedules/MySchedulePage'
 import ScheduleSwapPage from '@/pages/schedules/ScheduleSwapPage'
 import PreferencesPage from '@/pages/student-self/PreferencesPage'
@@ -130,6 +131,13 @@ export const PAGES = [
     icon: UserCog,
     roles: [COORDINATOR],
     element: AdvisorsPage,
+  },
+  {
+    path: '/students/:id/schedule-builder',
+    title: 'Schedule builder',
+    roles: [ADVISOR, COORDINATOR],
+    nav: false,
+    element: ScheduleBuilderPage,
   },
   {
     path: '/schedule-templates',
