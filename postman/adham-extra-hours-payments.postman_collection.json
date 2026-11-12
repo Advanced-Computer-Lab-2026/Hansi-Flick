@@ -1,0 +1,244 @@
+{
+  "info": {
+    "name": "Adham - Extra-hours payments (reqs 88, 90-95, 97)",
+    "description": "Postman tests for Adham's Sprint 2 extra-hours payments, settlement (pay now/defer), retry, receipts/confirmations, and request status history. Run with the API on port 5001 right after `npm run seed`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "requestId",
+      "value": ""
+    },
+    {
+      "key": "paymentId",
+      "value": ""
+    },
+    {
+      "key": "failedPaymentId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Log in as advising student (Ahmed Hossam)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/dev/login-as/advisingStudent"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Logged in as advising student', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.success).to.be.true;",
+              "  pm.expect(body.data.role).to.eql('advisingStudent');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. [Req 88] Get approved extra-hours requests with cost",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/extra-hours-payments/requests"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Approved requests loaded with courses, prices, and totals', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.success).to.be.true;",
+              "  pm.expect(body.data).to.be.an('array');",
+              "  if (body.data.length > 0) {",
+              "    const req = body.data[0];",
+              "    pm.collectionVariables.set('requestId', req._id);",
+              "    pm.expect(req.reference).to.match(/^EH-\\d{4}$/);",
+              "    pm.expect(req.totalAmount).to.be.a('number');",
+              "    pm.expect(req.totalHours).to.be.a('number');",
+              "    pm.expect(req.items).to.be.an('array');",
+              "  }",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. [Req 95] View status and decision history of request",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/extra-hours-payments/requests/{{requestId}}/history"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status history audit trail loaded', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.success).to.be.true;",
+              "  pm.expect(body.data.history).to.be.an('array');",
+              "  pm.expect(body.data.decision).to.eql('approved');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. [Req 97] View extra-hours payment and deferred-charge history",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/extra-hours-payments/payments"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Payment history list loaded', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.success).to.be.true;",
+              "  pm.expect(body.data).to.be.an('array');",
+              "  if (body.data.length > 0) {",
+              "    pm.collectionVariables.set('paymentId', body.data[0]._id);",
+              "  }",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. [Req 94] View payment receipt data (JSON)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/extra-hours-payments/payments/{{paymentId}}/receipt"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Receipt or deferred confirmation data returned', () => {",
+              "  if (pm.collectionVariables.get('paymentId')) {",
+              "    pm.response.to.have.status(200);",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.success).to.be.true;",
+              "    pm.expect(body.data.payment).to.be.an('object');",
+              "  }",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. [Req 94] Download receipt or deferred confirmation PDF",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/extra-hours-payments/payments/{{paymentId}}/receipt/pdf"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Official PDF document returned', () => {",
+              "  if (pm.collectionVariables.get('paymentId')) {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf');",
+              "  }",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. [Req 90, 91] Pay now via sandbox gateway (simulate decline)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/extra-hours-payments/requests/{{requestId}}/pay-now",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"method\": \"gateway\",\n  \"gatewayOutcome\": \"decline\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Sandbox gateway declined payment handled gracefully', () => {",
+              "  if (pm.response.code === 201) {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.data.payment.status).to.eql('failed');",
+              "    pm.expect(body.data.request.settlementStatus).to.eql('failed');",
+              "    pm.collectionVariables.set('failedPaymentId', body.data.payment._id);",
+              "  } else {",
+              "    pm.expect([201, 409]).to.include(pm.response.code);",
+              "  }",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. [Req 93] Retry failed gateway payment (approve)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/extra-hours-payments/payments/{{failedPaymentId}}/retry",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"gatewayOutcome\": \"approve\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Retried gateway payment succeeds and records new payment', () => {",
+              "  if (pm.collectionVariables.get('failedPaymentId')) {",
+              "    pm.response.to.have.status(201);",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.data.payment.status).to.eql('paid');",
+              "    pm.expect(body.data.request.settlementStatus).to.eql('paid');",
+              "    pm.expect(body.data.request.hoursActive).to.be.true;",
+              "  }",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
