@@ -4,6 +4,7 @@ import {
   COURSE_TYPES,
   DAY_LABELS,
   MAJORS,
+  NOTIFICATION_TYPES,
   PUBLICATION_STATUS,
   ROLES,
   SCHEDULE_STATUS,
@@ -22,6 +23,7 @@ import {
   Term,
   User,
 } from '../models/index.js'
+import { notify } from './notification.service.js'
 import AppError from '../utils/app-error.js'
 
 // Owner: Goda. Standard schedule templates for normal students (reqs 28-30).
@@ -666,6 +668,12 @@ export async function assignStudents(id, { studentIds } = {}, coordinator) {
           createdBy: coordinator._id,
         }).save({ session })
       }
+      await notify(
+        student,
+        NOTIFICATION_TYPES.SCHEDULE_PROCESSED,
+        'Your schedule has been processed and is ready to view.',
+        { link: '/my-schedule', session },
+      )
       student.studyGroup = template.studyGroup
       await student.save({ session })
     }

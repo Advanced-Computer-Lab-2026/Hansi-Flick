@@ -1,7 +1,7 @@
 {
   "info": {
-    "name": "Nour - Notifications (req 5)",
-    "description": "Run with the API on port 5001 after `npm run seed`. It marks notifications as read, so seed again before re-running.",
+    "name": "Nour - Notifications (reqs 5, 118-119)",
+    "description": "Run with the API on port 5001 after `npm run seed`. It marks notifications as read and assigns the seeded unassigned advising student, so seed again before re-running.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -15,6 +15,14 @@
     },
     {
       "key": "unreadBefore",
+      "value": ""
+    },
+    {
+      "key": "assignedAdvisorId",
+      "value": ""
+    },
+    {
+      "key": "assignedStudentId",
       "value": ""
     }
   ],
@@ -268,6 +276,222 @@
             "exec": [
               "{",
               "  pm.test(\"Not found: users only see their own\", () => pm.response.to.have.status(404))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as a coordinator (development only)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/dev/login-as/coordinator"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  pm.test(\"Logged in\", () => pm.response.to.have.status(200))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Select an advisor for the assignment test",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/dev/login-as/advisor"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  const { data } = pm.response.json()",
+              "  pm.test(\"Advisor selected\", () => pm.response.to.have.status(200))",
+              "  pm.collectionVariables.set(\"assignedAdvisorId\", data._id)",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log back in as a coordinator",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/dev/login-as/coordinator"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  pm.test(\"Logged in\", () => pm.response.to.have.status(200))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Find an unassigned advising student",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/advisors/students"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  const { data } = pm.response.json()",
+              "  const student = data.find((item) => !item.assignedAdvisor)",
+              "  pm.test(\"Seed has an unassigned advising student\", () => {",
+              "    pm.response.to.have.status(200)",
+              "    pm.expect(student).to.exist",
+              "  })",
+              "  pm.collectionVariables.set(\"assignedStudentId\", student._id)",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Assign the student and create an advisor notification",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"advisorId\":\"{{assignedAdvisorId}}\"}"
+        },
+        "url": "{{baseUrl}}/advisors/assignments/{{assignedStudentId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  pm.test(\"Assignment saved\", () => pm.response.to.have.status(200))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as the assigned advisor",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/dev/login-as/advisor"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  pm.test(\"Logged in\", () => pm.response.to.have.status(200))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Assigned advisor receives the notification",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/notifications?limit=50"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  const { data } = pm.response.json()",
+              "  pm.test(\"Contains the assignment notification\", () => {",
+              "    pm.response.to.have.status(200)",
+              "    pm.expect(data.notifications.some((n) => n.type === \"studentAssigned\" && n.link === `/students/${pm.collectionVariables.get(\"assignedStudentId\")}`)).to.eql(true)",
+              "  })",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as an advising student (development only)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/dev/login-as/advisingStudent"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  pm.test(\"Logged in\", () => pm.response.to.have.status(200))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "The second-probation warning is sent and recorded",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/notifications/count"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  pm.test(\"Warning processing succeeded\", () => pm.response.to.have.status(200))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "The warning is visible in the notification list",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/notifications?limit=50"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  const { data } = pm.response.json()",
+              "  pm.test(\"Probation warning is present\", () => {",
+              "    pm.response.to.have.status(200)",
+              "    pm.expect(data.notifications.some((n) => n.title === \"Probation warning\" && n.message.includes(\"following semester\"))).to.eql(true)",
+              "  })",
               "}"
             ]
           }

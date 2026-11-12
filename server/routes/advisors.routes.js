@@ -1,9 +1,11 @@
 import { Router } from 'express'
-import { EMAIL_DOMAINS, ROLES, ACCOUNT_STATUS } from '../constants/index.js'
+import mongoose from 'mongoose'
+import { EMAIL_DOMAINS, NOTIFICATION_TYPES, ROLES, ACCOUNT_STATUS } from '../constants/index.js'
 import { User } from '../models/index.js'
 import authenticate from '../middleware/authenticate.js'
 import requireRole from '../middleware/require-role.js'
 import { sendEmail } from '../services/email.service.js'
+import { notify } from '../services/notification.service.js'
 import AppError from '../utils/app-error.js'
 import respond from '../utils/respond.js'
 
@@ -182,9 +184,9 @@ router.delete('/:email', authenticate, requireRole(...COORDINATOR), async (req, 
   await removeAdvisor(req, res, req.params.email)
 })
 
-// Req 14: assigning or reassigning changes only advisor fields. Schedule,
-// requests and plans remain untouched, while every transition is appended to
-// advisorHistory and the previous open entry is closed.
+// Reqs 14 and 119: assigning or reassigning changes only advisor fields.
+// Schedule, requests and plans remain untouched; each transition is recorded,
+// and the newly assigned advisor is notified.
 router.patch(
   '/assignments/:studentId',
   authenticate,
@@ -221,7 +223,20 @@ router.patch(
       ...(student.advisorHistory ?? []),
       { advisor: advisor._id, assignedAt: now, assignedBy: req.user._id },
     ]
-    await student.save()
+    const session = await mongoose.startSession()
+    try {
+      await session.withTransaction(async () => {
+        await student.save({ session })
+        await notify(
+          advisor,
+          NOTIFICATION_TYPES.STUDENT_ASSIGNED,
+          `${student.fullName} has been assigned to you as an advising student.`,
+          { link: `/students/${student._id}`, session },
+        )
+      })
+    } finally {
+      await session.endSession()
+    }
 
     respond.success(res, {
       data: {

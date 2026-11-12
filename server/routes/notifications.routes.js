@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import authenticate from '../middleware/authenticate.js'
 import { Notification } from '../models/index.js'
+import { ensureAdvisingDeadlineReminders } from '../services/notification-reminders.service.js'
 import respond from '../utils/respond.js'
 import AppError from '../utils/app-error.js'
 
@@ -14,6 +15,7 @@ const MAX_PAGE_SIZE = 50
 // Newest first, one page at a time. To load more, pass the last notification's _id
 // as `before`; hasMore says whether there is another page.
 router.get('/', authenticate, async (req, res) => {
+  await ensureAdvisingDeadlineReminders(req.user)
   const limit = req.query.limit === undefined ? DEFAULT_PAGE_SIZE : Number(req.query.limit)
   if (!Number.isInteger(limit) || limit < 1 || limit > MAX_PAGE_SIZE) {
     throw new AppError(400, `limit must be a whole number from 1 to ${MAX_PAGE_SIZE}`)
@@ -48,6 +50,7 @@ router.get('/', authenticate, async (req, res) => {
 
 // GET /api/notifications/count - Fetch only the unread count
 router.get('/count', authenticate, async (req, res) => {
+  await ensureAdvisingDeadlineReminders(req.user)
   const unreadCount = await Notification.countDocuments({
     user: req.user._id,
     read: false,
@@ -82,61 +85,5 @@ router.patch('/read-all', authenticate, async (req, res) => {
 
   return respond.success(res, { message: 'All notifications marked as read' })
 })
-
-// GET /api/notifications - Fetch user notifications
-//router.get('/', authenticate, async (req, res) => {
-//   try {
-//     const notifications = await Notification.find({ user: req.user._id })
-//       .sort({ createdAt: -1 })
-//       .limit(50)
-
-//     const unreadCount = await Notification.countDocuments({
-//       user: req.user._id,
-//       read: false
-//     })
-
-//     return respond.success(res, {
-//       data: {
-//         notifications,
-//         unreadCount
-//       }
-//     })
-//   } catch (error) {
-//     return respond.error(res, error)
-//   }
-// })
-
-// // PATCH /api/notifications/:id/read - Mark specific notification as read
-// router.patch('/:id/read', authenticate, async (req, res) => {
-//   try {
-//     const notification = await Notification.findOneAndUpdate(
-//       { _id: req.params.id, user: req.user._id },
-//       { read: true, readAt: new Date() },
-//       { new: true }
-//     )
-
-//     if (!notification) {
-//       return respond.error(res, new Error('Notification not found'), 404)
-//     }
-
-//     return respond.success(res, { data: notification })
-//   } catch (error) {
-//     return respond.error(res, error)
-//   }
-// })
-
-// // PATCH /api/notifications/read-all - Mark all as read
-// router.patch('/read-all', authenticate, async (req, res) => {
-//   try {
-//     await Notification.updateMany(
-//       { user: req.user._id, read: false },
-//       { read: true, readAt: new Date() }
-//     )
-
-//     return respond.success(res, { message: 'All notifications marked as read' })
-//   } catch (error) {
-//     return respond.error(res, error)
-//   }
-// })
 
 export default router
