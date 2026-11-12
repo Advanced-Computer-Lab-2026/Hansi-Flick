@@ -1,0 +1,135 @@
+{
+  "info": {
+    "name": "Layal requirement 24 \u2014 offering duplication",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Use an administrator cookie and your personal development database. Set sourceTerm and targetTerm to existing terms, source earlier than target. This collection creates drafts and does not delete them or reset the database. Run requests in order. An empty source is allowed but does not exercise copying; use a source with both published and draft offerings."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "sourceTerm",
+      "value": ""
+    },
+    {
+      "key": "targetTerm",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Duplicate all offerings",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"sourceTerm\": \"{{sourceTerm}}\", \"targetTerm\": \"{{targetTerm}}\"}"
+        },
+        "url": "{{baseUrl}}/course-offerings/duplicate"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Duplication returns a summary\", () => { pm.response.to.have.status(200); const b = pm.response.json(); pm.expect(b.success).to.eql(true); [\"copied\", \"skipped\", \"conflicts\"].forEach(k => pm.expect(b.data[k]).to.be.an(\"array\")); pm.collectionVariables.set(\"firstTotal\", b.data.copied.length + b.data.skipped.length); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Repeat without overwriting",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"sourceTerm\": \"{{sourceTerm}}\", \"targetTerm\": \"{{targetTerm}}\"}"
+        },
+        "url": "{{baseUrl}}/course-offerings/duplicate"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Repeated copy skips every source offering\", () => { pm.response.to.have.status(200); const d = pm.response.json().data; pm.expect(d.copied).to.have.lengthOf(0); pm.expect(d.skipped.length).to.eql(Number(pm.collectionVariables.get(\"firstTotal\"))); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject same source and target",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"sourceTerm\": \"{{sourceTerm}}\", \"targetTerm\": \"{{sourceTerm}}\"}"
+        },
+        "url": "{{baseUrl}}/course-offerings/duplicate"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Same term rejected\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject client publication override",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"sourceTerm\": \"{{sourceTerm}}\", \"targetTerm\": \"{{targetTerm}}\", \"publicationStatus\": \"published\"}"
+        },
+        "url": "{{baseUrl}}/course-offerings/duplicate"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Protected field rejected\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
