@@ -4,6 +4,12 @@ import { readAcademicHistory } from '../controllers/academic-history.controller.
 // Req 62 (Mohy)
 import { createDraft, readDraft } from '../controllers/draft-schedule.controller.js'
 // End Req 62 (Mohy)
+// Req 63 (Mohy)
+import {
+  readMandatoryCourses,
+  updateMandatoryCourses,
+} from '../controllers/mandatory-courses.controller.js'
+// End Req 63 (Mohy)
 import {
   getWorkspaceStudent,
   getSchedulingPreferences,
@@ -57,6 +63,25 @@ const DRAFT_SCHEDULE_ROLES = [ROLES.ADVISOR, ROLES.COORDINATOR]
 router.post('/:id/draft-schedule', authenticate, requireRole(...DRAFT_SCHEDULE_ROLES), createDraft)
 router.get('/:id/draft-schedule', authenticate, requireRole(...DRAFT_SCHEDULE_ROLES), readDraft)
 // End Req 62 (Mohy)
+
+// Req 63 (Mohy)
+// Select the mandatory courses in an advising student's draft. Any Advisor or
+// Coordinator may read; who may save (assigned Advisor or Coordinator) is checked in
+// the service, as in req 62.
+const MANDATORY_COURSE_ROLES = [ROLES.ADVISOR, ROLES.COORDINATOR]
+router.get(
+  '/:id/mandatory-courses',
+  authenticate,
+  requireRole(...MANDATORY_COURSE_ROLES),
+  readMandatoryCourses,
+)
+router.put(
+  '/:id/draft-schedule/mandatory-courses',
+  authenticate,
+  requireRole(...MANDATORY_COURSE_ROLES),
+  updateMandatoryCourses,
+)
+// End Req 63 (Mohy)
 
 // Both discovery and transcript reads enforce the same roles and ownership.
 const TRANSCRIPT_ROLES = [ROLES.ADVISING_STUDENT, ROLES.ADVISOR, ROLES.COORDINATOR]

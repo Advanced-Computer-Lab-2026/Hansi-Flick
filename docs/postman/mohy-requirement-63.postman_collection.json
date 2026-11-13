@@ -1,0 +1,2062 @@
+{
+  "info": {
+    "name": "Mohy — Requirement 63 select mandatory courses",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Req 63: an Advisor or Coordinator selects the mandatory courses (failed and unattended, req 61) to include in an advising student's draft schedule (req 62). They use the credit-hour allowance (req 59) first. Run on a freshly seeded database (npm run seed), with \"No environment\" selected and cookies enabled, in order: requests change drafts, so re-seed before every run. Students are looked up by searching \"Req 6\"; course IDs come from the GET responses; nothing needs to be set by hand. seedPassword is the documented development seed password (CONTRIBUTING.md). Assumptions C1-C13 (Mohy, pending TA) are named in the request titles."
+  },
+  "item": [
+    {
+      "name": "Log in as Coordinator (Tarek Nabil)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"tarek.nabil@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Find the Req 63 students (and the Req 62 normal student)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students?search=Req%206"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const students = pm.response.json().data;",
+              "const map = {\"63-63001\":\"fits\",\"63-63002\":\"exceeds\",\"63-63003\":\"probation\",\"63-63004\":\"notOffered\",\"63-63005\":\"removal\",\"63-63006\":\"extraHours\",\"63-63007\":\"noDraft\",\"63-63008\":\"readyForReview\",\"63-63009\":\"semester2\",\"63-63010\":\"otherAdvisor\",\"63-63011\":\"reopened\",\"63-63012\":\"othersOver\"};",
+              "pm.test(\"All 12 Req 63 students are seeded\", () => pm.expect(students.filter((s) => map[s.studentId]).length).to.eql(12));",
+              "students.forEach((s) => { if (map[s.studentId]) pm.collectionVariables.set(`${map[s.studentId]}Id`, s._id); });",
+              "const normal = students.find((s) => s.studentId === \"62-62005\");",
+              "pm.test(\"The Req 62 normal student is seeded\", () => pm.expect(normal).to.be.an(\"object\"));",
+              "pm.collectionVariables.set(\"normalId\", normal._id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Coordinator reads the probation student: 26 hours, 7 candidates",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{probationId}}/mandatory-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const d = pm.response.json().data;",
+              "pm.test(\"Probation allowance is 26 (34 less 25%, rounded up)\", () => { pm.expect(d.allowance.allowance).to.eql(26); pm.expect(d.allowance.standardAllowance).to.eql(34); pm.expect(d.allowance.reduced).to.eql(true); });",
+              "pm.test(\"Seven offered candidates, 32 hours in all\", () => { pm.expect(d.candidates.length).to.eql(7); pm.expect(d.candidates.reduce((s, c) => s + c.course.creditHours, 0)).to.eql(32); });",
+              "const vars = {\"CSEN 701\":\"c701\",\"CSEN 702\":\"c702\",\"CSEN 703\":\"c703\",\"DMET 502\":\"d502\",\"CSEN 901\":\"c901\",\"CSEN 903\":\"c903\",\"DMET 901\":\"d901\",\"MATH 103\":\"m103\",\"CSEN 501\":\"c501\",\"CSEN 602\":\"c602\"};",
+              "d.candidates.forEach((c) => pm.collectionVariables.set(vars[c.course.code], c.course._id));",
+              "pm.collectionVariables.set(\"termId\", d.term._id);",
+              "pm.test(\"This user may save\", () => pm.expect(pm.response.json().data.canEdit).to.eql({ allowed: true, reason: null }));",
+              "pm.test(\"Warns that the candidates don't all fit\", () => pm.expect(d.warnings.join(\" \")).to.include(\"more than the 26-hour allowance\"));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Coordinator reads the not-offered student",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{notOfferedId}}/mandatory-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const d = pm.response.json().data;",
+              "const by = Object.fromEntries(d.candidates.map((c) => [c.course.code, c]));",
+              "pm.collectionVariables.set(\"m103\", by[\"MATH 103\"].course._id);",
+              "pm.collectionVariables.set(\"c501\", by[\"CSEN 501\"].course._id);",
+              "pm.collectionVariables.set(\"c602\", by[\"CSEN 602\"].course._id);",
+              "pm.test(\"The term is Winter (the seed's current term)\", () => pm.expect(d.term.season).to.eql(\"winter\"));",
+              "const expected = { \"CSEN 602\": [\"season\", \"Not offered in Winter\"], \"MATH 103\": [\"noOffering\", \"No offering this term\"], \"CSEN 501\": [\"unpublished\", \"Not published yet for this term\"] };",
+              "pm.test(\"C3: spring-only CSEN 602, no offering for MATH 103, unpublished CSEN 501\", () => { Object.entries(expected).forEach(([code, [key, text]]) => { pm.expect(by[code].offered).to.eql(false); pm.expect(by[code].selectable).to.eql(false); pm.expect(by[code].notOfferedReason).to.eql(key); pm.expect(by[code].unavailableReason).to.eql(text); }); });",
+              "pm.test(\"Catalogue seasons are not sent\", () => pm.expect(pm.response.text()).to.not.include(\"offeringSeasons\"));",
+              "pm.test(\"CSEN 701 is offered and selectable\", () => pm.expect(by[\"CSEN 701\"].selectable).to.eql(true));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log out",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/auth/logout"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "No token → 401 (GET)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{fitsId}}/mandatory-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "No token → 401 (PUT)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{fitsId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[\"{{c701}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as assigned Advisor (Rania Fathy)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"rania.fathy@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET a student whose candidates fit: failed-then-passed is not a candidate",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{fitsId}}/mandatory-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const d = pm.response.json().data;",
+              "pm.test(\"Allowance 28 (semester 7)\", () => pm.expect(d.allowance.allowance).to.eql(28));",
+              "pm.test(\"CSEN 701 (failed) and CSEN 703 (unattended); CSEN 702 was passed later\", () => pm.expect(d.candidates.map((c) => c.course.code)).to.eql([\"CSEN 701\", \"CSEN 703\"]));",
+              "pm.test(\"Reasons are shown\", () => pm.expect(d.candidates.find((c) => c.course.code === \"CSEN 703\").reasons).to.eql([\"unattended\"]));",
+              "pm.test(\"Draft status shown\", () => pm.expect(d.schedule.status).to.eql(\"draft\"));",
+              "pm.test(\"Hours: 0 mandatory, 0 other, 28 remaining\", () => { const d = pm.response.json().data; pm.expect([d.usedMandatory, d.usedOther, d.remaining]).to.eql([0, 0, 28]); });",
+              "pm.test(\"This user may save\", () => pm.expect(pm.response.json().data.canEdit).to.eql({ allowed: true, reason: null }));",
+              "pm.test(\"Offered candidates not yet selected are warned about (C4)\", () => pm.expect(d.warnings).to.include(\"CSEN 701 is mandatory but not selected\"));",
+              "pm.test(\"Only allow-listed student fields\", () => pm.expect(Object.keys(d.student).sort()).to.eql([\"_id\", \"accountStatus\", \"fullName\", \"studentId\"]));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET another Advisor's student → 200 (viewing stays open)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{otherAdvisorId}}/mandatory-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Saving is explained as not allowed\", () => { const c = pm.response.json().data.canEdit; pm.expect(c.allowed).to.eql(false); pm.expect(c.reason).to.match(/assigned Advisor or a Coordinator/); });",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET with no draft → 200 with candidates (C8)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{noDraftId}}/mandatory-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"No schedule, candidates still listed\", () => { const d = pm.response.json().data; pm.expect(d.schedule).to.eql(null); pm.expect(d.candidates.length).to.eql(1); });",
+              "pm.test(\"Saving is explained as not allowed\", () => { const c = pm.response.json().data.canEdit; pm.expect(c.allowed).to.eql(false); pm.expect(c.reason).to.match(/no draft schedule for this term/); });",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET semester 2 → allowance not defined (C6)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{semester2Id}}/mandatory-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Null allowance and remaining\", () => { const d = pm.response.json().data; pm.expect(d.allowance.allowance).to.eql(null); pm.expect(d.remaining).to.eql(null); });",
+              "pm.test(\"Saving is explained as not allowed\", () => { const c = pm.response.json().data.canEdit; pm.expect(c.allowed).to.eql(false); pm.expect(c.reason).to.match(/Allowance not defined for this semester/); });",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET ?term= malformed → 400",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{fitsId}}/mandatory-courses?term=not-a-term"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET ?term= nonexistent → 404",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{fitsId}}/mandatory-courses?term=000000000000000000000000"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET ?term= the current term → 200",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{fitsId}}/mandatory-courses?term={{termId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET malformed student ID → 400",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/not-an-id/mandatory-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET nonexistent student → 404",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/000000000000000000000000/mandatory-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET a normal student → 404",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{normalId}}/mandatory-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"Message explains why\", () => pm.expect(pm.response.json().message).to.match(/Advising student not found/));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PUT CSEN 701 + CSEN 703 → 200",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{fitsId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[\"{{c701}}\",\"{{c703}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Message explains why\", () => pm.expect(pm.response.json().message).to.match(/^Mandatory courses saved$/));",
+              "pm.test(\"Hours: 9 mandatory, 0 other, 19 remaining\", () => { const d = pm.response.json().data; pm.expect([d.usedMandatory, d.usedOther, d.remaining]).to.eql([9, 0, 19]); });",
+              "pm.test(\"Mandatory entries have an offering and no slots yet\", () => { const e = pm.response.json().data.schedule.entries.filter((x) => x.isMandatory); pm.expect(e.length).to.eql(2); e.forEach((x) => pm.expect(x.offering).to.be.a(\"string\")); });",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET after PUT shows the saved selection",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{fitsId}}/mandatory-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Selected: CSEN 701, CSEN 703\", () => pm.expect(pm.response.json().data.candidates.filter((c) => c.selected).map((c) => c.course.code).sort()).to.eql([\"CSEN 701\",\"CSEN 703\"]));",
+              "pm.test(\"Hours: 9 mandatory, 0 other, 19 remaining\", () => { const d = pm.response.json().data; pm.expect([d.usedMandatory, d.usedOther, d.remaining]).to.eql([9, 0, 19]); });",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PUT an empty list clears the mandatory courses → 200",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{fitsId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Selected: none\", () => pm.expect(pm.response.json().data.candidates.filter((c) => c.selected).map((c) => c.course.code).sort()).to.eql([]));",
+              "pm.test(\"Hours: 0 mandatory, 0 other, 28 remaining\", () => { const d = pm.response.json().data; pm.expect([d.usedMandatory, d.usedOther, d.remaining]).to.eql([0, 0, 28]); });",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Client fields other than term and courses are ignored → 200",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{fitsId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"term\":\"{{termId}}\",\"isMandatory\":false,\"slots\":[\"000000000000000000000000\"],\"status\":\"processed\",\"allowance\":99,\"courses\":[\"{{c701}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Saved as mandatory with the server's own values\", () => { const d = pm.response.json().data; pm.expect(d.schedule.status).to.eql(\"draft\"); pm.expect(d.schedule.entries.filter((x) => x.isMandatory).length).to.eql(1); });",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Probation: exactly 26 of 26 → 200",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{probationId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[\"{{c701}}\",\"{{c702}}\",\"{{c703}}\",\"{{c901}}\",\"{{c903}}\",\"{{d901}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Hours: 26 mandatory, 0 other, 0 remaining\", () => { const d = pm.response.json().data; pm.expect([d.usedMandatory, d.usedOther, d.remaining]).to.eql([26, 0, 0]); });",
+              "pm.test(\"DMET 502 is left out and warned about\", () => pm.expect(pm.response.json().data.warnings).to.include(\"DMET 502 is mandatory but not selected\"));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Probation: 27 (one hour over) → 400",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{probationId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[\"{{c701}}\",\"{{d502}}\",\"{{c703}}\",\"{{c901}}\",\"{{c903}}\",\"{{d901}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Message explains why\", () => pm.expect(pm.response.json().message).to.match(/need 27 hours but the allowance is 26. Remove 1 hour$/));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET after the rejected save: the 26-hour selection is unchanged",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{probationId}}/mandatory-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Selected: CSEN 701, CSEN 702, CSEN 703, CSEN 901, CSEN 903, DMET 901\", () => pm.expect(pm.response.json().data.candidates.filter((c) => c.selected).map((c) => c.course.code).sort()).to.eql([\"CSEN 701\",\"CSEN 702\",\"CSEN 703\",\"CSEN 901\",\"CSEN 903\",\"DMET 901\"]));",
+              "pm.test(\"Hours: 26 mandatory, 0 other, 0 remaining\", () => { const d = pm.response.json().data; pm.expect([d.usedMandatory, d.usedOther, d.remaining]).to.eql([26, 0, 0]); });",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Over the allowance: all six (28 of 24) → 400",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{exceedsId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[\"{{c701}}\",\"{{c702}}\",\"{{c703}}\",\"{{d502}}\",\"{{c901}}\",\"{{c903}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Message explains why\", () => pm.expect(pm.response.json().message).to.match(/need 28 hours but the allowance is 24. Remove 4 hours/));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Exactly 24 of 24 → 200; every allowed hour is used",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{exceedsId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[\"{{c701}}\",\"{{c702}}\",\"{{d502}}\",\"{{c901}}\",\"{{c903}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Hours: 24 mandatory, 0 other, 0 remaining\", () => { const d = pm.response.json().data; pm.expect([d.usedMandatory, d.usedOther, d.remaining]).to.eql([24, 0, 0]); });",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Not offered: CSEN 602 (spring only) → 400 \"Not offered in Winter\"",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{notOfferedId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[\"{{c602}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Message explains why\", () => pm.expect(pm.response.json().message).to.match(/^CSEN 602: Not offered in Winter$/));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Not offered: MATH 103 (no offering) → 400 \"No offering this term\"",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{notOfferedId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[\"{{m103}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Message explains why\", () => pm.expect(pm.response.json().message).to.match(/^MATH 103: No offering this term$/));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Not offered: CSEN 501 (unpublished) → 400 \"Not published yet for this term\"",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{notOfferedId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[\"{{c501}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Message explains why\", () => pm.expect(pm.response.json().message).to.match(/^CSEN 501: Not published yet for this term$/));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "All three at once → 400 listing each reason",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{notOfferedId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[\"{{c602}}\",\"{{m103}}\",\"{{c501}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Each reason is listed\", () => pm.expect(pm.response.json().errors.map((e) => e.message)).to.eql([\"CSEN 602: Not offered in Winter\", \"MATH 103: No offering this term\", \"CSEN 501: Not published yet for this term\"]));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Not-offered student: the offered CSEN 701 → 200",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{notOfferedId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[\"{{c701}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Hours: 5 mandatory, 0 other, 23 remaining\", () => { const d = pm.response.json().data; pm.expect([d.usedMandatory, d.usedOther, d.remaining]).to.eql([5, 0, 23]); });",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Approved removal (CSEN 701) → 400 (C2)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{removalId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[\"{{c701}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Message explains why\", () => pm.expect(pm.response.json().message).to.match(/approved removal applies/));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pending (CSEN 702) and rejected (CSEN 703) removals stay mandatory → 200",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{removalId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[\"{{c702}}\",\"{{c703}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Hours: 9 mandatory, 0 other, 19 remaining\", () => { const d = pm.response.json().data; pm.expect([d.usedMandatory, d.usedOther, d.remaining]).to.eql([9, 0, 19]); });",
+              "pm.test(\"Pending removal is shown\", () => pm.expect(pm.response.json().data.candidates.find((c) => c.course.code === \"CSEN 702\").removalStatus).to.eql(\"pending\"));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Course in a pending bachelor-project extra-hours request → 400 (C5)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{extraHoursId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[\"{{c701}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Message explains why\", () => pm.expect(pm.response.json().message).to.match(/CSEN 701 is in extra-hours request EH-\\d{4}, so it can't also be mandatory/));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Course in an approved extra-hours request → 400 (C5)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{extraHoursId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[\"{{c703}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Message explains why\", () => pm.expect(pm.response.json().message).to.match(/CSEN 703 is in extra-hours request EH-\\d{4}/));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Extra-hours student: CSEN 702 → 200, other entries kept",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{extraHoursId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[\"{{c702}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Hours: 5 mandatory, 4 other, 15 remaining\", () => { const d = pm.response.json().data; pm.expect([d.usedMandatory, d.usedOther, d.remaining]).to.eql([5, 4, 15]); });",
+              "pm.test(\"The normal course and the extra-hours entry are kept\", () => { const e = pm.response.json().data.schedule.entries; pm.expect(e.find((x) => x.course.code === \"CSEN 901\").isMandatory).to.eql(false); pm.expect(e.find((x) => x.course.code === \"CSEN 703\").extraHours).to.eql(true); pm.expect(e.length).to.eql(3); });",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Other courses over the remaining hours → 409 (C13)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{othersOverId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[\"{{c701}}\",\"{{c702}}\",\"{{c703}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "pm.test(\"Message explains why\", () => pm.expect(pm.response.json().message).to.match(/^Remove 4 hours of other courses first$/));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Course already in the draft as another course → 409 (C10)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{othersOverId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[\"{{d502}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "pm.test(\"Message explains why\", () => pm.expect(pm.response.json().message).to.match(/DMET 502 is already in the draft as another course/));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Others-over student: 10 mandatory + 14 other = 24 → 200",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{othersOverId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[\"{{c701}}\",\"{{c702}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Hours: 10 mandatory, 14 other, 0 remaining\", () => { const d = pm.response.json().data; pm.expect([d.usedMandatory, d.usedOther, d.remaining]).to.eql([10, 14, 0]); });",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "No draft → 404",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{noDraftId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[\"{{c701}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"Message explains why\", () => pm.expect(pm.response.json().message).to.match(/Create one first/));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ready for student review → 409 (C1)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{readyForReviewId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[\"{{c701}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "pm.test(\"Message explains why\", () => pm.expect(pm.response.json().message).to.match(/ready for student review, so its mandatory courses can't change/));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Semester 2 (no allowance) → 409 (C6, C9)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{semester2Id}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "pm.test(\"Message explains why\", () => pm.expect(pm.response.json().message).to.match(/^Allowance not defined for this semester$/));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reopened draft can change → 200 (C1)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{reopenedId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[\"{{c701}}\",\"{{c703}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Hours: 9 mandatory, 0 other, 19 remaining\", () => { const d = pm.response.json().data; pm.expect([d.usedMandatory, d.usedOther, d.remaining]).to.eql([9, 0, 19]); });",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A course that is not a candidate (CSEN 901 for this student) → 400",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{fitsId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[\"{{c901}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Message explains why\", () => pm.expect(pm.response.json().message).to.match(/not a failed or unattended course/));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Missing \"courses\" → 400",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{fitsId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "\"courses\" is not a list → 400",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{fitsId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\": \"CSEN 701\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Malformed course ID → 400",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{fitsId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\": [\"not-an-id\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Duplicate course IDs → 400",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{fitsId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\": [\"{{c701}}\", \"{{c701}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Message explains why\", () => pm.expect(pm.response.json().message).to.match(/only once/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Term that is not a string → 400",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{fitsId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"term\": 5, \"courses\": []}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Nonexistent term → 404",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{fitsId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"term\": \"000000000000000000000000\", \"courses\": []}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Malformed student ID → 400",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/not-an-id/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[\"{{c701}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Normal student → 404",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{normalId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[\"{{c701}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Another Advisor's student → 403 (C7)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{otherAdvisorId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[\"{{c701}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "pm.test(\"Message explains why\", () => pm.expect(pm.response.json().message).to.match(/Only the student's assigned Advisor or a Coordinator/));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as another Advisor (Omar Khaled)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"omar.khaled@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Omar on Rania's student → 403",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{fitsId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[\"{{c701}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Omar on his own student → 200",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{otherAdvisorId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[\"{{c701}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Hours: 5 mandatory, 0 other, 23 remaining\", () => { const d = pm.response.json().data; pm.expect([d.usedMandatory, d.usedOther, d.remaining]).to.eql([5, 0, 23]); });",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as removed Advisor (Mariam Ezzat)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"mariam.ezzat@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Removed Advisor → 403 (GET)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{fitsId}}/mandatory-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Removed Advisor → 403 (PUT)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{fitsId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[\"{{c701}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as Coordinator (Tarek Nabil)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"tarek.nabil@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Coordinator saves for any Advisor's student → 200",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{otherAdvisorId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Hours: 0 mandatory, 0 other, 28 remaining\", () => { const d = pm.response.json().data; pm.expect([d.usedMandatory, d.usedOther, d.remaining]).to.eql([0, 0, 28]); });",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as Administrator (Hoda Mansour)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"hoda.mansour@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Administrator → 403 (GET)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{fitsId}}/mandatory-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Administrator → 403 (PUT)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{fitsId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[\"{{c701}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as advising student (Req 63 Fits)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"req63.fits@student.guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Advising student → 403 (GET)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{fitsId}}/mandatory-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Advising student → 403 (PUT)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{fitsId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[\"{{c701}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as normal student (Req 62 Normal)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"req62.normal@student.guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Normal student → 403 (GET)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{fitsId}}/mandatory-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Normal student → 403 (PUT)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{fitsId}}/draft-schedule/mandatory-courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courses\":[\"{{c701}}\"]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log out",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/auth/logout"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "seedPassword",
+      "value": "Password123"
+    },
+    {
+      "key": "termId",
+      "value": ""
+    },
+    {
+      "key": "normalId",
+      "value": ""
+    },
+    {
+      "key": "fitsId",
+      "value": ""
+    },
+    {
+      "key": "exceedsId",
+      "value": ""
+    },
+    {
+      "key": "probationId",
+      "value": ""
+    },
+    {
+      "key": "notOfferedId",
+      "value": ""
+    },
+    {
+      "key": "removalId",
+      "value": ""
+    },
+    {
+      "key": "extraHoursId",
+      "value": ""
+    },
+    {
+      "key": "noDraftId",
+      "value": ""
+    },
+    {
+      "key": "readyForReviewId",
+      "value": ""
+    },
+    {
+      "key": "semester2Id",
+      "value": ""
+    },
+    {
+      "key": "otherAdvisorId",
+      "value": ""
+    },
+    {
+      "key": "reopenedId",
+      "value": ""
+    },
+    {
+      "key": "othersOverId",
+      "value": ""
+    },
+    {
+      "key": "c701",
+      "value": ""
+    },
+    {
+      "key": "c702",
+      "value": ""
+    },
+    {
+      "key": "c703",
+      "value": ""
+    },
+    {
+      "key": "d502",
+      "value": ""
+    },
+    {
+      "key": "c901",
+      "value": ""
+    },
+    {
+      "key": "c903",
+      "value": ""
+    },
+    {
+      "key": "d901",
+      "value": ""
+    },
+    {
+      "key": "m103",
+      "value": ""
+    },
+    {
+      "key": "c501",
+      "value": ""
+    },
+    {
+      "key": "c602",
+      "value": ""
+    }
+  ]
+}

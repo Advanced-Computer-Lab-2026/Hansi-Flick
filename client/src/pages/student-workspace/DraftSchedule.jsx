@@ -6,6 +6,9 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { SEASON_LABELS } from '@/constants'
 import api, { getErrorMessage } from '@/lib/api'
+// Req 63 (Mohy)
+import MandatoryCourses from './MandatoryCourses'
+// End Req 63 (Mohy)
 import SchedulingPreferences from './SchedulingPreferences'
 
 const dateTime = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
@@ -187,6 +190,16 @@ function Draft({ studentId, onCreated }) {
           </p>
         )}
       </section>
+
+      {/* Req 63 (Mohy): same term as the draft above. Remounts when a draft is created
+          or its status changes; a save refreshes the course count above. */}
+      <MandatoryCourses
+        key={`${schedule?._id ?? 'no-draft'}:${schedule?.status ?? ''}`}
+        studentId={studentId}
+        termId={term._id}
+        onSaved={refresh}
+      />
+      {/* End Req 63 (Mohy) */}
 
       {/* Same term as the draft above, taken from the draft-schedule response. */}
       <SchedulingPreferences studentId={studentId} termId={term._id} />
