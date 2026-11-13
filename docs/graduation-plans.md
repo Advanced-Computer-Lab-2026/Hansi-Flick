@@ -29,7 +29,7 @@ The horizon starts with the current unfinished term (otherwise the next future t
 
 ## Run and test on macOS
 
-Open `~/Hansi-Flick-sprint2`, install dependencies with `npm ci`, and configure its own ignored `.env` using `.env.example`. Start normally with `npm run dev`. Do not copy production/evaluation database settings for testing.
+Follow the local setup in `CONTRIBUTING.md` (`npm install`, then a `.env` copied from `.env.example`). Start normally with `npm run dev`. Do not copy production/evaluation database settings for testing.
 
 Seed data is registered through **your existing `server/seed/modules/7amo.js`**. It adds `Graduation Demo Student` (`99-9103`, `graduation.demo@student.guc.edu.eg`, password `Password123`) assigned to the first seeded Advisor. The demo contains two assigned courses, one failed course without an offering, four completed elective slots, a private draft and a pending exam request. Future terms are added only when absent; existing course definitions and other students' records are untouched.
 
@@ -44,10 +44,6 @@ TEST_MONGO_URI='mongodb://127.0.0.1:27017/?replicaSet=rs0' node --test server/te
 ```
 
 The tests create/drop only a uniquely named `acl_graduation_test_*` database. They never select the `.env` database. Coverage includes ownership/privacy, incomplete plans, prerequisites, offerings, effective credit approvals, concurrent decisions, shared histories/notifications, elective choices, exam eligibility, rejection/resubmission and accepted-plan visibility.
-
-## Review and Git
-
-The shared models and route registration landed in `dev` through [PR #42](https://github.com/Advanced-Computer-Lab-2026/Hansi-Flick/pull/42). Review `feature/7amo-graduation-plans` against `dev` and `feature/7amo-exit-exams` against `feature/7amo-graduation-plans` while the graduation-plans PR is pending.
 
 ## Requirement-specific regression tests
 
