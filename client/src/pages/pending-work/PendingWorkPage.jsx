@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import DataTable from '@/components/DataTable'
+import EmptyState from '@/components/EmptyState'
 import PageHeader from '@/components/PageHeader'
 import StatCard, { StatGroup } from '@/components/StatCard'
 import StatusBadge from '@/components/StatusBadge'
@@ -7,6 +8,15 @@ import api, { getErrorMessage } from '@/lib/api'
 import { toast } from 'sonner'
 
 const TYPE_LABELS = { normal: 'Normal students', advising: 'Advising students' }
+const REQUEST_TYPE_LABELS = {
+  slotChange: 'Slot-change requests',
+  groupSwap: 'Group-swap requests',
+  mandatoryRemoval: 'Mandatory-removal requests',
+  exitExam: 'Exit-exam requests',
+  extraHours: 'Extra-hours requests',
+  scheduleDraft: 'Advising schedule drafts',
+  scheduleReview: 'Schedules awaiting review',
+}
 const formatDate = (value) =>
   value
     ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(
@@ -130,25 +140,35 @@ export default function PendingWorkPage() {
           label={TYPE_LABELS.advising}
           value={payload.grouped.byStudentType?.advising ?? 0}
         />
-        <StatCard
-          label="Slot-change requests"
-          value={payload.grouped.byRequestType?.slotChange ?? 0}
-          tone="warning"
-        />
+        {Object.entries(payload.grouped.byRequestType ?? {}).map(([type, count]) => (
+          <StatCard
+            key={type}
+            label={REQUEST_TYPE_LABELS[type] ?? type}
+            value={count}
+            tone="warning"
+          />
+        ))}
       </StatGroup>
-      <DataTable
-        columns={columns}
-        data={rows}
-        loading={loading}
-        filters={filters}
-        searchPlaceholder="Search by student ID, name or email"
-        onRowClick={setSelected}
-        initialSorting={[{ id: 'pendingRequestCount', desc: true }]}
-        emptyState={{
-          title: 'No pending work',
-          description: 'All seeded students and requests are currently clear.',
-        }}
-      />
+      {!loading && rows.length === 0 ? (
+        <EmptyState
+          title="No pending work"
+          description="All seeded students and requests are currently clear."
+        />
+      ) : (
+        <DataTable
+          columns={columns}
+          data={rows}
+          loading={loading}
+          filters={filters}
+          searchPlaceholder="Search by student ID, name or email"
+          onRowClick={setSelected}
+          initialSorting={[{ id: 'pendingRequestCount', desc: true }]}
+          emptyState={{
+            title: 'No matching students',
+            description: 'Try clearing the search or table filters.',
+          }}
+        />
+      )}
       {selected && (
         <section className="rounded-xl border bg-card p-5">
           <h2 className="font-display text-xl font-semibold">{selected.fullName}</h2>
@@ -160,8 +180,10 @@ export default function PendingWorkPage() {
             <ul className="mt-4 space-y-2 text-sm">
               {selected.pendingRequests.map((request) => (
                 <li key={request._id} className="rounded-lg border p-3">
-                  <span className="font-medium">{request.type}</span> · {request.courseCode} ·{' '}
-                  {request.status}
+                  <span className="font-medium">
+                    {REQUEST_TYPE_LABELS[request.type] ?? request.type}
+                  </span>{' '}
+                  · {request.courseCode ?? '—'} · {request.status}
                 </li>
               ))}
             </ul>

@@ -1,7 +1,6 @@
 import { Router } from 'express'
-import { ROLES } from '../constants/index.js'
+import { ROLES, SLOT_CHANGE_STATUS } from '../constants/index.js'
 import { SlotChangeRequest } from '../models/index.js'
-import { SLOT_CHANGE_STATUSES } from '../models/slot-change-request.model.js'
 import authenticate from '../middleware/authenticate.js'
 import requireRole from '../middleware/require-role.js'
 import AppError from '../utils/app-error.js'
@@ -45,7 +44,7 @@ function summary(request) {
 async function visibleRequestFilter(req, query) {
   const filter = {}
   if (query.status) {
-    if (!Object.values(SLOT_CHANGE_STATUSES).includes(query.status)) {
+    if (!Object.values(SLOT_CHANGE_STATUS).includes(query.status)) {
       throw new AppError(400, `Unknown request status: ${query.status}`)
     }
     filter.status = query.status
@@ -62,14 +61,8 @@ async function visibleRequestFilter(req, query) {
     .populate('student', 'fullName email studentId assignedAdvisor')
     .populate('advisor', 'fullName email role')
     .populate('course', 'code name creditHours')
-    .populate(
-      'currentSlot',
-      'slotType groupNumber day startTime endTime room maxCapacity assignedCount',
-    )
-    .populate(
-      'replacementSlot',
-      'slotType groupNumber day startTime endTime room maxCapacity assignedCount',
-    )
+    .populate('currentSlot', 'slotType groupNumber meetings room maxCapacity assignedCount')
+    .populate('replacementSlot', 'slotType groupNumber meetings room maxCapacity assignedCount')
     .populate('schedule', 'status version term')
     .sort({ createdAt: -1 })
     .lean()

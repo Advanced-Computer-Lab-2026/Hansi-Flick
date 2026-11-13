@@ -5,6 +5,7 @@ import PageHeader from '@/components/PageHeader'
 import StatusBadge from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/context/auth-context'
+import { DAY_LABELS, formatTimeRange, ROLES } from '@/constants'
 import api, { getErrorMessage } from '@/lib/api'
 import { toast } from 'sonner'
 
@@ -24,7 +25,13 @@ const formatDate = (value) =>
 
 function slotLabel(slot) {
   if (!slot) return '—'
-  return `${slot.slotType} ${slot.groupNumber} · ${slot.day} ${slot.startTime}–${slot.endTime}`
+  const meetings = (slot.meetings ?? [])
+    .map(
+      (meeting) =>
+        `${DAY_LABELS[meeting.day] ?? meeting.day} ${formatTimeRange(meeting.startTime, meeting.endTime)}`,
+    )
+    .join(' + ')
+  return `${slot.slotType} ${slot.groupNumber} · ${meetings || 'No meeting time'}`
 }
 
 export default function SlotChangeRequestsPage() {
@@ -115,7 +122,7 @@ export default function SlotChangeRequestsPage() {
     <div className="flex flex-col gap-8">
       <PageHeader
         title="Slot-change requests"
-        meta={`${requests.length} visible requests${user?.role === 'advisor' ? ' from assigned students' : ''}`}
+        meta={`${requests.length} visible requests${user?.role === ROLES.ADVISOR ? ' from assigned students' : ''}`}
         action={
           <Button variant="outline" onClick={loadRequests} disabled={loading}>
             Refresh

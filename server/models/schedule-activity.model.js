@@ -4,8 +4,8 @@ import { schemaOptions } from './schemas/schema-options.js'
 
 const { ObjectId } = mongoose.Schema.Types
 
-// The staff member as they were when they acted, so the history remains true
-// if their name or email is corrected later.
+// The staff member as they were when they acted (agreed decision 9), so the history
+// stays true if their name or email is corrected later.
 const staffSchema = new mongoose.Schema(
   {
     user: { type: ObjectId, ref: 'User', required: true },
@@ -16,7 +16,10 @@ const staffSchema = new mongoose.Schema(
   { _id: false },
 )
 
-// One automatically recorded processing or reopening of an advising schedule.
+// One automatically recorded processing or reopening of an advising schedule
+// (reqs 123-126). Written only through recordScheduleActivity() in
+// services/schedule-activity.service.js, called by Layal's process and reopen
+// (reqs 81, 82); read by Abdelrahman's history pages. createdAt is the date and time.
 const scheduleActivitySchema = new mongoose.Schema(
   {
     student: { type: ObjectId, ref: 'User', required: true },
@@ -24,6 +27,7 @@ const scheduleActivitySchema = new mongoose.Schema(
     action: { type: String, enum: Object.values(SCHEDULE_ACTIVITY_ACTIONS), required: true },
     scheduleVersion: { type: Number, required: true, min: 1 },
     staff: { type: staffSchema, required: true },
+    // Reopening only; required then (req 82).
     reason: { type: String, trim: true, maxlength: 1000 },
   },
   schemaOptions(),

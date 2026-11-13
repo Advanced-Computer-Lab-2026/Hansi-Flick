@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import DataTable from '@/components/DataTable'
+import EmptyState from '@/components/EmptyState'
 import PageHeader from '@/components/PageHeader'
 import StatusBadge from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
@@ -153,23 +154,30 @@ export default function ActivityHistoryPage() {
           />
         </label>
       </div>
-      <DataTable
-        columns={columns}
-        data={records}
-        loading={loading}
-        filters={[
-          {
-            column: 'action',
-            label: 'Action',
-            options: Object.entries(ACTION_LABELS).map(([value, label]) => ({ value, label })),
-          },
-        ]}
-        searchPlaceholder="Search displayed activity"
-        emptyState={{
-          title: 'No schedule activity',
-          description: 'Processing and reopening actions will appear here automatically.',
-        }}
-      />
+      {!loading && records.length === 0 ? (
+        <EmptyState
+          title="No schedule activity"
+          description="Processing and reopening actions will appear here automatically."
+        />
+      ) : (
+        <DataTable
+          columns={columns}
+          data={records}
+          loading={loading}
+          filters={[
+            {
+              column: 'action',
+              label: 'Action',
+              options: Object.entries(ACTION_LABELS).map(([value, label]) => ({ value, label })),
+            },
+          ]}
+          searchPlaceholder="Search displayed activity"
+          emptyState={{
+            title: 'No matching activity',
+            description: 'Try clearing the search or date filters.',
+          }}
+        />
+      )}
     </div>
   )
 }

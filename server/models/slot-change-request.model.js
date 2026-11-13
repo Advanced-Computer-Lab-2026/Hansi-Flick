@@ -5,10 +5,9 @@ import { schemaOptions } from './schemas/schema-options.js'
 
 const { ObjectId } = mongoose.Schema.Types
 
-// Backwards-compatible alias used by the Abdelrahman review routes.
-export const SLOT_CHANGE_STATUSES = SLOT_CHANGE_STATUS
-
-// An advising student's request to change one assigned slot before processing.
+// An advising student's request to change one assigned slot before processing
+// (reqs 40-48). Owners: Nour (submit, view, withdraw: 40-42), Abdelrahman (staff
+// list: 43-46), Goda (compare and decide: 47-48).
 const slotChangeRequestSchema = new mongoose.Schema(
   {
     student: { type: ObjectId, ref: 'User', required: true },
@@ -18,18 +17,21 @@ const slotChangeRequestSchema = new mongoose.Schema(
     offering: { type: ObjectId, ref: 'CourseOffering', required: true },
     slotType: { type: String, enum: Object.values(SLOT_TYPES), required: true },
     currentSlot: { type: ObjectId, ref: 'Slot', required: true },
+    // Optional, e.g. a preferred group or day (req 40).
     preferenceNote: { type: String, trim: true, maxlength: 500 },
+    // The student's assigned advisor when the request was submitted, for the
+    // Advisor's list and the "Advisor" filter (reqs 43, 45).
     advisor: { type: ObjectId, ref: 'User' },
     status: {
       type: String,
       enum: Object.values(SLOT_CHANGE_STATUS),
       default: SLOT_CHANGE_STATUS.PENDING,
     },
+    // The exact replacement slot chosen on approval (reqs 41, 48).
     replacementSlot: { type: ObjectId, ref: 'Slot' },
   },
   schemaOptions(),
 )
-
 slotChangeRequestSchema.plugin(requestPlugin)
 
 slotChangeRequestSchema.pre('validate', function () {
