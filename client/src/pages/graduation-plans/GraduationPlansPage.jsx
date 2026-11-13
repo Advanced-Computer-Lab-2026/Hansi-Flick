@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { useAuth } from '@/context/auth-context'
 import {
   GRADUATION_PLAN_STATUS as STATUS,
+  REQUEST_DECISION,
   ROLES,
   SEASON_LABELS,
   MAX_TOTAL_CREDIT_HOURS,
@@ -344,8 +345,10 @@ export default function GraduationPlansPage() {
               {plan.decisions.map((d, i) => (
                 <div key={i} className="rounded-xl border bg-card p-5">
                   <p>
-                    {d.decision === 'rejected' ? 'Returned to private draft' : 'Accepted'} ·{' '}
-                    {formatDate(d.decidedAt)}
+                    {d.decision === REQUEST_DECISION.REJECTED
+                      ? 'Returned to private draft'
+                      : 'Accepted'}{' '}
+                    · {formatDate(d.decidedAt)}
                   </p>
                   <p className="mt-2 whitespace-pre-wrap text-muted-foreground">{d.note}</p>
                 </div>
@@ -441,8 +444,8 @@ export default function GraduationPlansPage() {
         onOpenChange={setDecisionOpen}
         title="Review graduation plan"
         choices={[
-          { value: 'accepted', label: 'Accept: completion within one year' },
-          { value: 'rejected', label: 'Reject: return to private draft' },
+          { value: STATUS.ACCEPTED, label: 'Accept: completion within one year' },
+          { value: REQUEST_DECISION.REJECTED, label: 'Reject: return to private draft' },
         ]}
         onSubmit={async (values) => {
           await api.post(`/graduation-plans/${id}/decision`, values)

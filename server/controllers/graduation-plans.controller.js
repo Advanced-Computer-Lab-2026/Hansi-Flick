@@ -40,7 +40,7 @@ function planView(doc) {
     decisions: (p.history ?? [])
       .filter((h) => [STATUS.ACCEPTED, STATUS.DRAFT].includes(h.status) && h.by)
       .map((h) => ({
-        decision: h.status === STATUS.DRAFT ? 'rejected' : 'accepted',
+        decision: h.status === STATUS.DRAFT ? EXIT_EXAM_STATUS.REJECTED : STATUS.ACCEPTED,
         note: h.note,
         decidedAt: h.at,
         coordinator: h.by,
@@ -242,7 +242,7 @@ export async function decide(req, res) {
   if (plan.status !== STATUS.SUBMITTED)
     throw new AppError(409, 'Only a submitted plan can receive a decision')
   const decision = req.body.decision
-  if (!['accepted', 'rejected'].includes(decision))
+  if (![STATUS.ACCEPTED, EXIT_EXAM_STATUS.REJECTED].includes(decision))
     throw new AppError(400, 'Choose accepted or rejected')
   const note = text(req.body.note, 'Response note', 1000)
   if (decision === STATUS.ACCEPTED) {
