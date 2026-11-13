@@ -163,7 +163,11 @@ export default function SlotChangeReviewPage() {
             <span className="font-mono">{request.course.code}</span> {request.course.name}
           </Detail>
           <Detail label="Advisor">{request.advisor?.fullName ?? 'Not assigned'}</Detail>
-          <Detail label="Current slot">
+          <Detail
+            label={
+              request.status === SLOT_CHANGE_STATUS.APPROVED ? 'Original slot' : 'Current slot'
+            }
+          >
             {data.currentSlot ? (
               <>
                 {slotName(data.currentSlot)}:{' '}
@@ -188,81 +192,83 @@ export default function SlotChangeReviewPage() {
           )}
         </section>
 
-        <section className="flex flex-col gap-3">
-          <h2 className="font-display text-xl">
-            Other {SLOT_TYPE_LABELS[request.slotType].toLowerCase()} groups
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Clashes are checked against every other slot in the student&apos;s week.
-            {data.canDecide &&
-              ' Select a group without clashes and with a seat left to approve it.'}
-          </p>
-          {data.alternatives.length === 0 ? (
-            <div className="rounded-xl border bg-card">
-              <EmptyState
-                title="No other groups"
-                description={`${request.course.code} has no other ${SLOT_TYPE_LABELS[request.slotType].toLowerCase()} groups this term.`}
-              />
-            </div>
-          ) : (
-            <div className="rounded-xl border bg-card">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Group</TableHead>
-                    <TableHead>Lecture group</TableHead>
-                    <TableHead>Meetings</TableHead>
-                    <TableHead>Seats left</TableHead>
-                    <TableHead>Clashes</TableHead>
-                    <TableHead />
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {data.alternatives.map((slot) => (
-                    <TableRow key={slot._id} className={cn(selected === slot._id && 'bg-muted')}>
-                      <TableCell className="font-medium">{slotName(slot)}</TableCell>
-                      <TableCell>{slot.lectureGroup ?? '–'}</TableCell>
-                      <TableCell>
-                        {slot.meetings.map((meeting, index) => (
-                          <div key={index}>{describeMeeting(meeting)}</div>
-                        ))}
-                      </TableCell>
-                      <TableCell>
-                        <span className={cn(slot.seatsLeft === 0 && 'text-danger-foreground')}>
-                          {slot.seatsLeft} of {slot.maxCapacity}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        {slot.clashes.length === 0 ? (
-                          <StatusBadge label="No clash" tone="success" />
-                        ) : (
-                          slot.clashes.map((clash, index) => (
-                            <div key={index} className="text-sm">
-                              <span className="font-mono">{clash.courseCode}</span>{' '}
-                              {SLOT_TYPE_LABELS[clash.slotType].toLowerCase()} {clash.groupNumber},{' '}
-                              {DAY_LABELS[clash.day]}{' '}
-                              {formatTimeRange(clash.startTime, clash.endTime)}
-                            </div>
-                          ))
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button
-                          size="sm"
-                          variant={selected === slot._id ? 'default' : 'outline'}
-                          disabled={!data.canDecide || !slot.available}
-                          onClick={() => setSelected(slot._id)}
-                        >
-                          {selected === slot._id ? 'Selected' : 'Select'}
-                        </Button>
-                      </TableCell>
+        {request.status === SLOT_CHANGE_STATUS.PENDING && (
+          <section className="flex flex-col gap-3">
+            <h2 className="font-display text-xl">
+              Other {SLOT_TYPE_LABELS[request.slotType].toLowerCase()} groups
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Clashes are checked against every other slot in the student&apos;s week.
+              {data.canDecide &&
+                ' Select a group without clashes and with a seat left to approve it.'}
+            </p>
+            {data.alternatives.length === 0 ? (
+              <div className="rounded-xl border bg-card">
+                <EmptyState
+                  title="No other groups"
+                  description={`${request.course.code} has no other ${SLOT_TYPE_LABELS[request.slotType].toLowerCase()} groups this term.`}
+                />
+              </div>
+            ) : (
+              <div className="rounded-xl border bg-card">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Group</TableHead>
+                      <TableHead>Lecture group</TableHead>
+                      <TableHead>Meetings</TableHead>
+                      <TableHead>Seats left</TableHead>
+                      <TableHead>Clashes</TableHead>
+                      <TableHead />
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </section>
+                  </TableHeader>
+                  <TableBody>
+                    {data.alternatives.map((slot) => (
+                      <TableRow key={slot._id} className={cn(selected === slot._id && 'bg-muted')}>
+                        <TableCell className="font-medium">{slotName(slot)}</TableCell>
+                        <TableCell>{slot.lectureGroup ?? '–'}</TableCell>
+                        <TableCell>
+                          {slot.meetings.map((meeting, index) => (
+                            <div key={index}>{describeMeeting(meeting)}</div>
+                          ))}
+                        </TableCell>
+                        <TableCell>
+                          <span className={cn(slot.seatsLeft === 0 && 'text-danger-foreground')}>
+                            {slot.seatsLeft} of {slot.maxCapacity}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          {slot.clashes.length === 0 ? (
+                            <StatusBadge label="No clash" tone="success" />
+                          ) : (
+                            slot.clashes.map((clash, index) => (
+                              <div key={index} className="text-sm">
+                                <span className="font-mono">{clash.courseCode}</span>{' '}
+                                {SLOT_TYPE_LABELS[clash.slotType].toLowerCase()} {clash.groupNumber}
+                                , {DAY_LABELS[clash.day]}{' '}
+                                {formatTimeRange(clash.startTime, clash.endTime)}
+                              </div>
+                            ))
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button
+                            size="sm"
+                            variant={selected === slot._id ? 'default' : 'outline'}
+                            disabled={!data.canDecide || !slot.available}
+                            onClick={() => setSelected(slot._id)}
+                          >
+                            {selected === slot._id ? 'Selected' : 'Select'}
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </section>
+        )}
 
         <section className="flex flex-col gap-3">
           <h2 className="font-display text-xl">Student&apos;s week</h2>
