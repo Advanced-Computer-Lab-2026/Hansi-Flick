@@ -20,12 +20,15 @@ import {
   Wallet,
 } from 'lucide-react'
 import { ELECTIVE_SEMESTERS, ROLES } from '@/constants'
+import GraduationPlansPage from '@/pages/graduation-plans/GraduationPlansPage'
+import ExitExamsPage from '@/pages/exit-exams/ExitExamsPage'
 import AdvisorsPage from '@/pages/advisors/AdvisorsPage'
 import CataloguePage from '@/pages/catalogue/CataloguePage'
 import ElectivesPage from '@/pages/electives/ElectivesPage'
 import NotificationsPage from '@/pages/notifications/NotificationsPage'
 import OfferingDetailsPage from '@/pages/offerings/OfferingDetailsPage'
 import OfferingsPage from '@/pages/offerings/OfferingsPage'
+import PaymentsPage from '@/pages/extra-hours-payments/PaymentsPage'
 import ProfilePage from '@/pages/profile/ProfilePage'
 import MySchedulePage from '@/pages/schedules/MySchedulePage'
 import ScheduleSwapPage from '@/pages/schedules/ScheduleSwapPage'
@@ -95,13 +98,19 @@ export const PAGES = [
     roles: [ADVISING_STUDENT],
     element: WalletPage,
   },
-  { path: '/payments', title: 'Payments', icon: Receipt, roles: [ADVISING_STUDENT], sprint: 2 },
+  {
+    path: '/payments',
+    title: 'Payments',
+    icon: Receipt,
+    roles: [ADVISING_STUDENT],
+    element: PaymentsPage,
+  },
   {
     path: '/graduation-plan',
     title: 'Graduation plan',
     icon: GraduationCap,
     roles: [ADVISING_STUDENT],
-    sprint: 2,
+    element: GraduationPlansPage,
   },
 
   // Staff
@@ -159,8 +168,8 @@ export const PAGES = [
     path: '/graduation-plans',
     title: 'Graduation plans',
     icon: GraduationCap,
-    roles: [ADVISOR],
-    sprint: 2,
+    roles: [ADVISOR, COORDINATOR],
+    element: GraduationPlansPage,
   },
   {
     path: '/extra-hours-requests',
@@ -210,6 +219,28 @@ export const PAGES = [
     icon: History,
     roles: [COORDINATOR, ADMINISTRATOR],
     element: ActivityHistoryPage,
+  },
+
+  {
+    path: '/graduation-plans/:id',
+    title: 'Graduation plan',
+    roles: [ADVISOR, COORDINATOR],
+    nav: false,
+    element: GraduationPlansPage,
+  },
+  {
+    path: '/graduation-plan/:id',
+    title: 'Accepted graduation plan',
+    roles: [ADVISING_STUDENT],
+    nav: false,
+    element: GraduationPlansPage,
+  },
+  {
+    path: '/exit-exams',
+    title: 'Exit-exam requests',
+    icon: GraduationCap,
+    roles: [ADVISOR, COORDINATOR, ADVISING_STUDENT],
+    element: ExitExamsPage,
   },
 
   // Everyone
