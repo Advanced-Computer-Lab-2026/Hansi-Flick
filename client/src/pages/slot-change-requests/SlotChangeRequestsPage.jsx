@@ -5,16 +5,16 @@ import PageHeader from '@/components/PageHeader'
 import StatusBadge from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/context/auth-context'
-import { DAY_LABELS, formatTimeRange, ROLES } from '@/constants'
+import {
+  DAY_LABELS,
+  formatTimeRange,
+  ROLES,
+  SLOT_CHANGE_STATUS_LABELS as STATUS_LABELS,
+  SLOT_TYPE_LABELS,
+} from '@/constants'
 import api, { getErrorMessage } from '@/lib/api'
+import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
-
-const STATUS_LABELS = {
-  pending: 'Pending',
-  approved: 'Approved',
-  rejected: 'Rejected',
-  withdrawn: 'Withdrawn',
-}
 
 const formatDate = (value) =>
   value
@@ -31,11 +31,12 @@ function slotLabel(slot) {
         `${DAY_LABELS[meeting.day] ?? meeting.day} ${formatTimeRange(meeting.startTime, meeting.endTime)}`,
     )
     .join(' + ')
-  return `${slot.slotType} ${slot.groupNumber} · ${meetings || 'No meeting time'}`
+  return `${SLOT_TYPE_LABELS[slot.slotType] ?? slot.slotType} ${slot.groupNumber} · ${meetings || 'No meeting time'}`
 }
 
 export default function SlotChangeRequestsPage() {
   const { user } = useAuth()
+  const navigate = useNavigate()
   const [requests, setRequests] = useState([])
   const [loading, setLoading] = useState(true)
   const [selected, setSelected] = useState(null)
@@ -154,7 +155,12 @@ export default function SlotChangeRequestsPage() {
                 {selected.course?.code} · {selected.student?.studentId}
               </h2>
             </div>
-            <StatusBadge status={selected.status} label={STATUS_LABELS[selected.status]} />
+            <div className="flex items-center gap-3">
+              <StatusBadge status={selected.status} label={STATUS_LABELS[selected.status]} />
+              <Button onClick={() => navigate(`/slot-change-requests/${selected._id}`)}>
+                Review request
+              </Button>
+            </div>
           </div>
           <div className="mt-5 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <Detail label="Student" value={selected.student?.fullName} />
