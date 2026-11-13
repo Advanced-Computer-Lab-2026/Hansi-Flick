@@ -1,0 +1,48 @@
+{
+  "info": {
+    "name": "Hansi-Flick – Abdelrahman Sprint 2",
+    "description": "Smoke tests for Req 43-46 slot-change request review, Req 122 pending work, and Req 123-126 schedule activity history.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5001/api" },
+    { "key": "requestId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Coordinator login",
+      "request": { "method": "POST", "url": "{{baseUrl}}/dev/login-as/coordinator" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('coordinator login succeeds', () => pm.response.to.have.status(200));"] } }]
+    },
+    {
+      "name": "List slot-change requests",
+      "request": { "method": "GET", "url": "{{baseUrl}}/slot-change-requests?status=pending" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const body = pm.response.json();", "pm.test('slot-change list succeeds', () => { pm.response.to.have.status(200); pm.expect(body.data).to.be.an('array'); });", "if (body.data.length) pm.collectionVariables.set('requestId', body.data[0]._id);", "pm.test('rows include student, course and current slot', () => { if (body.data.length) { pm.expect(body.data[0].student).to.have.property('studentId'); pm.expect(body.data[0].course).to.have.property('code'); pm.expect(body.data[0].currentSlot).to.have.property('groupNumber'); } });"] } }]
+    },
+    {
+      "name": "Search and filter slot-change requests",
+      "request": { "method": "GET", "url": "{{baseUrl}}/slot-change-requests?search=58-&submittedFrom=2026-01-01&submittedTo=2027-12-31" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const body = pm.response.json();", "pm.test('request search and date filter succeeds', () => { pm.response.to.have.status(200); pm.expect(body.data).to.be.an('array'); });"] } }]
+    },
+    {
+      "name": "Open selected slot-change request",
+      "request": { "method": "GET", "url": "{{baseUrl}}/slot-change-requests/{{requestId}}" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('request details succeeds when a seeded request exists', () => { if (pm.collectionVariables.get('requestId')) pm.response.to.have.status(200); });"] } }]
+    },
+    {
+      "name": "Pending-work dashboard",
+      "request": { "method": "GET", "url": "{{baseUrl}}/pending-work" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const body = pm.response.json();", "pm.test('pending dashboard succeeds', () => { pm.response.to.have.status(200); pm.expect(body.data.rows).to.be.an('array'); pm.expect(body.data.grouped).to.have.property('byStudentType'); });", "pm.test('dashboard rows expose workflow and requests', () => { if (body.data.rows.length) { pm.expect(body.data.rows[0]).to.have.property('workflowStatus'); pm.expect(body.data.rows[0]).to.have.property('blockingStep'); pm.expect(body.data.rows[0]).to.have.property('pendingRequests'); } });"] } }]
+    },
+    {
+      "name": "Schedule activity history",
+      "request": { "method": "GET", "url": "{{baseUrl}}/activity-history?action=processed" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const body = pm.response.json();", "pm.test('activity history succeeds', () => { pm.response.to.have.status(200); pm.expect(body.data).to.be.an('array'); });", "pm.test('history rows include staff identity and schedule version', () => { if (body.data.length) { pm.expect(body.data[0].staff).to.have.property('fullName'); pm.expect(body.data[0].staff).to.have.property('email'); pm.expect(body.data[0]).to.have.property('scheduleVersion'); } });"] } }]
+    },
+    {
+      "name": "Export filtered activity history",
+      "request": { "method": "GET", "url": "{{baseUrl}}/activity-history/export?action=processed" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('activity export succeeds', () => { pm.response.to.have.status(200); pm.expect(pm.response.headers.get('Content-Type')).to.include('text/csv'); });"] } }]
+    }
+  ]
+}
