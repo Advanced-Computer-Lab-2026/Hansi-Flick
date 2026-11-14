@@ -1,0 +1,654 @@
+{
+  "info": {
+    "name": "Goda - slot assignment (Sprint 2)",
+    "description": "Reqs 75-78. Run right after `npm run seed` with the API on port 5001. Works on Yasmin Tarek's draft from the base seed (DMET 703 has no tutorial yet); Goda's seed makes DMET 703 tutorial 5 full. Every change is undone by the end, so it can be run again.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Slot assignment (reqs 75-78)",
+      "item": [
+        {
+          "name": "Log in as the Coordinator",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/dev/login-as/coordinator"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('Logged in', () => pm.response.to.have.status(200))",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Find Yasmin and Ali",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/students?search=Yasmin%20Tarek"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('Yasmin found', () => {",
+                  "    const list = pm.response.json().data",
+                  "    const rows = Array.isArray(list) ? list : list.items",
+                  "    pm.collectionVariables.set('studentId', rows[0]._id)",
+                  "  })",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Find Ali",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/students?search=Ali%20Samy"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('Ali found', () => {",
+                  "    const list = pm.response.json().data",
+                  "    const rows = Array.isArray(list) ? list : list.items",
+                  "    pm.collectionVariables.set('readyStudentId', rows[0]._id)",
+                  "  })",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log in as Omar (Yasmin's advisor)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"omar.khaled@guc.edu.eg\", \"password\": \"Password123\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('Logged in', () => pm.response.to.have.status(200))",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Draft courses and their slots",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/slot-assignments/{{studentId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  const { data } = pm.response.json()",
+                  "  pm.test('Draft is editable and DMET 703 needs a tutorial', () => {",
+                  "    pm.response.to.have.status(200)",
+                  "    pm.expect(data.canEdit).to.eql(true)",
+                  "    const dmet703 = data.courses.find((c) => c.course.code === 'DMET 703')",
+                  "    pm.expect(dmet703.missingTypes).to.eql(['tutorial'])",
+                  "    pm.collectionVariables.set('courseId', dmet703.course._id)",
+                  "    pm.collectionVariables.set('otherCourseId', data.courses.find((c) => c.course.code === 'DMET 702').course._id)",
+                  "  })",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Course slots with seats left (req 75)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/slot-assignments/{{studentId}}/courses/{{courseId}}/slots"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  const { data } = pm.response.json()",
+                  "  const tutorials = data.groups.find((g) => g.slotType === 'tutorial').slots",
+                  "  pm.test('Lecture and tutorial groups with remaining capacity', () => {",
+                  "    pm.response.to.have.status(200)",
+                  "    pm.expect(data.groups.map((g) => g.slotType)).to.include.members(['lecture', 'tutorial'])",
+                  "    data.groups.forEach((g) => g.slots.forEach((s) => pm.expect(s).to.have.property('seatsLeft')))",
+                  "    pm.expect(data.groups.find((g) => g.slotType === 'lecture').assignedSlot).to.be.a('string')",
+                  "  })",
+                  "  pm.test('Tutorial 5 is full', () => pm.expect(tutorials.find((s) => s.groupNumber === 5).seatsLeft).to.eql(0))",
+                  "  pm.collectionVariables.set('fullSlotId', tutorials.find((s) => s.groupNumber === 5)._id)",
+                  "  pm.collectionVariables.set('slotId', tutorials.find((s) => s.groupNumber === 6)._id)",
+                  "  pm.collectionVariables.set('replacementSlotId', tutorials.find((s) => s.groupNumber === 7)._id)",
+                  "  pm.collectionVariables.set('seatsBefore', tutorials.find((s) => s.groupNumber === 6).seatsLeft)",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A full tutorial is refused (req 76)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/slot-assignments/{{studentId}}/courses/{{courseId}}/slots",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"slots\": [\"{{fullSlotId}}\"]}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('Refused with 409', () => {",
+                  "    pm.response.to.have.status(409)",
+                  "    pm.expect(pm.response.json().message).to.include('no seats left')",
+                  "  })",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Assign tutorial 6 (req 76)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/slot-assignments/{{studentId}}/courses/{{courseId}}/slots",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"slots\": [\"{{slotId}}\"]}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('Assigned and DMET 703 is complete', () => {",
+                  "    pm.response.to.have.status(200)",
+                  "    const dmet703 = pm.response.json().data.courses.find((c) => c.course.code === 'DMET 703')",
+                  "    pm.expect(dmet703.missingTypes).to.eql([])",
+                  "    const tutorial = dmet703.slots.find((s) => s.slotType === 'tutorial')",
+                  "    pm.expect(tutorial.groupNumber).to.eql(6)",
+                  "    pm.expect(tutorial.seatsLeft).to.eql(Number(pm.collectionVariables.get('seatsBefore')) - 1)",
+                  "  })",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Only one tutorial per course (req 76)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/slot-assignments/{{studentId}}/courses/{{courseId}}/slots",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"slots\": [\"{{replacementSlotId}}\"]}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('Refused with 409', () => {",
+                  "    pm.response.to.have.status(409)",
+                  "    pm.expect(pm.response.json().message).to.include('already has tutorial 6')",
+                  "  })",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change tutorial 6 to 7 (req 77)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/slot-assignments/{{studentId}}/courses/{{courseId}}/slots/{{slotId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"replacementSlot\": \"{{replacementSlotId}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('Changed, seat moved', () => {",
+                  "    pm.response.to.have.status(200)",
+                  "    const dmet703 = pm.response.json().data.courses.find((c) => c.course.code === 'DMET 703')",
+                  "    pm.expect(dmet703.slots.find((s) => s.slotType === 'tutorial').groupNumber).to.eql(7)",
+                  "  })",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tutorial 6 got its seat back (req 77)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/slot-assignments/{{studentId}}/courses/{{courseId}}/slots"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('Seats back to before', () => {",
+                  "    const tutorials = pm.response.json().data.groups.find((g) => g.slotType === 'tutorial').slots",
+                  "    pm.expect(tutorials.find((s) => s.groupNumber === 6).seatsLeft).to.eql(Number(pm.collectionVariables.get('seatsBefore')))",
+                  "  })",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Find a clashing lab in DMET 702",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/slot-assignments/{{studentId}}/courses/{{otherCourseId}}/slots"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  const labs = pm.response.json().data.groups.find((g) => g.slotType === 'lab').slots",
+                  "  pm.test('One lab clashes with the week', () => pm.expect(labs.some((s) => s.clashes.length > 0)).to.eql(true))",
+                  "  pm.collectionVariables.set('currentLabId', labs.find((s) => s.assigned)._id)",
+                  "  pm.collectionVariables.set('clashingSlotId', labs.find((s) => s.clashes.length > 0)._id)",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A clashing slot is refused (req 77)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/slot-assignments/{{studentId}}/courses/{{otherCourseId}}/slots/{{currentLabId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"replacementSlot\": \"{{clashingSlotId}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('Refused with 409', () => {",
+                  "    pm.response.to.have.status(409)",
+                  "    pm.expect(pm.response.json().message).to.include('clashes with')",
+                  "  })",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove tutorial 7 (req 78)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/slot-assignments/{{studentId}}/courses/{{courseId}}/slots/{{replacementSlotId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('Removed, tutorial missing again', () => {",
+                  "    pm.response.to.have.status(200)",
+                  "    const dmet703 = pm.response.json().data.courses.find((c) => c.course.code === 'DMET 703')",
+                  "    pm.expect(dmet703.missingTypes).to.eql(['tutorial'])",
+                  "  })",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Can't remove it twice (req 78)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/slot-assignments/{{studentId}}/courses/{{courseId}}/slots/{{replacementSlotId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('Refused with 404', () => {",
+                  "    pm.response.to.have.status(404)",
+                  "    pm.expect(pm.response.json().message).to.include(\"isn't assigned\")",
+                  "  })",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log in as Rania (Ali's advisor)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"rania.fathy@guc.edu.eg\", \"password\": \"Password123\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('Logged in', () => pm.response.to.have.status(200))",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A schedule ready for review can't be edited",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/slot-assignments/{{readyStudentId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('Read-only, with the reason', () => {",
+                  "    const { data } = pm.response.json()",
+                  "    pm.expect(data.canEdit).to.eql(false)",
+                  "    pm.expect(data.blockedReason).to.include('slot-change requests')",
+                  "  })",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log in as Hany (not Yasmin's advisor)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"hany.samir@guc.edu.eg\", \"password\": \"Password123\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('Logged in', () => pm.response.to.have.status(200))",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Another advisor is refused",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/slot-assignments/{{studentId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  pm.test('Refused with 403', () => {",
+                  "    pm.response.to.have.status(403)",
+                  "    pm.expect(pm.response.json().message).to.include('assigned Advisor')",
+                  "  })",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "studentId",
+      "value": ""
+    },
+    {
+      "key": "readyStudentId",
+      "value": ""
+    },
+    {
+      "key": "courseId",
+      "value": ""
+    },
+    {
+      "key": "otherCourseId",
+      "value": ""
+    },
+    {
+      "key": "fullSlotId",
+      "value": ""
+    },
+    {
+      "key": "slotId",
+      "value": ""
+    },
+    {
+      "key": "replacementSlotId",
+      "value": ""
+    },
+    {
+      "key": "seatsBefore",
+      "value": ""
+    },
+    {
+      "key": "currentLabId",
+      "value": ""
+    },
+    {
+      "key": "clashingSlotId",
+      "value": ""
+    }
+  ]
+}

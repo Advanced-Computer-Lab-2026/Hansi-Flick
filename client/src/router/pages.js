@@ -46,6 +46,7 @@ import PendingWorkPage from '@/pages/pending-work/PendingWorkPage'
 import ActivityHistoryPage from '@/pages/activity-history/ActivityHistoryPage'
 import ScheduleTemplatesPage from '@/pages/templates/ScheduleTemplatesPage'
 import SlotChangeReviewPage from '@/pages/slot-change-review/SlotChangeReviewPage'
+import SlotAssignmentPage from '@/pages/slot-assignment/SlotAssignmentPage'
 import TermsPage from '@/pages/terms/TermsPage'
 
 const { NORMAL_STUDENT, ADVISING_STUDENT, ADVISOR, COORDINATOR, ADMINISTRATOR } = ROLES
@@ -160,6 +161,13 @@ export const PAGES = [
     roles: [ADVISOR, ...STAFF],
     nav: false,
     element: StudentWorkspacePage,
+  },
+  {
+    path: '/students/:id/slot-assignment',
+    title: 'Slot assignment',
+    roles: [ADVISOR, COORDINATOR],
+    nav: false,
+    element: SlotAssignmentPage,
   },
   {
     path: '/advisors',

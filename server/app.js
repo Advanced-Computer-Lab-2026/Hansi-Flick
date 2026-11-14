@@ -18,6 +18,7 @@ import profileRoutes from './routes/profile.routes.js'
 import schedulesRoutes from './routes/schedules.routes.js'
 import scheduleBuilderRoutes from './routes/schedule-builder.routes.js'
 import slotChangeReviewRoutes from './routes/slot-change-review.routes.js'
+import slotAssignmentRoutes from './routes/slot-assignment.routes.js'
 import swapRequestsRoutes from './routes/swap-requests.routes.js'
 import electivesRoutes from './routes/electives.routes.js'
 import studentSelfRoutes from './routes/student-self.routes.js'
@@ -61,6 +62,7 @@ app.use('/api/schedule-templates', templatesRoutes)
 app.use('/api/schedules', schedulesRoutes)
 app.use('/api/schedule-builder', scheduleBuilderRoutes)
 app.use('/api/swap-requests', swapRequestsRoutes)
+app.use('/api/slot-assignments', slotAssignmentRoutes)
 app.use('/api/slot-change-requests', slotChangeReviewRoutes)
 app.use('/api/electives', electivesRoutes)
 app.use('/api/extra-hours-payments', extraHoursPaymentsRoutes)
