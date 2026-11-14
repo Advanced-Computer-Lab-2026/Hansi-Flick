@@ -8,6 +8,7 @@ import authRoutes from './routes/auth.routes.js'
 import catalogueRoutes from './routes/catalogue.routes.js'
 import devRoutes from './routes/dev.routes.js'
 import extraHoursPaymentsRoutes from './routes/extra-hours-payments.routes.js'
+import extraHoursRequestsRoutes from './routes/extra-hours-requests.routes.js'
 import notificationsRoutes from './routes/notifications.routes.js'
 import offeringsRoutes from './routes/offerings.routes.js'
 import profileRoutes from './routes/profile.routes.js'
@@ -50,6 +51,7 @@ app.use('/api/schedule-templates', templatesRoutes)
 app.use('/api/schedules', schedulesRoutes)
 app.use('/api/electives', electivesRoutes)
 app.use('/api/extra-hours-payments', extraHoursPaymentsRoutes)
+app.use('/api/extra-hours-requests', extraHoursRequestsRoutes)
 
 if (env.isDevelopment) {
   app.use('/api/dev', devRoutes)

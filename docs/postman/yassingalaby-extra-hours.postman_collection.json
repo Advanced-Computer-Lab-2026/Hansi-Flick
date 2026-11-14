@@ -1,0 +1,35 @@
+{
+  "info": {
+    "name": "Galaby - Extra-hours requests",
+    "description": "Smoke tests for Req 83-87 and 96. Run in order while the development server is running.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [{ "key": "baseUrl", "value": "http://localhost:5001/api" }, { "key": "requestId", "value": "" }],
+  "item": [
+    {
+      "name": "1. Login as advisor",
+      "request": { "method": "POST", "header": [], "url": "{{baseUrl}}/dev/login-as/advisor" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Advisor login succeeds', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().data.role).to.eql('advisor');"] } }]
+    },
+    {
+      "name": "2. List advisor extra-hours requests (Req 83-85)",
+      "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/extra-hours-requests" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const body = pm.response.json();", "pm.test('Request list succeeds', () => pm.response.to.have.status(200));", "pm.expect(body.data).to.be.an('array');", "if (body.data.length) pm.collectionVariables.set('requestId', body.data[0]._id);"] } }]
+    },
+    {
+      "name": "3. View request details and eligibility (Req 84)",
+      "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/extra-hours-requests/{{requestId}}" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const body = pm.response.json();", "pm.test('Details succeed', () => pm.response.to.have.status(200));", "pm.expect(body.data.reference).to.match(/^EH-/);", "pm.expect(body.data.eligibility).to.be.an('object');", "pm.expect(body.data.totalAmount).to.be.a('number');"] } }]
+    },
+    {
+      "name": "4. Login as coordinator",
+      "request": { "method": "POST", "header": [], "url": "{{baseUrl}}/dev/login-as/coordinator" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Coordinator login succeeds', () => pm.response.to.have.status(200));", "pm.expect(pm.response.json().data.role).to.eql('coordinator');"] } }]
+    },
+    {
+      "name": "5. Coordinator filters pending requests (Req 85-87)",
+      "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/extra-hours-requests?decision=pending" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const body = pm.response.json();", "pm.test('Pending queue succeeds', () => pm.response.to.have.status(200));", "pm.expect(body.data).to.be.an('array');", "body.data.forEach((request) => pm.expect(request.decision).to.eql('pending')); "] } }]
+    }
+  ]
+}
