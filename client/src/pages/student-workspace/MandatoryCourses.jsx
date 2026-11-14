@@ -15,6 +15,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { REQUEST_DECISION } from '@/constants'
 import api, { getErrorMessage } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
@@ -376,7 +377,7 @@ function Mandatory({ studentId, termId, onSaved }) {
                           {candidate.reasons.map((reason) => (
                             <StatusBadge key={reason} status={reason} />
                           ))}
-                          {candidate.removalStatus === 'pending' && (
+                          {candidate.removalStatus === REQUEST_DECISION.PENDING && (
                             <StatusBadge label="Removal requested" tone="warning" />
                           )}
                         </div>

@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict'
 import { afterEach, mock, test } from 'node:test'
 import mongoose from 'mongoose'
-import { PUBLICATION_STATUS, ROLES, SCHEDULE_STATUS, SEASONS } from '../../constants/index.js'
+import {
+  EXTRA_HOURS_DECISION,
+  PUBLICATION_STATUS,
+  REQUEST_DECISION,
+  ROLES,
+  SCHEDULE_STATUS,
+  SEASONS,
+} from '../../constants/index.js'
 import {
   AcademicRecord,
   Counter,
@@ -223,7 +230,7 @@ test('each fixture shows the case its name promises', async () => {
 
   const removal = view('removal')
   assert.equal(removal.by['CSEN 701'].removed, true)
-  assert.equal(removal.by['CSEN 702'].removalStatus, 'pending')
+  assert.equal(removal.by['CSEN 702'].removalStatus, REQUEST_DECISION.PENDING)
   assert.equal(removal.by['CSEN 702'].selectable, true)
   assert.equal(removal.by['CSEN 703'].removalStatus, 'rejected')
   assert.equal(removal.by['CSEN 703'].selectable, true)
@@ -236,7 +243,7 @@ test('each fixture shows the case its name promises', async () => {
   assert.equal(extraSummary.usedOther, 4) // CSEN 901 only; the extra-hours entry is not counted
   assert.equal(extra.entries.filter((e) => e.extraHoursRequest).length, 1)
   const bachelor = stub.db.extraHours.find((r) => r.withBachelorProject)
-  assert.equal(bachelor.decision, 'pending')
+  assert.equal(bachelor.decision, EXTRA_HOURS_DECISION.PENDING)
   assert.match(bachelor.reference, /^EH-\d{4}$/)
 
   assert.equal(view('no-draft').schedule, null)
