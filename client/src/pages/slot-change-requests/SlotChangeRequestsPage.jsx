@@ -1,0 +1,192 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import DataTable from '@/components/DataTable'
+import EmptyState from '@/components/EmptyState'
+import PageHeader from '@/components/PageHeader'
+import StatusBadge from '@/components/StatusBadge'
+import { Button } from '@/components/ui/button'
+import { useAuth } from '@/context/auth-context'
+import {
+  DAY_LABELS,
+  formatTimeRange,
+  ROLES,
+  SLOT_CHANGE_STATUS_LABELS as STATUS_LABELS,
+  SLOT_TYPE_LABELS,
+} from '@/constants'
+import api, { getErrorMessage } from '@/lib/api'
+import { useNavigate } from 'react-router'
+import { toast } from 'sonner'
+
+const formatDate = (value) =>
+  value
+    ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(
+        new Date(value),
+      )
+    : '—'
+
+function slotLabel(slot) {
+  if (!slot) return '—'
+  const meetings = (slot.meetings ?? [])
+    .map(
+      (meeting) =>
+        `${DAY_LABELS[meeting.day] ?? meeting.day} ${formatTimeRange(meeting.startTime, meeting.endTime)}`,
+    )
+    .join(' + ')
+  return `${SLOT_TYPE_LABELS[slot.slotType] ?? slot.slotType} ${slot.groupNumber} · ${meetings || 'No meeting time'}`
+}
+
+export default function SlotChangeRequestsPage() {
+  const { user } = useAuth()
+  const navigate = useNavigate()
+  const [requests, setRequests] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [selected, setSelected] = useState(null)
+
+  const loadRequests = useCallback(async () => {
+    setLoading(true)
+    try {
+      const { data } = await api.get('/slot-change-requests')
+      setRequests(data)
+    } catch (error) {
+      toast.error(getErrorMessage(error))
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    // Initial request synchronizes the page with the API.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadRequests()
+  }, [loadRequests])
+
+  const advisorOptions = useMemo(() => {
+    const values = new Map()
+    for (const request of requests) {
+      if (request.advisor?._id) values.set(request.advisor._id, request.advisor.fullName)
+    }
+    return [...values].map(([value, label]) => ({ value, label }))
+  }, [requests])
+
+  const columns = useMemo(
+    () => [
+      {
+        accessorKey: 'student.studentId',
+        id: 'studentId',
+        header: 'Student ID',
+        accessorFn: (request) => request.student?.studentId ?? '',
+        cell: ({ getValue }) => <span className="font-mono">{getValue()}</span>,
+      },
+      {
+        id: 'student',
+        accessorFn: (request) => request.student?.fullName ?? '',
+        header: 'Student',
+        cell: ({ row }) => (
+          <div className="flex min-w-44 flex-col">
+            <span className="font-medium">{row.original.student?.fullName}</span>
+            <span className="text-xs text-muted-foreground">{row.original.student?.email}</span>
+          </div>
+        ),
+      },
+      { id: 'course', accessorFn: (request) => request.course?.code ?? '', header: 'Course' },
+      {
+        accessorKey: 'status',
+        header: 'Status',
+        cell: ({ getValue }) => (
+          <StatusBadge status={getValue()} label={STATUS_LABELS[getValue()]} />
+        ),
+      },
+      {
+        id: 'advisor',
+        accessorFn: (request) => request.advisor?._id ?? 'unassigned',
+        header: 'Advisor',
+        cell: ({ row }) => row.original.advisor?.fullName ?? 'Unassigned',
+      },
+      {
+        accessorKey: 'submittedAt',
+        header: 'Submitted',
+        cell: ({ getValue }) => formatDate(getValue()),
+      },
+    ],
+    [],
+  )
+
+  const filters = [
+    {
+      column: 'status',
+      label: 'Status',
+      options: Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label })),
+    },
+    { column: 'advisor', label: 'Advisor', options: advisorOptions },
+  ]
+
+  return (
+    <div className="flex flex-col gap-8">
+      <PageHeader
+        title="Slot-change requests"
+        meta={`${requests.length} visible requests${user?.role === ROLES.ADVISOR ? ' from assigned students' : ''}`}
+        action={
+          <Button variant="outline" onClick={loadRequests} disabled={loading}>
+            Refresh
+          </Button>
+        }
+      />
+      <DataTable
+        columns={columns}
+        data={requests}
+        loading={loading}
+        filters={filters}
+        searchPlaceholder="Search by student ID, name or course code"
+        onRowClick={setSelected}
+        initialSorting={[{ id: 'submittedAt', desc: true }]}
+        emptyState={{
+          title: 'No slot-change requests',
+          description: 'Requests submitted by advising students will appear here.',
+        }}
+      />
+      {selected ? (
+        <section
+          className="rounded-xl border bg-card p-5"
+          aria-label="Selected slot-change request details"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p className="text-xs text-muted-foreground">Selected request</p>
+              <h2 className="font-display text-2xl font-semibold">
+                {selected.course?.code} · {selected.student?.studentId}
+              </h2>
+            </div>
+            <div className="flex items-center gap-3">
+              <StatusBadge status={selected.status} label={STATUS_LABELS[selected.status]} />
+              <Button onClick={() => navigate(`/slot-change-requests/${selected._id}`)}>
+                Review request
+              </Button>
+            </div>
+          </div>
+          <div className="mt-5 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+            <Detail label="Student" value={selected.student?.fullName} />
+            <Detail label="Advisor" value={selected.advisor?.fullName ?? 'Unassigned'} />
+            <Detail label="Current slot" value={slotLabel(selected.currentSlot)} />
+            <Detail label="Replacement slot" value={slotLabel(selected.replacementSlot)} />
+            <Detail label="Submitted" value={formatDate(selected.submittedAt)} />
+            <Detail label="Preference note" value={selected.preferenceNote || 'None'} />
+            <Detail label="Response" value={selected.responseNote || 'No response yet'} />
+          </div>
+        </section>
+      ) : (
+        <EmptyState
+          title="Select a request"
+          description="Choose a row to inspect its current slot, advisor and response details."
+        />
+      )}
+    </div>
+  )
+}
+
+function Detail({ label, value }) {
+  return (
+    <div>
+      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className="mt-1">{value}</div>
+    </div>
+  )
+}

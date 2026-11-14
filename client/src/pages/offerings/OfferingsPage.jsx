@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { Plus, BookOpen } from 'lucide-react'
+import { Plus, BookOpen, Copy } from 'lucide-react'
 import { toast } from 'sonner'
 import DataTable from '@/components/DataTable'
 import EmptyState from '@/components/EmptyState'
@@ -19,6 +19,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { PUBLICATION_STATUS, PUBLICATION_STATUS_LABELS } from '@/constants'
 import api, { getErrorMessage } from '@/lib/api'
 import OfferingForm from './OfferingForm'
+import DuplicateOfferingsForm from './DuplicateOfferingsForm'
+import DuplicationResults from './DuplicationResults'
 import { eligibleLabel, termLabel } from './offering-helpers'
 
 const columns = [
@@ -55,6 +57,8 @@ export default function OfferingsPage() {
   const [result, setResult] = useState(null)
   const [retry, setRetry] = useState(0)
   const [open, setOpen] = useState(false)
+  const [duplicateOpen, setDuplicateOpen] = useState(false)
+  const [duplication, setDuplication] = useState(null)
   useEffect(() => {
     let active = true
     Promise.all([api.get('/terms'), api.get('/courses')])
@@ -109,15 +113,62 @@ export default function OfferingsPage() {
         title="Course offerings"
         meta="Manage the courses, groups and meetings offered in each academic term."
         actions={
-          <Button
-            disabled={!term || !options?.courses?.length || loading || Boolean(error)}
-            onClick={() => setOpen(true)}
-          >
-            <Plus />
-            Create offering
-          </Button>
+          <>
+            <Button
+              variant="outline"
+              disabled={
+                !term ||
+                loading ||
+                Boolean(error) ||
+                !options?.terms?.some(
+                  (source) => new Date(source.termStart) < new Date(term.termStart),
+                )
+              }
+              onClick={() => setDuplicateOpen(true)}
+            >
+              <Copy /> Duplicate offerings
+            </Button>
+            <Button
+              disabled={!term || !options?.courses?.length || loading || Boolean(error)}
+              onClick={() => setOpen(true)}
+            >
+              <Plus />
+              Create offering
+            </Button>
+          </>
         }
       />
+      {term &&
+        options?.terms &&
+        !options.terms.some((source) => new Date(source.termStart) < new Date(term.termStart)) && (
+          <p className="text-sm text-muted-foreground">
+            Duplication needs an earlier source term. Select a later target term or create one in
+            Academic terms.
+          </p>
+        )}
+      {duplication?.targetTerm === termId && options?.courses && (
+        <DuplicationResults
+          result={duplication}
+          terms={options.terms}
+          courses={options.courses}
+          onRefresh={async () => {
+            const responses = await Promise.all(
+              duplication.copied.map((item) => api.get(`/course-offerings/${item.offeringId}`)),
+            )
+            const conflicts = [
+              ...new Map(
+                responses
+                  .flatMap(({ data }) => data.conflicts ?? [])
+                  .map((conflict) => [JSON.stringify(conflict), conflict]),
+              ).values(),
+            ]
+            setDuplication((current) =>
+              current === duplication ? { ...current, conflicts } : current,
+            )
+            setRetry((value) => value + 1)
+          }}
+        />
+      )}
       {!options && <Skeleton className="h-10 w-72" />}
       {options?.terms?.length > 0 && (
         <div className="flex max-w-sm flex-col gap-2">
@@ -220,6 +271,20 @@ export default function OfferingsPage() {
           courses={options.courses}
           taken={new Set(offerings.map((o) => o.course?._id))}
           onCreated={(offering) => navigate(`/course-offerings/${offering._id}`)}
+        />
+      )}
+      {term && duplicateOpen && (
+        <DuplicateOfferingsForm
+          open={duplicateOpen}
+          onOpenChange={setDuplicateOpen}
+          terms={options.terms}
+          targetTerm={term}
+          onDuplicated={(data) => {
+            setDuplication(data)
+            setSearch({ term: data.targetTerm })
+            setResult(null)
+            setRetry((value) => value + 1)
+          }}
         />
       )}
     </>
