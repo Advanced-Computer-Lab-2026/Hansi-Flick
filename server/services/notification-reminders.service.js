@@ -1,4 +1,5 @@
 import {
+  ACADEMIC_STANDING,
   ACCOUNT_STATUS,
   NOTIFICATION_TYPES,
   ROLES,
@@ -6,6 +7,7 @@ import {
   SEASON_LABELS,
 } from '../constants/index.js'
 import { Notification, StudentSchedule, Term, User } from '../models/index.js'
+import { sendEmail } from './email.service.js'
 import { notify } from './notification.service.js'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -26,6 +28,20 @@ export function isOpenAdvisingSchedule(schedule) {
   return OPEN_SCHEDULE_STATUSES.includes(schedule.status)
 }
 
+export function isProbationWarningDue(user) {
+  return (
+    user.role === ROLES.ADVISING_STUDENT &&
+    user.academicStanding === ACADEMIC_STANDING.PROBATION &&
+    user.consecutiveProbationSemesters >= 2
+  )
+}
+
+const escapeHtml = (value) =>
+  String(value).replace(
+    /[&<>"]/g,
+    (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char],
+  )
+
 const formatDeadline = (deadline) =>
   new Date(deadline).toLocaleDateString('en-GB', {
     day: 'numeric',
@@ -33,6 +49,35 @@ const formatDeadline = (deadline) =>
     year: 'numeric',
     timeZone: 'Africa/Cairo',
   })
+
+export async function sendProbationWarningIfDue(user, emailSender = sendEmail) {
+  if (!isProbationWarningDue(user)) return false
+
+  const firstProbationSemester = Math.max(
+    1,
+    user.currentSemester - user.consecutiveProbationSemesters + 1,
+  )
+  const link = `/academic-record?probation-warning=${firstProbationSemester}`
+  const alreadySent = await Notification.exists({
+    user: user._id,
+    type: NOTIFICATION_TYPES.GENERAL,
+    link,
+  })
+  if (alreadySent) return false
+
+  const warning =
+    'You have remained on probation for two consecutive semesters. If you do not leave probation in the following semester, you may be exposed to termination from the university.'
+  await emailSender(
+    user.email,
+    'Academic standing warning',
+    `<p>Dear ${escapeHtml(user.fullName)},</p><p>${warning}</p>`,
+  )
+  await notify(user, NOTIFICATION_TYPES.GENERAL, warning, {
+    title: 'Probation warning',
+    link,
+  })
+  return true
+}
 
 async function createReminderIfMissing(recipient, student, term) {
   const link = `/students/${student._id}?term=${term._id}`
@@ -153,12 +198,31 @@ export async function runAdvisingDeadlineReminderSweep(now = new Date()) {
   )
 }
 
-export function startAdvisingDeadlineReminderScheduler() {
+export async function runProbationWarningSweep(emailSender = sendEmail) {
+  const students = await User.find({
+    role: ROLES.ADVISING_STUDENT,
+    accountStatus: ACCOUNT_STATUS.ACTIVE,
+    academicStanding: ACADEMIC_STANDING.PROBATION,
+    consecutiveProbationSemesters: { $gte: 2 },
+  })
+    .select(
+      '_id role academicStanding consecutiveProbationSemesters currentSemester email fullName',
+    )
+    .lean()
+
+  await Promise.all(students.map((student) => sendProbationWarningIfDue(student, emailSender)))
+}
+
+export async function runNotificationReminderSweep(now = new Date()) {
+  await Promise.all([runAdvisingDeadlineReminderSweep(now), runProbationWarningSweep()])
+}
+
+export function startNotificationReminderScheduler() {
   const run = async () => {
     try {
-      await runAdvisingDeadlineReminderSweep()
+      await runNotificationReminderSweep()
     } catch (error) {
-      console.error('Could not generate advising deadline reminders:', error)
+      console.error('Could not generate notification reminders:', error)
     }
   }
 

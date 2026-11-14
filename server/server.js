@@ -1,7 +1,7 @@
 import env from './config/env.js'
 import { connectDB } from './config/db.js'
 import app from './app.js'
-import { startAdvisingDeadlineReminderScheduler } from './services/notification-reminders.service.js'
+import { startNotificationReminderScheduler } from './services/notification-reminders.service.js'
 
 try {
   await connectDB()
@@ -11,7 +11,7 @@ try {
   process.exit(1)
 }
 
-startAdvisingDeadlineReminderScheduler()
+startNotificationReminderScheduler()
 
 app.listen(env.port, (error) => {
   if (error) {
