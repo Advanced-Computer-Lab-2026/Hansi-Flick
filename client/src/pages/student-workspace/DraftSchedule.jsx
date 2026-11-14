@@ -9,6 +9,9 @@ import api, { getErrorMessage } from '@/lib/api'
 // Req 63 (Mohy)
 import MandatoryCourses from './MandatoryCourses'
 // End Req 63 (Mohy)
+// Req 70 (Mohy)
+import EligibleCourses from './EligibleCourses'
+// End Req 70 (Mohy)
 import SchedulingPreferences from './SchedulingPreferences'
 
 const dateTime = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
@@ -200,6 +203,11 @@ function Draft({ studentId, onCreated }) {
         onSaved={refresh}
       />
       {/* End Req 63 (Mohy) */}
+
+      {/* Req 70 (Mohy): same term. Remounts after every draft refresh (create, mandatory
+          save) so the hours and inDraft flags match the saved draft. */}
+      <EligibleCourses key={reload} studentId={studentId} termId={term._id} />
+      {/* End Req 70 (Mohy) */}
 
       {/* Same term as the draft above, taken from the draft-schedule response. */}
       <SchedulingPreferences studentId={studentId} termId={term._id} />

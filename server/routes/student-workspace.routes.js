@@ -10,6 +10,10 @@ import {
   updateMandatoryCourses,
 } from '../controllers/mandatory-courses.controller.js'
 // End Req 63 (Mohy)
+// Req 70 (Mohy)
+import { readEligibleCourses } from '../controllers/eligible-courses.controller.js'
+import { ELIGIBLE_COURSE_ROLES } from '../services/eligible-courses.service.js'
+// End Req 70 (Mohy)
 import {
   getWorkspaceStudent,
   getSchedulingPreferences,
@@ -82,6 +86,17 @@ router.put(
   updateMandatoryCourses,
 )
 // End Req 63 (Mohy)
+
+// Req 70 (Mohy)
+// The other courses an advising student can take this term. Read-only; any Advisor or
+// a Coordinator may view (D7: Administrator 403).
+router.get(
+  '/:id/eligible-courses',
+  authenticate,
+  requireRole(...ELIGIBLE_COURSE_ROLES),
+  readEligibleCourses,
+)
+// End Req 70 (Mohy)
 
 // Both discovery and transcript reads enforce the same roles and ownership.
 const TRANSCRIPT_ROLES = [ROLES.ADVISING_STUDENT, ROLES.ADVISOR, ROLES.COORDINATOR]

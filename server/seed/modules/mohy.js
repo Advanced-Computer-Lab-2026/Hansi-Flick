@@ -19,6 +19,9 @@ import seedDraftScheduleFixtures from './mohy-draft-schedule.js'
 // Req 63 (Mohy)
 import seedMandatoryCourseFixtures from './mohy-mandatory-courses.js'
 // End Req 63 (Mohy)
+// Req 70 (Mohy)
+import seedEligibleCourseFixtures from './mohy-eligible-courses.js'
+// End Req 70 (Mohy)
 
 // Owner: Mohy. Extra seed data for the Student Workspace: academic history, transcripts, advising tabs (reqs 54–56, 58, 61).
 // Runs after seed/base.js; `base` holds everything base created (see the end of
@@ -37,6 +40,9 @@ export default async function seed(base) {
     // Req 63 (Mohy)
     await seedMandatoryCourseFixtures()
     // End Req 63 (Mohy)
+    // Req 70 (Mohy)
+    await seedEligibleCourseFixtures()
+    // End Req 70 (Mohy)
   }
   // Yasmin exercises all read-only fields and multiple time ranges. Karim keeps
   // the base's no-preferences state. Never overwrite a req 57 submission.

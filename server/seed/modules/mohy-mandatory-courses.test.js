@@ -42,11 +42,13 @@ const HOURS = {
   'DMET 901': 4,
   'CSEN 501': 6,
   'MATH 103': 8,
+  'PHYS 101': 5,
   'CSEN 602': 4,
 }
-const UNPUBLISHED = ['CSEN 501']
+// layal.js seeds an unpublished MATH 103 offering in the current term.
+const UNPUBLISHED = ['CSEN 501', 'MATH 103']
 // No offering in the (winter) term; CSEN 602 is also spring-only in the catalogue.
-const NOT_OFFERED = ['MATH 103', 'CSEN 602']
+const NOT_OFFERED = ['PHYS 101', 'CSEN 602']
 const SPRING_ONLY = ['CSEN 602']
 
 function stubDatabase() {
@@ -215,7 +217,7 @@ test('each fixture shows the case its name promises', async () => {
   const notOffered = view('not-offered')
   assert.equal(notOffered.by['CSEN 602'].notOfferedReason, 'season')
   assert.equal(notOffered.by['CSEN 602'].unavailableReason, 'Not offered in Winter')
-  assert.equal(notOffered.by['MATH 103'].notOfferedReason, 'noOffering')
+  assert.equal(notOffered.by['PHYS 101'].notOfferedReason, 'noOffering')
   assert.equal(notOffered.by['CSEN 501'].notOfferedReason, 'unpublished')
   assert.equal(notOffered.by['CSEN 701'].selectable, true)
 

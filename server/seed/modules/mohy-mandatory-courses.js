@@ -32,7 +32,8 @@ import { nextReference } from '../../utils/next-reference.js'
 //
 // Current-term offerings from base.js: published CSEN 701 (5h), CSEN 702 (5h),
 // CSEN 703 (4h), DMET 502 (6h), CSEN 901, CSEN 903, DMET 901 (4h each); unpublished
-// CSEN 501. MATH 103 has no offering this term. Catalogue seasons: odd semesters
+// CSEN 501; layal.js adds an unpublished MATH 103. PHYS 101 (semester 1, winter) has no
+// offering this term in any seed module. Catalogue seasons: odd semesters
 // winter, even spring, so CSEN 602 (semester 6) is not offered in the winter term.
 
 export const REQ63_ADVISOR_EMAIL = 'rania.fathy@guc.edu.eg'
@@ -54,6 +55,7 @@ export const REQ63_COURSE_CODES = Object.freeze([
   'CSEN 501',
   'MATH 103',
   'CSEN 602',
+  'PHYS 101',
 ])
 
 const failed = (...codes) => codes.map((code) => [code, FAILED])
@@ -107,9 +109,10 @@ export const REQ63_STUDENTS = Object.freeze([
     studentId: '63-63004',
     advisor: RANIA,
     semester: 7,
-    // C3 reasons: CSEN 602 not offered in Winter (spring only), MATH 103 no offering
-    // this term, CSEN 501 not published yet. CSEN 701 is offered.
-    records: failed('MATH 103', 'CSEN 501', 'CSEN 701', 'CSEN 602'),
+    // C3 reasons: CSEN 602 not offered in Winter (spring only), PHYS 101 no offering
+    // this term (a winter course no seed module offers), CSEN 501 not published yet.
+    // CSEN 701 is offered.
+    records: failed('PHYS 101', 'CSEN 501', 'CSEN 701', 'CSEN 602'),
     schedule: 'draft',
   },
   {
