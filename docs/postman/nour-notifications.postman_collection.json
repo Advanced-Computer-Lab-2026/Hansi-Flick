@@ -273,6 +273,44 @@
           }
         }
       ]
+    },
+    {
+      "name": "Log in as a coordinator (development only)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/dev/login-as/coordinator"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  pm.test(\"Logged in\", () => pm.response.to.have.status(200))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as an advising student (development only)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/dev/login-as/advisingStudent"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "{",
+              "  pm.test(\"Logged in\", () => pm.response.to.have.status(200))",
+              "}"
+            ]
+          }
+        }
+      ]
     }
   ]
 }
