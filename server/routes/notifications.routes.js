@@ -1,7 +1,6 @@
 import { Router } from 'express'
 import authenticate from '../middleware/authenticate.js'
 import { Notification } from '../models/index.js'
-import { ensureAdvisingDeadlineReminders } from '../services/notification-reminders.service.js'
 import respond from '../utils/respond.js'
 import AppError from '../utils/app-error.js'
 
@@ -15,7 +14,6 @@ const MAX_PAGE_SIZE = 50
 // Newest first, one page at a time. To load more, pass the last notification's _id
 // as `before`; hasMore says whether there is another page.
 router.get('/', authenticate, async (req, res) => {
-  await ensureAdvisingDeadlineReminders(req.user)
   const limit = req.query.limit === undefined ? DEFAULT_PAGE_SIZE : Number(req.query.limit)
   if (!Number.isInteger(limit) || limit < 1 || limit > MAX_PAGE_SIZE) {
     throw new AppError(400, `limit must be a whole number from 1 to ${MAX_PAGE_SIZE}`)
@@ -50,7 +48,6 @@ router.get('/', authenticate, async (req, res) => {
 
 // GET /api/notifications/count - Fetch only the unread count
 router.get('/count', authenticate, async (req, res) => {
-  await ensureAdvisingDeadlineReminders(req.user)
   const unreadCount = await Notification.countDocuments({
     user: req.user._id,
     read: false,
