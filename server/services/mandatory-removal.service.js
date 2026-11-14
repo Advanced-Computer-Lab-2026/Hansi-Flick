@@ -1,0 +1,317 @@
+import mongoose from 'mongoose'
+import {
+  ACCOUNT_STATUS,
+  COURSE_RECORD_STATUS,
+  MANDATORY_REMOVAL_REASONS,
+  MANDATORY_REMOVAL_REASON_LABELS,
+  NOTIFICATION_TYPES,
+  RECORD_SEASONS,
+  REQUEST_DECISION,
+  ROLES,
+} from '../constants/index.js'
+import { AcademicRecord, MandatoryRemovalRequest, User } from '../models/index.js'
+import AppError from '../utils/app-error.js'
+import { findAdvisingStudent } from './draft-schedule.service.js'
+import { getMandatoryCourses } from './mandatory-courses.service.js'
+import { notify } from './notification.service.js'
+
+// Owner: Mohy (req 64). An Advisor asks a Coordinator to remove a course from an
+// advising student's mandatory list (req 61/63 candidates) and gives the reason. The
+// Coordinator decides later (req 69). Validity rules come from the sheet's row 64.
+
+const { FAILED } = COURSE_RECORD_STATUS
+const { MAKEUP_ELIGIBILITY, COMPLETED_OVER_157_HOURS, RESTRICTED_PAIR } = MANDATORY_REMOVAL_REASONS
+
+// ---- Rules from the sheet ----
+
+// Deferral: completed hours must be MORE than this (157 is rejected, 158 accepted).
+export const DEFERRAL_HOURS_THRESHOLD = 157
+// A second makeup needs one or two failed courses.
+export const SECOND_MAKEUP_FAILED_RANGE = Object.freeze({ min: 1, max: 2 })
+
+// ---- Assumptions (Mohy, pending TA): one constant each ----
+
+// E1: only the student's assigned Advisor submits (same idea as req 62 B10).
+export const ONLY_ASSIGNED_ADVISOR_SUBMITS = true
+// E2: makeups apply to failed courses only (an unattended course has no exam to make up).
+export const MAKEUP_STATUSES = Object.freeze([FAILED])
+// E3: the makeup round already used is read from the course's latest attempt: latest
+// academic year, then this season order. A regular-season failure → 1st makeup is
+// next; a failed 1st makeup → 2nd makeup is next; a 2nd makeup → none left.
+export const ATTEMPT_ORDER = Object.freeze([
+  RECORD_SEASONS.WINTER,
+  RECORD_SEASONS.SPRING,
+  RECORD_SEASONS.SUMMER,
+  RECORD_SEASONS.FIRST_MAKEUP,
+  RECORD_SEASONS.SECOND_MAKEUP,
+])
+// E4: "failed courses" for the 2nd makeup = the student's unresolved failed courses
+// (req 61 candidates with a failed attempt), the course itself included.
+// E5: the sheet doesn't list the restricted pairs. Default: a CS, Math or Physics course
+// and its direct prerequisite in the catalogue.
+export const RESTRICTED_PAIRS = Object.freeze([
+  ['MATH 103', 'MATH 203'],
+  ['MATH 203', 'MATH 301'],
+  ['PHYS 101', 'PHYS 202'],
+  ['CSEN 102', 'CSEN 202'],
+  ['CSEN 202', 'CSEN 403'],
+  ['CSEN 202', 'CSEN 502'],
+  ['CSEN 301', 'CSEN 602'],
+])
+// E6: the partner course "would be taken in the same term" when it is another open
+// mandatory candidate (no approved removal) or already in the term's draft schedule.
+// E7: a duplicate is a pending request for the same student and course in any term.
+export const DUPLICATE_STATUSES = Object.freeze([REQUEST_DECISION.PENDING])
+// E8: a course whose removal is already approved for this term can't be requested again.
+export const APPROVED_IS_FINAL = true
+// E9: every active Coordinator is notified (req 120) with ACTION_REQUIRED. The link is
+// the student's workspace until the req 65 list page exists.
+export const NOTIFY_TYPE = NOTIFICATION_TYPES.ACTION_REQUIRED
+export const notifyLink = (student) => `/students/${student._id}`
+
+export const EXPLANATION_MAX = 1000
+
+export const MESSAGES = Object.freeze({
+  INVALID_BODY: 'Send the course, reason and explanation',
+  INVALID_COURSE: 'Invalid course ID',
+  INVALID_REASON: 'Choose one of the listed reasons',
+  EXPLANATION_REQUIRED: 'Explain why this course should be removed',
+  EXPLANATION_TOO_LONG: `Keep the explanation to ${EXPLANATION_MAX} characters`,
+  INVALID_TERM: 'Invalid term ID',
+  ROLE_NOT_ALLOWED: 'Only an Advisor can request a mandatory-course removal',
+  NOT_ASSIGNED_ADVISOR: "Only the student's assigned Advisor can request this removal",
+  NO_ASSIGNED_ADVISOR: 'This student has no assigned Advisor, so no removal can be requested',
+  NOT_CANDIDATE: 'This course is not mandatory for this student',
+  ALREADY_APPROVED: (code) => `The removal of ${code} is already approved for this term`,
+  DUPLICATE: (code) => `A removal request for ${code} is already pending`,
+  MAKEUP_UNATTENDED: (code) =>
+    `${code} is unattended, not failed, so makeup eligibility doesn't apply`,
+  MAKEUP_NONE_LEFT: (code) => `Both makeups of ${code} are already used`,
+  SECOND_MAKEUP_FAILED_COUNT: (code, count) =>
+    `A second makeup of ${code} needs one or two failed courses; this student has ${count}`,
+  HOURS_NOT_ENOUGH: (hours) =>
+    `Deferral needs more than ${DEFERRAL_HOURS_THRESHOLD} completed hours; this student has ${hours}`,
+  NO_RESTRICTED_PAIR: (code) =>
+    `${code} doesn't form a restricted CS, Math or Physics pair with another course this term`,
+  SUBMITTED: 'Removal request submitted',
+  NOTIFICATION: (code, student) =>
+    `Mandatory-course removal requested: ${code} for ${student.fullName} (${student.studentId})`,
+})
+
+const idOf = (value) => String(value?._id ?? value)
+
+// ---- Pure functions (unit-tested without a database) ----
+
+// The request body. Throws 400 with field errors.
+export function parseRemovalBody(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw new AppError(400, MESSAGES.INVALID_BODY)
+  }
+  const errors = []
+  const { course, reason, term } = body
+  if (typeof course !== 'string' || !mongoose.isObjectIdOrHexString(course)) {
+    errors.push({ field: 'course', message: MESSAGES.INVALID_COURSE })
+  }
+  if (!Object.values(MANDATORY_REMOVAL_REASONS).includes(reason)) {
+    errors.push({ field: 'reason', message: MESSAGES.INVALID_REASON })
+  }
+  const explanation = typeof body.explanation === 'string' ? body.explanation.trim() : ''
+  if (!explanation) errors.push({ field: 'explanation', message: MESSAGES.EXPLANATION_REQUIRED })
+  else if (explanation.length > EXPLANATION_MAX) {
+    errors.push({ field: 'explanation', message: MESSAGES.EXPLANATION_TOO_LONG })
+  }
+  if (term !== undefined && term !== null && term !== '' && typeof term !== 'string') {
+    errors.push({ field: 'term', message: MESSAGES.INVALID_TERM })
+  }
+  if (errors.length) throw new AppError(400, errors[0].message, errors)
+  return { courseId: course, reason, explanation, termId: term || undefined }
+}
+
+// Why this user may not submit for this student, or null (E1).
+export function submitBlockReason(user, student) {
+  if (user?.role !== ROLES.ADVISOR) return MESSAGES.ROLE_NOT_ALLOWED
+  if (!ONLY_ASSIGNED_ADVISOR_SUBMITS) return null
+  if (!student.assignedAdvisor) return MESSAGES.NO_ASSIGNED_ADVISOR
+  return idOf(student.assignedAdvisor) === idOf(user._id) ? null : MESSAGES.NOT_ASSIGNED_ADVISOR
+}
+
+// The latest attempt of one course (E3), or null.
+export function latestAttempt(attempts) {
+  const rank = (a) => ATTEMPT_ORDER.indexOf(a.season)
+  return (
+    [...attempts].sort(
+      (a, b) => b.academicYear.localeCompare(a.academicYear) || rank(b) - rank(a),
+    )[0] ?? null
+  )
+}
+
+// Makeup eligibility. `attempts` are this course's records; `failedCount` the student's
+// unresolved failed courses (E4). Returns null when valid, or the reason it isn't.
+export function makeupProblem({ code, attempts, failedCount }) {
+  const latest = latestAttempt(attempts)
+  if (!latest || !MAKEUP_STATUSES.includes(latest.status)) return MESSAGES.MAKEUP_UNATTENDED(code)
+  if (latest.season === RECORD_SEASONS.SECOND_MAKEUP) return MESSAGES.MAKEUP_NONE_LEFT(code)
+  if (latest.season !== RECORD_SEASONS.FIRST_MAKEUP) return null // everyone gets a 1st makeup
+  const { min, max } = SECOND_MAKEUP_FAILED_RANGE
+  return failedCount >= min && failedCount <= max
+    ? null
+    : MESSAGES.SECOND_MAKEUP_FAILED_COUNT(code, failedCount)
+}
+
+export function hoursProblem(completedHours) {
+  const hours = completedHours ?? 0
+  return hours > DEFERRAL_HOURS_THRESHOLD ? null : MESSAGES.HOURS_NOT_ENOUGH(hours)
+}
+
+// Codes paired with `code` in RESTRICTED_PAIRS.
+export function restrictedPartners(code) {
+  return RESTRICTED_PAIRS.filter((pair) => pair.includes(code)).map(([a, b]) => (a === code ? b : a))
+}
+
+// E6: `takenCodes` are the other courses the student would take this term.
+export function pairProblem({ code, takenCodes }) {
+  const taken = new Set(takenCodes)
+  return restrictedPartners(code).some((partner) => taken.has(partner))
+    ? null
+    : MESSAGES.NO_RESTRICTED_PAIR(code)
+}
+
+// ---- Database steps ----
+
+const REQUEST_FIELDS = 'course term reason explanation status responseNote createdAt decidedAt'
+
+function toRequestSummary(request) {
+  return {
+    _id: request._id,
+    course: request.course
+      ? { _id: request.course._id, code: request.course.code, name: request.course.name ?? null }
+      : null,
+    term: request.term ?? null,
+    reason: request.reason,
+    reasonLabel: MANDATORY_REMOVAL_REASON_LABELS[request.reason] ?? request.reason,
+    explanation: request.explanation,
+    status: request.status,
+    responseNote: request.responseNote ?? null,
+    createdAt: request.createdAt,
+    decidedAt: request.decidedAt ?? null,
+  }
+}
+
+function findRequests(studentId) {
+  return MandatoryRemovalRequest.find({ student: studentId })
+    .select(REQUEST_FIELDS)
+    .populate('course', 'code name')
+    .sort({ createdAt: -1 })
+    .lean()
+}
+
+// GET: the mandatory candidates (req 63 service), this student's requests, and whether
+// this user may submit.
+export async function getRemovalOverview({ user, studentId, termId }) {
+  const student = await findAdvisingStudent(studentId)
+  const mandatory = await getMandatoryCourses({ user, studentId: student._id, termId })
+  const requests = await findRequests(student._id)
+  const pendingCourses = new Set(
+    requests.filter((r) => DUPLICATE_STATUSES.includes(r.status)).map((r) => idOf(r.course)),
+  )
+  const reason = submitBlockReason(user, student)
+  return {
+    student: mandatory.student,
+    term: mandatory.term,
+    candidates: mandatory.candidates.map((candidate) => ({
+      course: candidate.course,
+      reasons: candidate.reasons,
+      removalStatus: candidate.removalStatus,
+      pending: pendingCourses.has(idOf(candidate.course)),
+      canRequest: !candidate.removed && !pendingCourses.has(idOf(candidate.course)),
+    })),
+    requests: requests.map(toRequestSummary),
+    canSubmit: { allowed: reason === null, reason },
+    reasons: Object.values(MANDATORY_REMOVAL_REASONS).map((value) => ({
+      value,
+      label: MANDATORY_REMOVAL_REASON_LABELS[value],
+    })),
+  }
+}
+
+// Why the chosen reason doesn't hold for this student and course, or null.
+async function reasonProblem({ reason, student, candidate, candidates, schedule }) {
+  const code = candidate.course.code
+  if (reason === MAKEUP_ELIGIBILITY) {
+    const attempts = await AcademicRecord.find({ student: student._id, course: candidate.course._id })
+      .select('academicYear season status')
+      .lean()
+    const failedCount = candidates.filter((c) => c.reasons.includes(FAILED)).length
+    return makeupProblem({ code, attempts, failedCount })
+  }
+  if (reason === COMPLETED_OVER_157_HOURS) {
+    const { completedHours } = await User.findById(student._id).select('completedHours').lean()
+    return hoursProblem(completedHours)
+  }
+  if (reason !== RESTRICTED_PAIR) throw new AppError(400, MESSAGES.INVALID_REASON)
+  const takenCodes = [
+    ...candidates.filter((c) => !c.removed && idOf(c.course) !== idOf(candidate.course)),
+    ...(schedule?.entries ?? []),
+  ].map((item) => item.course.code)
+  return pairProblem({ code, takenCodes })
+}
+
+// POST. Order: body (400), student (400/404), access (403), term (400/404), course is
+// a candidate (400), approved removal (409), duplicate pending (409), reason rule
+// (400), then create and notify.
+export async function submitRemovalRequest({ user, studentId, body }) {
+  const { courseId, reason, explanation, termId } = parseRemovalBody(body)
+  const student = await findAdvisingStudent(studentId)
+  const blocked = submitBlockReason(user, student)
+  if (blocked) throw new AppError(403, blocked)
+
+  const mandatory = await getMandatoryCourses({ user, studentId: student._id, termId })
+  const candidate = mandatory.candidates.find((c) => idOf(c.course) === courseId.toLowerCase())
+  if (!candidate) {
+    throw new AppError(400, MESSAGES.NOT_CANDIDATE, [
+      { field: 'course', message: MESSAGES.NOT_CANDIDATE },
+    ])
+  }
+  const code = candidate.course.code
+  if (APPROVED_IS_FINAL && candidate.removed) throw new AppError(409, MESSAGES.ALREADY_APPROVED(code))
+  const duplicate = await MandatoryRemovalRequest.exists({
+    student: student._id,
+    course: candidate.course._id,
+    status: { $in: DUPLICATE_STATUSES },
+  })
+  if (duplicate) throw new AppError(409, MESSAGES.DUPLICATE(code))
+
+  const problem = await reasonProblem({
+    reason,
+    student,
+    candidate,
+    candidates: mandatory.candidates,
+    schedule: mandatory.schedule,
+  })
+  if (problem) throw new AppError(400, problem, [{ field: 'reason', message: problem }])
+
+  const request = new MandatoryRemovalRequest({
+    student: student._id,
+    course: candidate.course._id,
+    term: mandatory.term._id,
+    requestedBy: user._id,
+    reason,
+    explanation,
+  })
+  request.changeStatus(REQUEST_DECISION.PENDING, user, explanation)
+  await request.save()
+
+  const coordinators = await User.find({
+    role: ROLES.COORDINATOR,
+    accountStatus: ACCOUNT_STATUS.ACTIVE,
+  })
+    .select('_id')
+    .lean()
+  const message = MESSAGES.NOTIFICATION(code, student)
+  for (const coordinator of coordinators) {
+    await notify(coordinator, NOTIFY_TYPE, message, { link: notifyLink(student) })
+  }
+
+  await request.populate('course', 'code name')
+  return toRequestSummary(request.toObject())
+}

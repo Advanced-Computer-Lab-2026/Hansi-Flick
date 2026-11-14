@@ -13,6 +13,12 @@ import {
 } from '../controllers/transcripts.controller.js'
 import authenticate from '../middleware/authenticate.js'
 import requireRole from '../middleware/require-role.js'
+// Req 64 (Mohy)
+import {
+  createRemovalRequest,
+  readRemovalRequests,
+} from '../controllers/mandatory-removal.controller.js'
+// End Req 64 (Mohy)
 // Req 59 (Mohy): start
 import { getAdvisingDetails } from '../controllers/student-workspace.controller.js'
 // Req 59 (Mohy): end
@@ -74,5 +80,22 @@ router.get(
   getAdvisingDetails,
 )
 // Req 59 (Mohy): end
+
+// Req 64 (Mohy)
+// An Advisor requests the removal of a mandatory course and gives the reason. Only the
+// assigned Advisor may submit (checked in the service).
+router.get(
+  '/:id/mandatory-removal-requests',
+  authenticate,
+  requireRole(ROLES.ADVISOR),
+  readRemovalRequests,
+)
+router.post(
+  '/:id/mandatory-removal-requests',
+  authenticate,
+  requireRole(ROLES.ADVISOR),
+  createRemovalRequest,
+)
+// End Req 64 (Mohy)
 
 export default router

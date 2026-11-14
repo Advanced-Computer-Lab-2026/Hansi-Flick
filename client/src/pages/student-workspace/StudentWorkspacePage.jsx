@@ -22,6 +22,9 @@ import AcademicHistory from './AcademicHistory'
 // Req 59 (Mohy): start
 import AdvisingDetails from './AdvisingDetails'
 // Req 59 (Mohy): end
+// Req 64 (Mohy)
+import MandatoryRemovalRequests from './MandatoryRemovalRequests'
+// End Req 64 (Mohy)
 import SchedulingPreferences from './SchedulingPreferences'
 import StudentDetailsCard from './StudentDetailsCard'
 import Transcript from './Transcript'
@@ -169,6 +172,11 @@ function StudentWorkspace({ id, role }) {
                   <TabsTrigger value="history">Academic history</TabsTrigger>
                   <TabsTrigger value="preferences">Preferences</TabsTrigger>
                   <TabsTrigger value="mandatory-courses">Mandatory-course candidates</TabsTrigger>
+                  {/* Req 64 (Mohy): only Advisors request removals */}
+                  {role === ROLES.ADVISOR && (
+                    <TabsTrigger value="removal-requests">Removal requests</TabsTrigger>
+                  )}
+                  {/* End Req 64 (Mohy) */}
                 </>
               )}
               {canViewTranscript && <TabsTrigger value="transcript">Transcript</TabsTrigger>}
@@ -194,6 +202,13 @@ function StudentWorkspace({ id, role }) {
                 <TabsContent value="mandatory-courses" className="pt-5">
                   <MandatoryCourses id={id} />
                 </TabsContent>
+                {/* Req 64 (Mohy) */}
+                {role === ROLES.ADVISOR && (
+                  <TabsContent value="removal-requests" className="pt-5">
+                    <MandatoryRemovalRequests studentId={id} />
+                  </TabsContent>
+                )}
+                {/* End Req 64 (Mohy) */}
               </>
             )}
             {canViewTranscript && (
