@@ -70,7 +70,9 @@ export const APPROVED_IS_FINAL = true
 // E9: every active Coordinator is notified (req 120) with ACTION_REQUIRED, linking to
 // the Coordinator's removal-request list (req 65).
 export const NOTIFY_TYPE = NOTIFICATION_TYPES.ACTION_REQUIRED
-export const NOTIFY_LINK = '/mandatory-removal-requests'
+// Req 68 (Mohy): the link opens this request's details on the list page.
+export const notifyLink = (request) => `/mandatory-removal-requests?request=${request._id}`
+// End Req 68 (Mohy)
 
 export const EXPLANATION_MAX = 1000
 
@@ -312,7 +314,7 @@ export async function submitRemovalRequest({ user, studentId, body }) {
     .lean()
   const message = MESSAGES.NOTIFICATION(code, student)
   for (const coordinator of coordinators) {
-    await notify(coordinator, NOTIFY_TYPE, message, { link: NOTIFY_LINK })
+    await notify(coordinator, NOTIFY_TYPE, message, { link: notifyLink(request) })
   }
 
   await request.populate('course', 'code name')
@@ -523,3 +525,54 @@ export async function listRemovalRequests(query) {
   return { requests: requests.map(toListItem), filters, advisors }
 }
 // End Req 65 (Mohy)
+
+// Req 68 (Mohy)
+// One request's details for the Coordinator: who, what, why, the decision so far and
+// every status change.
+export const DETAIL_MESSAGES = Object.freeze({
+  INVALID_ID: 'Invalid request ID',
+  NOT_FOUND: 'Removal request not found',
+})
+
+const personSummary = (user) =>
+  user && user.fullName
+    ? { _id: user._id, fullName: user.fullName, email: user.email ?? null, role: user.role ?? null }
+    : null
+
+export async function getRemovalRequestDetails(requestId) {
+  if (!mongoose.isObjectIdOrHexString(requestId)) {
+    throw new AppError(400, DETAIL_MESSAGES.INVALID_ID)
+  }
+  const request = await MandatoryRemovalRequest.findById(requestId)
+    .select(`${REQUEST_FIELDS} student requestedBy decidedBy history`)
+    .populate('student', 'fullName studentId')
+    .populate('course', 'code name creditHours')
+    .populate('term', 'academicYear season')
+    .populate('requestedBy', 'fullName email')
+    .populate('decidedBy', 'fullName email role')
+    .populate('history.by', 'fullName role')
+    .lean()
+  if (!request) throw new AppError(404, DETAIL_MESSAGES.NOT_FOUND)
+  return {
+    ...toListItem(request),
+    course: request.course
+      ? {
+          _id: request.course._id,
+          code: request.course.code,
+          name: request.course.name ?? null,
+          creditHours: request.course.creditHours ?? null,
+        }
+      : null,
+    term: request.term
+      ? { _id: request.term._id, academicYear: request.term.academicYear, season: request.term.season }
+      : null,
+    decidedBy: personSummary(request.decidedBy),
+    history: (request.history ?? []).map((entry) => ({
+      status: entry.status,
+      at: entry.at ?? null,
+      note: entry.note ?? null,
+      by: personSummary(entry.by),
+    })),
+  }
+}
+// End Req 68 (Mohy)

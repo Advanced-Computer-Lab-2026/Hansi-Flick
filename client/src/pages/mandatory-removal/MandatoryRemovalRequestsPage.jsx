@@ -4,7 +4,6 @@ import { toast } from 'sonner'
 import DataTable from '@/components/DataTable'
 import EmptyState from '@/components/EmptyState'
 import PageHeader from '@/components/PageHeader'
-import StatusBadge from '@/components/StatusBadge'
 import StudentId from '@/components/StudentId'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -19,6 +18,12 @@ import {
 // End Req 67 (Mohy)
 import { REQUEST_DECISION, REQUEST_DECISION_LABELS } from '@/constants'
 import api, { getErrorMessage } from '@/lib/api'
+// Req 68 (Mohy)
+import { useSearchParams } from 'react-router'
+import DecisionBadge from './DecisionBadge'
+import RemovalRequestDetails from './RemovalRequestDetails'
+import { formatDateTime } from './removal-format'
+// End Req 68 (Mohy)
 
 // Owner: Mohy (req 65). Every mandatory-course removal request, newest first. Reqs 66
 // and 67 add search and filters through the same endpoint's query parameters.
@@ -35,19 +40,6 @@ const toParams = (filters = NO_FILTERS) =>
     Object.entries(filters).filter(([, value]) => value && value !== ALL),
   )
 // End Req 67 (Mohy)
-
-const DECISION_TONES = {
-  [REQUEST_DECISION.PENDING]: 'warning',
-  [REQUEST_DECISION.APPROVED]: 'success',
-  [REQUEST_DECISION.REJECTED]: 'danger',
-}
-
-const formatDate = (value) =>
-  value
-    ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(
-        new Date(value),
-      )
-    : '—'
 
 const columns = [
   {
@@ -82,17 +74,12 @@ const columns = [
   {
     accessorKey: 'status',
     header: 'Status',
-    cell: ({ getValue }) => (
-      <StatusBadge
-        label={REQUEST_DECISION_LABELS[getValue()] ?? getValue()}
-        tone={DECISION_TONES[getValue()]}
-      />
-    ),
+    cell: ({ getValue }) => <DecisionBadge status={getValue()} />,
   },
   {
     accessorKey: 'createdAt',
     header: 'Submitted',
-    cell: ({ getValue }) => formatDate(getValue()),
+    cell: ({ getValue }) => formatDateTime(getValue()),
   },
 ]
 
@@ -112,6 +99,21 @@ export default function MandatoryRemovalRequestsPage() {
   const filtersActive = Object.keys(NO_FILTERS).some((name) => filters[name] !== NO_FILTERS[name])
   const rangeReversed = Boolean(filters.from && filters.to && filters.from > filters.to)
   // End Req 67 (Mohy)
+  // Req 68 (Mohy): the open request lives in the URL (?request=<id>), so a notification
+  // link opens it directly and closing the sheet removes it.
+  const [params, setParams] = useSearchParams()
+  const selectedId = params.get('request')
+  const selectRequest = (id) =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        if (id) next.set('request', id)
+        else next.delete('request')
+        return next
+      },
+      { replace: !id },
+    )
+  // End Req 68 (Mohy)
 
   const load = useCallback(async ({ announce = false, search: text = '', filters: f } = {}) => {
     // Req 66 (Mohy): a newer search cancels the older request, so results never go stale.
@@ -293,12 +295,16 @@ export default function MandatoryRemovalRequestsPage() {
           loading={loading}
           initialSorting={[{ id: 'createdAt', desc: true }]}
           searchPlaceholder="Filter these results"
+          onRowClick={(request) => selectRequest(request._id)}
           emptyState={{
             title: 'No removal requests',
             description: 'Requests Advisors submit to remove a mandatory course appear here.',
           }}
         />
       )}
+      {/* Req 68 (Mohy): req 69 passes its approve/reject buttons as `actions`. */}
+      <RemovalRequestDetails requestId={selectedId} onClose={() => selectRequest(null)} />
+      {/* End Req 68 (Mohy) */}
     </div>
   )
 }

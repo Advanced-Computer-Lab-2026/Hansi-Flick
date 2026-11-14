@@ -22,6 +22,9 @@ import {
 // Req 65 (Mohy)
 import { listRemovalRequestsForCoordinator } from '../controllers/mandatory-removal.controller.js'
 // End Req 65 (Mohy)
+// Req 68 (Mohy)
+import { readRemovalRequestDetails } from '../controllers/mandatory-removal.controller.js'
+// End Req 68 (Mohy)
 // Req 59 (Mohy): start
 import { getAdvisingDetails } from '../controllers/student-workspace.controller.js'
 // Req 59 (Mohy): end
@@ -41,6 +44,17 @@ router.get(
   listRemovalRequestsForCoordinator,
 )
 // End Req 65 (Mohy)
+
+// Req 68 (Mohy)
+// One removal request's details (Coordinator). After /list, so "list" is never read as
+// an ID, and before this file's /:id routes.
+router.get(
+  '/mandatory-removal-requests/:requestId',
+  authenticate,
+  requireRole(ROLES.COORDINATOR),
+  readRemovalRequestDetails,
+)
+// End Req 68 (Mohy)
 
 router.get(
   '/:id/workspace',

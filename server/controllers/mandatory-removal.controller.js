@@ -4,6 +4,9 @@ import {
   // Req 65 (Mohy)
   listRemovalRequests,
   // End Req 65 (Mohy)
+  // Req 68 (Mohy)
+  getRemovalRequestDetails,
+  // End Req 68 (Mohy)
   submitRemovalRequest,
 } from '../services/mandatory-removal.service.js'
 import AppError from '../utils/app-error.js'
@@ -41,3 +44,11 @@ export async function listRemovalRequestsForCoordinator(req, res) {
   respond.success(res, { data })
 }
 // End Req 65 (Mohy)
+
+// Req 68 (Mohy)
+// GET /api/students/mandatory-removal-requests/:requestId
+export async function readRemovalRequestDetails(req, res) {
+  const data = await getRemovalRequestDetails(req.params.requestId)
+  respond.success(res, { data })
+}
+// End Req 68 (Mohy)
