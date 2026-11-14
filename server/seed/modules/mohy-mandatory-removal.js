@@ -125,5 +125,90 @@ export default async function seedMandatoryRemovalFixtures() {
       await request.save()
     }
   }
+  // Req 65 (Mohy)
+  await seedReq65Fixtures({ term, courses, passwordHash })
+  // End Req 65 (Mohy)
   return true
 }
+
+// Req 65 (Mohy)
+// One student of another Advisor (Omar) with decided requests at fixed dates, so the
+// Coordinator's list shows every status, two Advisors and a known order. Reqs 66-67
+// filter on these too. Saved with timestamps off so createdAt keeps the fixed date.
+export const REQ65_OTHER_ADVISOR_EMAIL = 'omar.khaled@guc.edu.eg'
+export const REQ65_COORDINATOR_EMAIL = 'tarek.nabil@guc.edu.eg'
+export const REQ65_STUDENT = Object.freeze({
+  label: 'listing',
+  studentId: '65-65001',
+  records: ['CSEN 701', 'CSEN 703'],
+  requests: [
+    ['CSEN 701', REQUEST_DECISION.APPROVED, '2026-10-10T09:00:00Z'],
+    ['CSEN 703', REQUEST_DECISION.REJECTED, '2026-10-12T09:00:00Z'],
+  ],
+})
+
+async function seedReq65Fixtures({ term, courses, passwordHash }) {
+  const advisor = await User.findOne({ email: REQ65_OTHER_ADVISOR_EMAIL, role: ROLES.ADVISOR })
+  const coordinator = await User.findOne({
+    email: REQ65_COORDINATOR_EMAIL,
+    role: ROLES.COORDINATOR,
+  })
+  if (!advisor || !coordinator) throw new Error('Req 65 seed requires Omar Khaled and Tarek Nabil')
+  const spec = REQ65_STUDENT
+  const email = `req65.${spec.label}@student.guc.edu.eg`
+  let student = await User.findOne({ email })
+  if (!student) {
+    student = await User.create({
+      fullName: 'Req 65 Listing',
+      email,
+      passwordHash,
+      role: ROLES.ADVISING_STUDENT,
+      studentId: spec.studentId,
+      accountStatus: ACCOUNT_STATUS.ACTIVE,
+      major: MAJORS.CSEN,
+      currentSemester: 7,
+      gpa: 2.4,
+      academicStanding: ACADEMIC_STANDING.GOOD,
+      advisingReasons: [ADVISING_REASONS.MORE_THAN_TWO_FAILED],
+      assignedAdvisor: advisor._id,
+    })
+  }
+  if (student.studentId !== spec.studentId) {
+    throw new Error(`Req 65 fixture email is already used by another account: ${email}`)
+  }
+  if (!(await AcademicRecord.exists({ student: student._id }))) {
+    for (const code of spec.records) {
+      await AcademicRecord.create({
+        student: student._id,
+        course: courses[code]._id,
+        academicYear: YEAR,
+        season: SPRING,
+        status: FAILED,
+        grade: 5.0,
+      })
+    }
+  }
+  for (const [code, status, at] of spec.requests) {
+    const filter = { student: student._id, course: courses[code]._id, term: term._id }
+    if (await MandatoryRemovalRequest.exists(filter)) continue
+    const createdAt = new Date(at)
+    const decidedAt = new Date(createdAt.getTime() + 24 * 60 * 60 * 1000)
+    const request = new MandatoryRemovalRequest({
+      ...filter,
+      requestedBy: advisor._id,
+      reason: MANDATORY_REMOVAL_REASONS.MAKEUP_ELIGIBILITY,
+      explanation: `Req 65 fixture: ${status} removal of ${code}.`,
+      createdAt,
+      updatedAt: decidedAt,
+    })
+    request.changeStatus(REQUEST_DECISION.PENDING, advisor, request.explanation)
+    request.history[0].at = createdAt
+    request.changeStatus(status, coordinator, `Req 65 fixture: ${status}.`)
+    request.history[1].at = decidedAt
+    request.decidedBy = coordinator._id
+    request.decidedAt = decidedAt
+    request.responseNote = `Req 65 fixture: ${status}.`
+    await request.save({ timestamps: false })
+  }
+}
+// End Req 65 (Mohy)

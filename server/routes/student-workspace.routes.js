@@ -19,6 +19,9 @@ import {
   readRemovalRequests,
 } from '../controllers/mandatory-removal.controller.js'
 // End Req 64 (Mohy)
+// Req 65 (Mohy)
+import { listRemovalRequestsForCoordinator } from '../controllers/mandatory-removal.controller.js'
+// End Req 65 (Mohy)
 // Req 59 (Mohy): start
 import { getAdvisingDetails } from '../controllers/student-workspace.controller.js'
 // Req 59 (Mohy): end
@@ -26,6 +29,18 @@ import { getAdvisingDetails } from '../controllers/student-workspace.controller.
 // Owner: Mohy (reqs 54–56, 58, 61). Mounted at /api/students in app.js, alongside
 // students.routes.js: use sub-paths such as /:id/academic-history and /:id/transcripts.
 const router = Router()
+
+// Req 65 (Mohy)
+// Every mandatory-course removal request, newest first (Coordinator). Two segments on
+// purpose: students.routes.js is mounted first at /api/students and its GET /:id would
+// catch a one-segment path. Declared before this file's /:id routes.
+router.get(
+  '/mandatory-removal-requests/list',
+  authenticate,
+  requireRole(ROLES.COORDINATOR),
+  listRemovalRequestsForCoordinator,
+)
+// End Req 65 (Mohy)
 
 router.get(
   '/:id/workspace',

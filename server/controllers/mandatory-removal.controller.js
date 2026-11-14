@@ -1,6 +1,9 @@
 import {
   MESSAGES,
   getRemovalOverview,
+  // Req 65 (Mohy)
+  listRemovalRequests,
+  // End Req 65 (Mohy)
   submitRemovalRequest,
 } from '../services/mandatory-removal.service.js'
 import AppError from '../utils/app-error.js'
@@ -30,3 +33,11 @@ export async function createRemovalRequest(req, res) {
   })
   respond.success(res, { status: 201, data, message: MESSAGES.SUBMITTED })
 }
+
+// Req 65 (Mohy)
+// GET /api/students/mandatory-removal-requests/list?search=&advisor=&status=&from=&to=
+export async function listRemovalRequestsForCoordinator(req, res) {
+  const data = await listRemovalRequests(req.query ?? {})
+  respond.success(res, { data })
+}
+// End Req 65 (Mohy)

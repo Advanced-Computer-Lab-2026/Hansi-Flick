@@ -64,10 +64,10 @@ export const RESTRICTED_PAIRS = Object.freeze([
 export const DUPLICATE_STATUSES = Object.freeze([REQUEST_DECISION.PENDING])
 // E8: a course whose removal is already approved for this term can't be requested again.
 export const APPROVED_IS_FINAL = true
-// E9: every active Coordinator is notified (req 120) with ACTION_REQUIRED. The link is
-// the student's workspace until the req 65 list page exists.
+// E9: every active Coordinator is notified (req 120) with ACTION_REQUIRED, linking to
+// the Coordinator's removal-request list (req 65).
 export const NOTIFY_TYPE = NOTIFICATION_TYPES.ACTION_REQUIRED
-export const notifyLink = (student) => `/students/${student._id}`
+export const NOTIFY_LINK = '/mandatory-removal-requests'
 
 export const EXPLANATION_MAX = 1000
 
@@ -309,9 +309,69 @@ export async function submitRemovalRequest({ user, studentId, body }) {
     .lean()
   const message = MESSAGES.NOTIFICATION(code, student)
   for (const coordinator of coordinators) {
-    await notify(coordinator, NOTIFY_TYPE, message, { link: notifyLink(student) })
+    await notify(coordinator, NOTIFY_TYPE, message, { link: NOTIFY_LINK })
   }
 
   await request.populate('course', 'code name')
   return toRequestSummary(request.toObject())
 }
+
+// Req 65 (Mohy)
+// The Coordinator's list of every removal request, newest first. The query parameters
+// reqs 66 and 67 need are read here already; buildListMatch is where they apply them.
+
+// F1: the list is capped so one response stays small; the page sorts and pages locally.
+export const LIST_LIMIT = 500
+export const LIST_PARAMS = Object.freeze(['search', 'advisor', 'status', 'from', 'to'])
+export const LIST_MESSAGES = Object.freeze({
+  INVALID_PARAM: (name) => `"${name}" must be a single value`,
+})
+
+// Each list parameter is optional and must be one string (not repeated). Empty → unset.
+export function parseListQuery(query = {}) {
+  const filters = {}
+  for (const name of LIST_PARAMS) {
+    const value = query[name]
+    if (value === undefined || value === '') continue
+    if (typeof value !== 'string') throw new AppError(400, LIST_MESSAGES.INVALID_PARAM(name))
+    filters[name] = value.trim()
+  }
+  return filters
+}
+
+// The Mongo match for the parsed filters. Req 66 adds `search`, req 67 adds `advisor`,
+// `status`, `from` and `to`. Req 65 lists everything.
+// eslint-disable-next-line no-unused-vars
+export function buildListMatch(filters) {
+  return {}
+}
+
+function toListItem(request) {
+  const person = (user) =>
+    user ? { _id: user._id, fullName: user.fullName, email: user.email ?? null } : null
+  return {
+    ...toRequestSummary(request),
+    student: request.student
+      ? {
+          _id: request.student._id,
+          fullName: request.student.fullName,
+          studentId: request.student.studentId,
+        }
+      : null,
+    advisor: person(request.requestedBy),
+  }
+}
+
+export async function listRemovalRequests(query) {
+  const filters = parseListQuery(query)
+  const requests = await MandatoryRemovalRequest.find(buildListMatch(filters))
+    .select(`${REQUEST_FIELDS} student requestedBy`)
+    .populate('student', 'fullName studentId')
+    .populate('course', 'code name')
+    .populate('requestedBy', 'fullName email')
+    .sort({ createdAt: -1, _id: -1 })
+    .limit(LIST_LIMIT)
+    .lean()
+  return { requests: requests.map(toListItem), filters }
+}
+// End Req 65 (Mohy)
