@@ -1,0 +1,168 @@
+{
+  "info": {
+    "name": "Layal schedule processing \u2014 requirements 79\u201382",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Use an assigned Advisor or Coordinator cookie and only the dedicated Layal schedule processing example (student number 79-82001) in a personal development database. Set studentId to its Mongo ID. Starts from a complete Draft, validates, marks ready, processes, then reopens with a reason. The reopened Draft retains seat reservations. Do not target another student or the evaluation database. This changes lifecycle, audit history and notifications; it does not seed/reset the database."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "studentId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Req 79 \u2014 validate the complete example draft",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/schedule-builder/students/{{studentId}}/processing"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "const d = pm.response.json().data;",
+              "pm.collectionVariables.set(\"revision\", d.revision);",
+              "pm.collectionVariables.set(\"termId\", d.term._id);",
+              "const safe = d.student.studentId === \"79-82001\" && d.schedule?.status === \"draft\" && d.validation.validForReview;",
+              "pm.test(\"Dedicated complete example draft\", () => pm.expect(safe).to.eql(true));",
+              "if (!safe) { pm.execution.setNextRequest(null); throw new Error(\"Use the dedicated complete example draft only\"); }",
+              "pm.test(\"No validation issues\", () => pm.expect(d.validation.issues).to.eql([]));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Req 80 \u2014 ready for student review",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/schedule-builder/students/{{studentId}}/processing/ready",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"term\": \"{{termId}}\", \"revision\": \"{{revision}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "const d = pm.response.json().data;",
+              "pm.collectionVariables.set(\"revision\", d.revision);",
+              "pm.collectionVariables.set(\"termId\", d.term._id);",
+              "pm.test(\"Ready status\", () => pm.expect(d.schedule.status).to.eql(\"readyForStudentReview\"));",
+              "pm.collectionVariables.set(\"versionBeforeProcess\", d.schedule.version);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Req 81 \u2014 process valid reviewed schedule",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/schedule-builder/students/{{studentId}}/processing/process",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"term\": \"{{termId}}\", \"revision\": \"{{revision}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "const d = pm.response.json().data;",
+              "pm.collectionVariables.set(\"revision\", d.revision);",
+              "pm.collectionVariables.set(\"termId\", d.term._id);",
+              "pm.test(\"Processed status\", () => pm.expect(d.schedule.status).to.eql(\"processed\"));",
+              "pm.test(\"Version incremented\", () => pm.expect(d.schedule.version).to.eql(Number(pm.collectionVariables.get(\"versionBeforeProcess\"))+1));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Req 82 \u2014 reopen with a reason",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/schedule-builder/students/{{studentId}}/processing/reopen",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"term\": \"{{termId}}\", \"revision\": \"{{revision}}\", \"reason\": \"Postman processing verification\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "const d = pm.response.json().data;",
+              "pm.collectionVariables.set(\"revision\", d.revision);",
+              "pm.collectionVariables.set(\"termId\", d.term._id);",
+              "pm.test(\"Reopened as Draft\", () => pm.expect(d.schedule.status).to.eql(\"draft\"));",
+              "pm.test(\"Reason retained\", () => pm.expect(d.schedule.reopenReason).to.eql(\"Postman processing verification\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reload reopened schedule",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/schedule-builder/students/{{studentId}}/processing?term={{termId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "const d = pm.response.json().data;",
+              "pm.collectionVariables.set(\"revision\", d.revision);",
+              "pm.collectionVariables.set(\"termId\", d.term._id);",
+              "pm.test(\"Draft is persisted\", () => pm.expect(d.schedule.status).to.eql(\"draft\"));",
+              "pm.test(\"Can return to student review\", () => pm.expect(d.actions.ready.allowed).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
