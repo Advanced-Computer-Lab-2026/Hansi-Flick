@@ -25,7 +25,7 @@ export default function FinancialRecordDetailsPage() {
     async function fetchRecord() {
       try {
         setLoading(true)
-        const { data } = await api.get(`/admin/financial-records/${id}`)
+        const { data } = await api.get(`/financial-records/${id}`)
         setRecord(data)
       } catch (err) {
         setError(err.message)

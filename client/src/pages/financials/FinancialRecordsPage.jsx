@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
-import api from '@/lib/api'
+import { toast } from 'sonner'
+import api, { getErrorMessage } from '@/lib/api'
 import DataTable from '@/components/DataTable'
+import EmptyState from '@/components/EmptyState'
 import PageHeader from '@/components/PageHeader'
 import StatusBadge from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
@@ -34,10 +36,13 @@ export default function FinancialRecordsPage() {
     async function fetchRecords() {
       try {
         setLoading(true)
-        const { data } = await api.get('/admin/financial-records')
+        setError(null)
+        const { data } = await api.get('/financial-records')
         setRecords(data)
       } catch (err) {
-        setError(err.message)
+        const message = getErrorMessage(err, 'Could not load financial records')
+        setError(message)
+        toast.error(message)
       } finally {
         setLoading(false)
       }
@@ -54,10 +59,10 @@ export default function FinancialRecordsPage() {
     { accessorKey: 'student', header: 'Student' },
     { accessorKey: 'request', header: 'Request' },
     { accessorKey: 'requestId', header: 'Request ID' },
-    { 
-      accessorKey: 'amount', 
-      header: 'Amount', 
-      cell: ({ getValue }) => `EGP ${getValue()?.toLocaleString()}` 
+    {
+      accessorKey: 'amount',
+      header: 'Amount',
+      cell: ({ getValue }) => `EGP ${getValue()?.toLocaleString()}`,
     },
     { accessorKey: 'settlementOption', header: 'Settlement' },
     {
@@ -70,28 +75,28 @@ export default function FinancialRecordsPage() {
       header: 'Deferred reference',
       cell: ({ getValue }) => getValue() || 'N/A',
     },
-    { 
-      accessorKey: 'date', 
-      header: 'Date', 
-      cell: ({ getValue }) => new Date(getValue()).toLocaleDateString('en-GB') 
+    {
+      accessorKey: 'date',
+      header: 'Date',
+      cell: ({ getValue }) => new Date(getValue()).toLocaleDateString('en-GB'),
     },
-    { 
-      accessorKey: 'status', 
-      header: 'Status', 
-      cell: ({ getValue }) => <StatusBadge status={getValue()} /> 
+    {
+      accessorKey: 'status',
+      header: 'Status',
+      cell: ({ getValue }) => <StatusBadge status={getValue()} />,
     },
   ]
 
   return (
     <div className="flex flex-col gap-6 p-6">
-      <PageHeader title="Financial Records" />
+      <PageHeader title="Financial records" />
       {error ? (
-        <div className="p-4 text-red-500 bg-red-50 rounded-lg border border-red-200">{error}</div>
+        <EmptyState title="Financial records could not be loaded" description={error} />
       ) : (
-        <DataTable 
-          columns={columns} 
-          data={visibleRecords} 
-          loading={loading} 
+        <DataTable
+          columns={columns}
+          data={visibleRecords}
+          loading={loading}
           onRowClick={(record) => navigate(`/financial-records/${record._id}`)}
           searchPlaceholder="Search financial records..."
           toolbar={
@@ -131,7 +136,10 @@ export default function FinancialRecordsPage() {
               })),
             },
           ]}
-          emptyState={{ title: 'No financial records found', description: 'All payments have been processed or no requests exist.' }}
+          emptyState={{
+            title: 'No financial records found',
+            description: 'All payments have been processed or no requests exist.',
+          }}
         />
       )}
     </div>

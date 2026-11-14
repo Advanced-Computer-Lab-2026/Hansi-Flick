@@ -1,3 +1,4 @@
+// Financial records module (reqs 98-102 and 127).
 import { Payment } from '../models/index.js'
 import AppError from '../utils/app-error.js'
 import respond from '../utils/respond.js'
@@ -21,16 +22,12 @@ function financialRecordData(p) {
 }
 
 function financialRecordPopulate(query) {
-  return query
-    .populate('student', 'fullName studentId')
-    .populate('extraHoursRequest', 'reference')
+  return query.populate('student', 'fullName studentId').populate('extraHoursRequest', 'reference')
 }
 
 export async function getFinancialRecords(req, res) {
   // Fetch all payments, populating the student and the original request for full details
-  const payments = await financialRecordPopulate(Payment.find({}))
-    .sort({ createdAt: -1 })
-    .lean()
+  const payments = await financialRecordPopulate(Payment.find({})).sort({ createdAt: -1 }).lean()
 
   // Map the database records to the format required by Req 98
   const data = payments.map(financialRecordData)
