@@ -13,6 +13,12 @@ const exitExamRequestSchema = new mongoose.Schema(
     student: { type: ObjectId, ref: 'User', required: true },
     course: { type: ObjectId, ref: 'Course', required: true },
     requestedBy: { type: ObjectId, ref: 'User', required: true },
+    terms: [{ type: ObjectId, ref: 'Term' }],
+    placementEvidence: {
+      type: [{ course: { type: ObjectId, ref: 'Course' }, term: { type: ObjectId, ref: 'Term' } }],
+      select: false,
+      default: [],
+    },
     // Why the course can't go in the next Winter, Spring or Summer term (req 108).
     reason: { type: String, required: true, trim: true, maxlength: 1000 },
     status: {
@@ -21,11 +27,21 @@ const exitExamRequestSchema = new mongoose.Schema(
       default: REQUEST_DECISION.PENDING,
     },
   },
-  schemaOptions(),
+  { ...schemaOptions(), optimisticConcurrency: true },
 )
 exitExamRequestSchema.plugin(requestPlugin)
 
 exitExamRequestSchema.index({ student: 1, status: 1 })
 exitExamRequestSchema.index({ status: 1, createdAt: -1 })
+
+exitExamRequestSchema.index(
+  { student: 1, course: 1, status: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      status: { $in: [REQUEST_DECISION.PENDING, REQUEST_DECISION.APPROVED] },
+    },
+  },
+)
 
 export default mongoose.model('ExitExamRequest', exitExamRequestSchema)

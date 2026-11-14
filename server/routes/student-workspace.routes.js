@@ -13,6 +13,9 @@ import {
 } from '../controllers/transcripts.controller.js'
 import authenticate from '../middleware/authenticate.js'
 import requireRole from '../middleware/require-role.js'
+// Req 59 (Mohy): start
+import { getAdvisingDetails } from '../controllers/student-workspace.controller.js'
+// Req 59 (Mohy): end
 // Req 60 (Mohy): start
 import {
   deleteBachelorProject,
@@ -91,5 +94,15 @@ router.get(
   requireRole(...TRANSCRIPT_ROLES),
   downloadTranscript,
 )
+
+// Req 59 (Mohy): start
+// Read-only: there is deliberately no write route, as the workflow status is derived.
+router.get(
+  '/:id/advising-details',
+  authenticate,
+  requireRole(ROLES.ADVISOR, ROLES.COORDINATOR, ROLES.ADMINISTRATOR),
+  getAdvisingDetails,
+)
+// Req 59 (Mohy): end
 
 export default router
