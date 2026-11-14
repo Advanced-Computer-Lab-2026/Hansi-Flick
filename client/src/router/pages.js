@@ -42,6 +42,7 @@ import SlotChangeRequestsPage from '@/pages/slot-change-requests/SlotChangeReque
 import PendingWorkPage from '@/pages/pending-work/PendingWorkPage'
 import ActivityHistoryPage from '@/pages/activity-history/ActivityHistoryPage'
 import ScheduleTemplatesPage from '@/pages/templates/ScheduleTemplatesPage'
+import SlotChangeReviewPage from '@/pages/slot-change-review/SlotChangeReviewPage'
 import TermsPage from '@/pages/terms/TermsPage'
 
 const { NORMAL_STUDENT, ADVISING_STUDENT, ADVISOR, COORDINATOR, ADMINISTRATOR } = ROLES
@@ -156,6 +157,13 @@ export const PAGES = [
     icon: Repeat,
     roles: [ADVISOR, COORDINATOR],
     element: SlotChangeRequestsPage,
+  },
+  {
+    path: '/slot-change-requests/:id',
+    title: 'Slot-change request',
+    roles: [ADVISOR, COORDINATOR],
+    nav: false,
+    element: SlotChangeReviewPage,
   },
   {
     path: '/requests',
