@@ -8,6 +8,15 @@ import StatusBadge from '@/components/StatusBadge'
 import StudentId from '@/components/StudentId'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+// Req 67 (Mohy)
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+// End Req 67 (Mohy)
 import { REQUEST_DECISION, REQUEST_DECISION_LABELS } from '@/constants'
 import api, { getErrorMessage } from '@/lib/api'
 
@@ -18,6 +27,14 @@ const LIST_URL = '/students/mandatory-removal-requests/list'
 const SEARCH_DEBOUNCE_MS = 300
 const SEARCH_MAX_LENGTH = 100
 // End Req 66 (Mohy)
+// Req 67 (Mohy): Radix Select can't hold an empty value, so "all" means no filter.
+const ALL = 'all'
+const NO_FILTERS = Object.freeze({ advisor: ALL, status: ALL, from: '', to: '' })
+const toParams = (filters = NO_FILTERS) =>
+  Object.fromEntries(
+    Object.entries(filters).filter(([, value]) => value && value !== ALL),
+  )
+// End Req 67 (Mohy)
 
 const DECISION_TONES = {
   [REQUEST_DECISION.PENDING]: 'warning',
@@ -88,8 +105,15 @@ export default function MandatoryRemovalRequestsPage() {
   const [query, setQuery] = useState('')
   const latest = useRef(null)
   // End Req 66 (Mohy)
+  // Req 67 (Mohy): filters apply at once; the Advisor options come with the list.
+  const [filters, setFilters] = useState(NO_FILTERS)
+  const [advisors, setAdvisors] = useState([])
+  const setFilter = (name) => (value) => setFilters((current) => ({ ...current, [name]: value }))
+  const filtersActive = Object.keys(NO_FILTERS).some((name) => filters[name] !== NO_FILTERS[name])
+  const rangeReversed = Boolean(filters.from && filters.to && filters.from > filters.to)
+  // End Req 67 (Mohy)
 
-  const load = useCallback(async ({ announce = false, search: text = '' } = {}) => {
+  const load = useCallback(async ({ announce = false, search: text = '', filters: f } = {}) => {
     // Req 66 (Mohy): a newer search cancels the older request, so results never go stale.
     latest.current?.abort()
     const controller = new AbortController()
@@ -99,10 +123,13 @@ export default function MandatoryRemovalRequestsPage() {
     setError('')
     try {
       const { data } = await api.get(LIST_URL, {
-        params: text ? { search: text } : {},
+        params: { ...(text ? { search: text } : {}), ...toParams(f) },
         signal: controller.signal,
       })
       setRequests(data.requests)
+      // Req 67 (Mohy)
+      setAdvisors(data.advisors ?? [])
+      // End Req 67 (Mohy)
       if (announce) toast.success('Removal requests refreshed')
     } catch (err) {
       if (controller.signal.aborted) return
@@ -122,13 +149,21 @@ export default function MandatoryRemovalRequestsPage() {
   // End Req 66 (Mohy)
 
   useEffect(() => {
-    // Loads on open and again for each debounced search.
+    // Req 67 (Mohy): a reversed range is explained next to the dates, not sent.
+    if (rangeReversed) return
+    // End Req 67 (Mohy)
+    // Loads on open and again for each debounced search or filter change.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    load({ search: query })
+    load({ search: query, filters })
     return () => latest.current?.abort()
-  }, [load, query])
+  }, [load, query, filters, rangeReversed])
 
-  const noMatches = !loading && !error && query && requests.length === 0
+  const clearAll = () => {
+    setSearch('')
+    setFilters(NO_FILTERS)
+  }
+  const noMatches =
+    !loading && !error && !rangeReversed && (query || filtersActive) && requests.length === 0
 
   return (
     <div className="flex flex-col gap-8">
@@ -139,37 +174,99 @@ export default function MandatoryRemovalRequestsPage() {
         actions={
           <Button
             variant="outline"
-            disabled={loading}
-            onClick={() => load({ announce: true, search: query })}
+            disabled={loading || rangeReversed}
+            onClick={() => load({ announce: true, search: query, filters })}
           >
             Refresh
           </Button>
         }
       />
-      {/* Req 66 (Mohy) */}
-      <div className="relative w-full sm:w-96">
-        <Search
-          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <Input
-          type="search"
-          value={search}
-          maxLength={SEARCH_MAX_LENGTH}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search by student ID, course code, or Advisor name or email"
-          aria-label="Search by student ID, course code, or Advisor name or email"
-          className="pl-9"
-        />
+      <div className="flex flex-col gap-3">
+        {/* Req 66 (Mohy) */}
+        <div className="relative w-full sm:w-96">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            type="search"
+            value={search}
+            maxLength={SEARCH_MAX_LENGTH}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search by student ID, course code, or Advisor name or email"
+            aria-label="Search by student ID, course code, or Advisor name or email"
+            className="pl-9"
+          />
+        </div>
+        {/* End Req 66 (Mohy) */}
+        {/* Req 67 (Mohy) */}
+        <div className="flex flex-wrap items-end gap-2.5">
+          <Select value={filters.advisor} onValueChange={setFilter('advisor')}>
+            <SelectTrigger className="h-9 w-auto min-w-48 bg-card" aria-label="Advisor">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>All Advisors</SelectItem>
+              {advisors.map((advisor) => (
+                <SelectItem key={advisor._id} value={advisor._id}>
+                  {advisor.fullName}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={filters.status} onValueChange={setFilter('status')}>
+            <SelectTrigger className="h-9 w-auto min-w-40 bg-card" aria-label="Status">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>All statuses</SelectItem>
+              {Object.values(REQUEST_DECISION).map((value) => (
+                <SelectItem key={value} value={value}>
+                  {REQUEST_DECISION_LABELS[value]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+            Submitted from
+            <Input
+              type="date"
+              value={filters.from}
+              max={filters.to || undefined}
+              onChange={(event) => setFilter('from')(event.target.value)}
+              className="h-9 w-auto bg-card"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+            to
+            <Input
+              type="date"
+              value={filters.to}
+              min={filters.from || undefined}
+              onChange={(event) => setFilter('to')(event.target.value)}
+              className="h-9 w-auto bg-card"
+            />
+          </label>
+          {filtersActive && (
+            <Button variant="ghost" onClick={() => setFilters(NO_FILTERS)}>
+              Clear filters
+            </Button>
+          )}
+        </div>
+        {rangeReversed && (
+          <p role="alert" className="text-sm text-danger-foreground">
+            The start date must be on or before the end date.
+          </p>
+        )}
+        {/* End Req 67 (Mohy) */}
       </div>
-      {/* End Req 66 (Mohy) */}
       {error ? (
         <div role="alert">
           <EmptyState
             title="Could not load removal requests"
             description={error}
             action={
-              <Button variant="outline" onClick={() => load({ search: query })}>
+              <Button variant="outline" onClick={() => load({ search: query, filters })}>
                 Try again
               </Button>
             }
@@ -178,10 +275,14 @@ export default function MandatoryRemovalRequestsPage() {
       ) : noMatches ? (
         <EmptyState
           title="No matching requests"
-          description={`Nothing matches "${query}". Try part of a student ID, a course code, or an Advisor's name or GUC email.`}
+          description={
+            query
+              ? `Nothing matches "${query}" with these filters. Try part of a student ID, a course code, or an Advisor's name or GUC email.`
+              : 'No requests match these filters.'
+          }
           action={
-            <Button variant="outline" onClick={() => setSearch('')}>
-              Clear search
+            <Button variant="outline" onClick={clearAll}>
+              Clear search and filters
             </Button>
           }
         />

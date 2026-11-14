@@ -1,0 +1,344 @@
+{
+  "info": {
+    "name": "Mohy · Req 67 · Filter mandatory-course removal requests",
+    "description": "Run after a fresh `npm run seed`. Read-only, so it can be re-run. Advisor IDs are looked up at runtime; days are counted in Cairo time.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Log in as Coordinator (Tarek Nabil)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"tarek.nabil@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      }
+    },
+    {
+      "name": "List with the Advisor options",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const a = pm.response.json().data.advisors;",
+              "const omar = a.find((x) => x.email === 'omar.khaled@guc.edu.eg'); const rania = a.find((x) => x.email === 'rania.fathy@guc.edu.eg');",
+              "pm.test('200 and both seeded Advisors are options', () => { pm.response.to.have.status(200); pm.expect(omar).to.be.an('object'); pm.expect(rania).to.be.an('object'); });",
+              "pm.collectionVariables.set('omarId', omar._id); pm.collectionVariables.set('raniaId', rania._id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Advisor: Omar → only Omar's requests",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list?advisor={{omarId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json().data.requests; const has = (id, code) => r.some((x) => x.student.studentId === id && x.course.code === code);",
+              "pm.test(\"Every row is Omar's; both 65-65001 requests are listed\", () => { pm.response.to.have.status(200); pm.expect(r.length).to.be.above(1); r.forEach((x) => pm.expect(x.advisor.email).to.eql('omar.khaled@guc.edu.eg')); pm.expect(has('65-65001', 'CSEN 701') && has('65-65001', 'CSEN 703')).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Status: approved → only approved",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list?status=approved"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json().data.requests; const has = (id, code) => r.some((x) => x.student.studentId === id && x.course.code === code);",
+              "pm.test(\"Every row is approved; 65-65001 CSEN 701 is listed\", () => { pm.response.to.have.status(200); r.forEach((x) => pm.expect(x.status).to.eql('approved')); pm.expect(has('65-65001', 'CSEN 701')).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "One day (from = to = 2026-10-12) is inclusive",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list?from=2026-10-12&to=2026-10-12"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json().data.requests; const has = (id, code) => r.some((x) => x.student.studentId === id && x.course.code === code);",
+              "pm.test(\"Oct 12's CSEN 703 is listed, Oct 10's CSEN 701 is not\", () => { pm.response.to.have.status(200); pm.expect(has('65-65001', 'CSEN 703')).to.eql(true); pm.expect(has('65-65001', 'CSEN 701')).to.eql(false); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Range 2026-10-10 to 2026-10-12 includes both ends",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list?from=2026-10-10&to=2026-10-12"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json().data.requests; const has = (id, code) => r.some((x) => x.student.studentId === id && x.course.code === code);",
+              "pm.test(\"Both the Oct 10 and the Oct 12 request are listed\", () => { pm.response.to.have.status(200); pm.expect(has('65-65001', 'CSEN 701') && has('65-65001', 'CSEN 703')).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Combined: Omar + rejected + October + search CSEN 703",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list?advisor={{omarId}}&status=rejected&from=2026-10-01&to=2026-10-31&search=CSEN%20703"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json().data.requests; const has = (id, code) => r.some((x) => x.student.studentId === id && x.course.code === code);",
+              "pm.test(\"Exactly the one rejected CSEN 703 request\", () => { pm.response.to.have.status(200); pm.expect(r.length).to.eql(1); pm.expect(r[0].student.studentId).to.eql('65-65001'); pm.expect(r[0].status).to.eql('rejected'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Combined with no match: Omar + pending → empty",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list?advisor={{omarId}}&status=pending"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json().data.requests; const has = (id, code) => r.some((x) => x.student.studentId === id && x.course.code === code);",
+              "pm.test(\"200 and no rows\", () => { pm.response.to.have.status(200); pm.expect(r.length).to.eql(0); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invalid status → 400",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list?status=withdrawn"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().message).to.include(\"Status must be one of\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invalid date (Feb 30) → 400",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list?from=2026-02-30"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().message).to.include(\"real date\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "from after to → 400",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list?from=2026-10-13&to=2026-10-12"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().message).to.include(\"on or before\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Malformed Advisor ID → 400",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list?advisor=not-an-id"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().message).to.include(\"Invalid Advisor ID\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unknown Advisor ID → 400",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list?advisor=000000000000000000000000"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().message).to.include(\"No Advisor\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as Advisor (Rania Fathy)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"rania.fathy@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      }
+    },
+    {
+      "name": "Advisor → 403",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list?status=pending"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => { pm.response.to.have.status(403);  });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log out",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/auth/logout"
+      }
+    },
+    {
+      "name": "No token → 401",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list?status=pending"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => { pm.response.to.have.status(401);  });"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "seedPassword",
+      "value": "Password123"
+    },
+    {
+      "key": "omarId",
+      "value": ""
+    },
+    {
+      "key": "raniaId",
+      "value": ""
+    }
+  ]
+}

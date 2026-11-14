@@ -9,6 +9,9 @@ import {
   parseRemovalBody,
   submitBlockReason,
 } from './mandatory-removal.service.js'
+// Req 67 (Mohy)
+import { isCalendarDate, parseFilterValues } from './mandatory-removal.service.js'
+// End Req 67 (Mohy)
 
 const attempt = (season, status = STATUS.FAILED, academicYear = '2025/2026') => ({
   season,
@@ -93,3 +96,45 @@ test('access: only the assigned Advisor submits', () => {
     MESSAGES.ROLE_NOT_ALLOWED,
   )
 })
+
+// Req 67 (Mohy)
+test('dates: only real YYYY-MM-DD days', () => {
+  assert.equal(isCalendarDate('2026-10-12'), true)
+  assert.equal(isCalendarDate('2028-02-29'), true)
+  for (const bad of ['2026-02-30', '2026-13-01', '12/10/2026', '2026-10-1', '']) {
+    assert.equal(isCalendarDate(bad), false, bad)
+  }
+})
+
+test('day range: whole Cairo days, both ends inclusive, summer and winter time', () => {
+  // October 12 is summer time (UTC+3); December 1 is winter time (UTC+2).
+  assert.deepEqual(parseFilterValues({ from: '2026-10-12', to: '2026-10-12' }), [
+    {
+      createdAt: {
+        $gte: new Date('2026-10-11T21:00:00Z'),
+        $lt: new Date('2026-10-12T21:00:00Z'),
+      },
+    },
+  ])
+  assert.deepEqual(parseFilterValues({ from: '2026-12-01' }), [
+    { createdAt: { $gte: new Date('2026-11-30T22:00:00Z') } },
+  ])
+  // Egypt's clocks jump from 00:00 to 01:00 on 2026-04-24, so that day starts at 01:00.
+  assert.deepEqual(parseFilterValues({ to: '2026-04-23' }), [
+    { createdAt: { $lt: new Date('2026-04-23T22:00:00Z') } },
+  ])
+})
+
+test('filters: status from the constants; bad dates and reversed ranges are 400', () => {
+  assert.deepEqual(parseFilterValues({ status: 'approved' }), [{ status: 'approved' }])
+  assert.deepEqual(parseFilterValues({}), [])
+  for (const filters of [
+    { status: 'withdrawn' },
+    { from: '2026-02-30' },
+    { to: 'yesterday' },
+    { from: '2026-10-13', to: '2026-10-12' },
+  ]) {
+    assert.throws(() => parseFilterValues(filters), { statusCode: 400 }, JSON.stringify(filters))
+  }
+})
+// End Req 67 (Mohy)

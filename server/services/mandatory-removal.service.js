@@ -349,6 +349,9 @@ export async function buildListMatch(filters) {
   // Req 66 (Mohy)
   if (filters.search) conditions.push(await searchCondition(filters.search))
   // End Req 66 (Mohy)
+  // Req 67 (Mohy)
+  conditions.push(...(await filterConditions(filters)))
+  // End Req 67 (Mohy)
   return conditions.length ? { $and: conditions } : {}
 }
 
@@ -383,6 +386,111 @@ async function searchCondition(search) {
 }
 // End Req 66 (Mohy)
 
+// Req 67 (Mohy)
+// Filters: Advisor (who submitted), status, and a submission date range. `from` and
+// `to` are whole days, both inclusive.
+// H1: days are counted in GUC time, so a request sent at 01:00 Cairo time counts on
+// that Cairo day.
+export const FILTER_TIME_ZONE = 'Africa/Cairo'
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+const DAY_MS = 24 * 60 * 60 * 1000
+export const FILTER_MESSAGES = Object.freeze({
+  INVALID_STATUS: `Status must be one of: ${Object.values(REQUEST_DECISION).join(', ')}`,
+  INVALID_DATE: (name) => `"${name}" must be a real date written as YYYY-MM-DD`,
+  RANGE_REVERSED: '"from" must be on or before "to"',
+  INVALID_ADVISOR: 'Invalid Advisor ID',
+  UNKNOWN_ADVISOR: 'No Advisor has this ID',
+})
+
+export function isCalendarDate(text) {
+  if (typeof text !== 'string' || !DATE_PATTERN.test(text)) return false
+  const date = new Date(`${text}T00:00:00Z`)
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === text
+}
+
+export const nextDay = (day) =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10)
+
+// How far `timeZone` is ahead of UTC at `instant` (ms).
+function zoneOffset(instant, timeZone) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    })
+      .formatToParts(new Date(instant))
+      .map(({ type, value }) => [type, Number(value)]),
+  )
+  const local = Date.UTC(
+    parts.year,
+    parts.month - 1,
+    parts.day,
+    parts.hour,
+    parts.minute,
+    parts.second,
+  )
+  return local - instant
+}
+
+// The UTC instant when `day` (YYYY-MM-DD) starts in `timeZone`. The second pass
+// handles a daylight-saving change at midnight (Egypt switches at 00:00).
+export function startOfDay(day, timeZone = FILTER_TIME_ZONE) {
+  const midnight = Date.parse(`${day}T00:00:00Z`)
+  const first = midnight - zoneOffset(midnight, timeZone)
+  return new Date(midnight - zoneOffset(first, timeZone))
+}
+
+// Checks status and dates (no database). Returns Mongo conditions or throws 400.
+export function parseFilterValues({ status, from, to }, timeZone = FILTER_TIME_ZONE) {
+  const conditions = []
+  if (status !== undefined) {
+    if (!Object.values(REQUEST_DECISION).includes(status)) {
+      throw new AppError(400, FILTER_MESSAGES.INVALID_STATUS)
+    }
+    conditions.push({ status })
+  }
+  for (const [name, value] of [
+    ['from', from],
+    ['to', to],
+  ]) {
+    if (value !== undefined && !isCalendarDate(value)) {
+      throw new AppError(400, FILTER_MESSAGES.INVALID_DATE(name))
+    }
+  }
+  if (from && to && from > to) throw new AppError(400, FILTER_MESSAGES.RANGE_REVERSED)
+  const createdAt = {}
+  if (from) createdAt.$gte = startOfDay(from, timeZone)
+  if (to) createdAt.$lt = startOfDay(nextDay(to), timeZone)
+  if (from || to) conditions.push({ createdAt })
+  return conditions
+}
+
+async function filterConditions(filters) {
+  const conditions = parseFilterValues(filters)
+  if (filters.advisor !== undefined) {
+    if (!mongoose.isObjectIdOrHexString(filters.advisor)) {
+      throw new AppError(400, FILTER_MESSAGES.INVALID_ADVISOR)
+    }
+    if (!(await User.exists({ _id: filters.advisor, role: ROLES.ADVISOR }))) {
+      throw new AppError(400, FILTER_MESSAGES.UNKNOWN_ADVISOR)
+    }
+    conditions.push({ requestedBy: new mongoose.Types.ObjectId(filters.advisor) })
+  }
+  return conditions
+}
+
+// The Advisor select's options: every Advisor account, by name.
+function listAdvisors() {
+  return User.find({ role: ROLES.ADVISOR }).select('fullName email').sort({ fullName: 1 }).lean()
+}
+// End Req 67 (Mohy)
+
 function toListItem(request) {
   const person = (user) =>
     user ? { _id: user._id, fullName: user.fullName, email: user.email ?? null } : null
@@ -409,6 +517,9 @@ export async function listRemovalRequests(query) {
     .sort({ createdAt: -1, _id: -1 })
     .limit(LIST_LIMIT)
     .lean()
-  return { requests: requests.map(toListItem), filters }
+  // Req 67 (Mohy)
+  const advisors = await listAdvisors()
+  // End Req 67 (Mohy)
+  return { requests: requests.map(toListItem), filters, advisors }
 }
 // End Req 65 (Mohy)
