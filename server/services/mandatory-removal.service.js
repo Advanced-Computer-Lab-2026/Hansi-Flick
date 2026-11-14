@@ -10,6 +10,9 @@ import {
   ROLES,
 } from '../constants/index.js'
 import { AcademicRecord, MandatoryRemovalRequest, User } from '../models/index.js'
+// Req 66 (Mohy)
+import { Course } from '../models/index.js'
+// End Req 66 (Mohy)
 import AppError from '../utils/app-error.js'
 import { findAdvisingStudent } from './draft-schedule.service.js'
 import { getMandatoryCourses } from './mandatory-courses.service.js'
@@ -340,11 +343,45 @@ export function parseListQuery(query = {}) {
 }
 
 // The Mongo match for the parsed filters. Req 66 adds `search`, req 67 adds `advisor`,
-// `status`, `from` and `to`. Req 65 lists everything.
-// eslint-disable-next-line no-unused-vars
-export function buildListMatch(filters) {
-  return {}
+// `status`, `from` and `to`. With no filters, everything is listed (req 65).
+export async function buildListMatch(filters) {
+  const conditions = []
+  // Req 66 (Mohy)
+  if (filters.search) conditions.push(await searchCondition(filters.search))
+  // End Req 66 (Mohy)
+  return conditions.length ? { $and: conditions } : {}
 }
+
+// Req 66 (Mohy)
+// Search: student ID, course code, or the Advisor's name or GUC email. Case-insensitive
+// partial match on the text as typed (regex characters are escaped). The referenced
+// users and courses are looked up first, then matched by ID.
+// G1: longer input is refused instead of building a large regex.
+export const SEARCH_MAX_LENGTH = 100
+export const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+async function searchCondition(search) {
+  if (search.length > SEARCH_MAX_LENGTH) {
+    throw new AppError(400, `Keep the search to ${SEARCH_MAX_LENGTH} characters`)
+  }
+  const pattern = new RegExp(escapeRegex(search), 'i')
+  const ids = (docs) => docs.map((doc) => doc._id)
+  const [students, advisors, courses] = await Promise.all([
+    User.find({ studentId: pattern }).select('_id').lean(),
+    User.find({ $or: [{ fullName: pattern }, { email: pattern }] })
+      .select('_id')
+      .lean(),
+    Course.find({ code: pattern }).select('_id').lean(),
+  ])
+  return {
+    $or: [
+      { student: { $in: ids(students) } },
+      { course: { $in: ids(courses) } },
+      { requestedBy: { $in: ids(advisors) } },
+    ],
+  }
+}
+// End Req 66 (Mohy)
 
 function toListItem(request) {
   const person = (user) =>
@@ -364,7 +401,7 @@ function toListItem(request) {
 
 export async function listRemovalRequests(query) {
   const filters = parseListQuery(query)
-  const requests = await MandatoryRemovalRequest.find(buildListMatch(filters))
+  const requests = await MandatoryRemovalRequest.find(await buildListMatch(filters))
     .select(`${REQUEST_FIELDS} student requestedBy`)
     .populate('student', 'fullName studentId')
     .populate('course', 'code name')
