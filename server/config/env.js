@@ -21,6 +21,8 @@ const env = {
     pass: process.env.SMTP_PASS,
   },
   emailFrom: process.env.EMAIL_FROM,
+  // Development only: send every email to this inbox instead (see email.service.js).
+  emailRedirectTo: process.env.EMAIL_REDIRECT_TO,
   isDevelopment: (process.env.NODE_ENV || 'development') === 'development',
 }
 

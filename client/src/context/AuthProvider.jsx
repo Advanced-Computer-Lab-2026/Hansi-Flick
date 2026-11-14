@@ -37,13 +37,15 @@ export default function AuthProvider({ children }) {
     return data
   }, [])
 
+  // Req 3: the server clears the httpOnly cookie; the screen logs out either way.
   const logout = useCallback(async () => {
     try {
       await api.post('/auth/logout')
     } catch {
-      // The user is logged out on this screen either way.
+      // Still logged out on this screen; the cookie expires on its own.
+    } finally {
+      setUser(null)
     }
-    setUser(null)
   }, [])
 
   // Login pages call setUser with the user the login endpoint returns.

@@ -4,6 +4,17 @@
 //   respond.error(res, { status: 404, message: 'Course not found' })
 // For errors, throwing an AppError is usually simpler.
 const respond = {
+  // Binary attachments keep errors on the usual JSON path. Generate before calling.
+  attachment(res, { buffer, filename, contentType }) {
+    return res
+      .status(200)
+      .set('Cache-Control', 'private, no-store')
+      .set('X-Content-Type-Options', 'nosniff')
+      .attachment(filename)
+      .type(contentType)
+      .send(buffer)
+  },
+
   success(res, { data = null, message = '', status = 200 } = {}) {
     return res.status(status).json({ success: true, data, message })
   },

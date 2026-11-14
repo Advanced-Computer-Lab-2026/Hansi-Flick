@@ -30,17 +30,19 @@ Don't add another UI library, CSS framework, state manager, or HTTP client; thos
 
 ## Who owns what
 
-| Owner | Module | Feature branches | Reqs |
+Sprint 2 (deadline Sat Nov 21, 11:59 pm). Each owner keeps their Sprint 1 module and requirements too.
+
+| Owner | Sprint 2 feature branches | Sprint 2 reqs | Sprint 1 module (reqs) |
 |---|---|---|---|
-| Goda | templates, schedules | `templates`, `my-schedule`, `swap-groups` | 28–34, 49 |
-| Layal | terms, offerings | `terms`, `offerings` | 16, 17, 22, 23, 25–27 |
-| Abdelrahman | students | `student-directory`, `account-activation`, `advisor-student-list` | 6–10, 50–53 |
-| Mohy | student-workspace | `academic-history`, `transcript`, `workspace-advising-tabs` | 54–56, 58, 61 |
-| Arwa | auth (+ email service) | `login-logout`, `password-reset` | 1–3 |
-| 7amo | catalogue | `catalogue`, `catalogue-csv-import` | 18–21, 128 |
-| Adham | advisors | `advisor-management`, `advisor-assignment` | 11–14 |
-| Nour | profile, notifications | `profile`, `notifications` | 4, 5 |
-| Galaby | student-self | `my-advisor`, `preferences`, `wallet` | 15, 57, 89 |
+| Goda | `swap-requests`, `slot-assignment`, `slot-change-review`, `calendar-sync` | 35–39, 47, 48, 75–78, 116 | templates, schedules (28–34, 49) |
+| Layal | `offerings-duplicate`, `schedule-builder`, `schedule-processing` | 24, 71–74, 79–82 | terms, offerings (16, 17, 22, 23, 25–27) |
+| Abdelrahman | `slot-change-requests`, `pending-dashboard`, `activity-history` | 43–46, 122–126 | students (6–10, 50–53) |
+| Mohy | `advising-details`, `bachelor-project`, `draft-schedule`, `mandatory-removal` | 59, 60, 62–70 | student-workspace (54–56, 58, 61) |
+| 7amo | `graduation-plans`, `exit-exams` | 103–115 | catalogue (18–21, 128) |
+| Arwa | `financial-records`, `refunds` | 98–102, 127 | auth, email service (1–3) |
+| Nour | `my-slot-change-requests`, `notifications-sprint2` | 40–42, 117–121 | profile, notifications (4, 5) |
+| Adham | `extra-hours-payments`, `payment-receipts` | 88, 90–95, 97 | advisors (11–14) |
+| Galaby | `extra-hours-requests` | 83–87, 96 | student-self (15, 57, 89) |
 
 Your own files are yours to organize however you like:
 - `client/src/pages/<module>/**` (including components used only by your pages)
@@ -71,6 +73,17 @@ Everyone depends on these, so changes go through review, but you make them yours
 3. Goda reviews and merges it. Changes that affect someone else's module get that person tagged too.
 
 Don't work around a shared file by copying a model or component into your own folder.
+
+### Sprint 2 shared models and functions
+
+Every Sprint 2 model is already on `dev`, so nobody waits for anyone. Each model file names its owner. Fields that only the owner uses are theirs to change through their own PR; the rules below are fixed because other members build on them.
+
+- **Requests** (`SwapRequest`, `SlotChangeRequest`, `MandatoryRemovalRequest`, `ExtraHoursRequest`, `ExitExamRequest`, `GraduationPlan`, `Payment`) all have `decidedBy`, `decidedAt`, `responseNote` and a `history` list. Change a status with `request.changeStatus(status, req.user, note)` (pass the field name as the fourth argument when it isn't `status`), then `save()`, so the history is always complete.
+- **Extra hours:** an `ExtraHoursRequest` has two statuses: `decision` (Galaby) and `settlementStatus` (Adham, Arwa). Prices are saved on each line when the request is submitted; totals are worked out on save. Each pay-now attempt and each deferred charge is one `Payment`; a retry is a new `Payment`. A deferred charge's `installmentTerm` is the next term.
+- **References:** `await nextReference(REFERENCE_PREFIXES.EXTRA_HOURS_REQUEST)` from `server/utils/next-reference.js` gives `EH-0001`, `EH-0002`, ... (`DEF-` for deferred charges).
+- **Activity history:** processing and reopening a schedule call `recordScheduleActivity({ schedule, action, staff: req.user, reason })` from `server/services/schedule-activity.service.js`. It saves a copy of the staff member's name, email and role.
+- **Notifications:** whoever owns an event sends it with `notify(user, NOTIFICATION_TYPES.X, message, { link })` from `server/services/notification.service.js` (Nour's), at the moment it happens. Use the existing `NOTIFICATION_TYPES`.
+- **Statuses and fixed values** are in the constants (`SWAP_REQUEST_STATUS`, `SLOT_CHANGE_STATUS`, `REQUEST_DECISION`, `EXTRA_HOURS_DECISION`, `SETTLEMENT_STATUS`, `PAYMENT_STATUS`, `EXTRA_HOUR_PRICES`, ...) with their `_LABELS`.
 
 ---
 
@@ -103,9 +116,10 @@ The approved visual direction is "Ledger". To see every shared component working
 - Don't create your own tables, dialogs, badges, or page headers; use the shared ones. If a shared one can't do what you need, extend it through a shared-file PR.
 - Every page follows one of these patterns: list page (`DataTable`), details with underline tabs (like the Student Workspace), form dialog/sheet, or weekly calendar (`WeekCalendar`).
 - Every page has a `PageHeader` with breadcrumbs (never rely on the browser back button), loading skeletons, an `EmptyState`, and a toast after every action.
-- Destructive actions use `ConfirmDialog` and say what will happen.
+- Destructive actions use `ConfirmDialog` and say what will happen. This includes removing an item from a form or list (a meeting, an instructor, a ranked choice), even before saving.
 - When an action isn't allowed, show why (e.g. "Deadline passed") instead of silently hiding it.
 - Headings use `font-display`; course codes, student IDs, and times use `font-mono`.
+- Times are stored as 24-hour `HH:mm` but always shown in 12-hour form through `formatTime` / `formatTimeRange` from the constants (`1:45 PM`, `8:15 AM–9:45 AM`).
 - Copy is sentence case. No "successfully", no exclamation marks.
 
 ---
@@ -160,3 +174,5 @@ You need Node 22.12 or newer (`node -v`) and Git.
 | Tue Oct 6 | Team complaint deadline |
 | Wed Oct 7 | Full requirement walkthrough |
 | Sat Oct 10, 11:59 pm | Sprint 1 deadline |
+| Thu Nov 5, Nov 12, Nov 19 | Sprint 2 reports 3, 4 and 5 |
+| Sat Nov 21, 11:59 pm | Sprint 2 deadline (merge a few days before) |

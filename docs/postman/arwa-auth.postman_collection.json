@@ -1,0 +1,383 @@
+{
+  "info": {
+    "name": "Arwa - Login, logout and password reset (reqs 1-3)",
+    "description": "Run with the API on port 5001 after `npm run seed`. The reset code itself is emailed (or printed in the server terminal without SMTP settings), so this collection checks everything around it.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    }
+  ],
+  "item": [
+    {
+      "name": "Wrong password",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"farida.ashraf@student.guc.edu.eg\",\"password\":\"wrong-password\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('401 with a message', () => {",
+              "    pm.response.to.have.status(401)",
+              "    pm.expect(pm.response.json().message).to.eql('Invalid email or password')",
+              "  })",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Missing fields",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('400', () => pm.response.to.have.status(400))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in (req 1)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"farida.ashraf@student.guc.edu.eg\",\"password\":\"Password123\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('200 with the user, no password hash', () => {",
+              "    pm.response.to.have.status(200)",
+              "    const { data } = pm.response.json()",
+              "    pm.expect(data.email).to.eql('farida.ashraf@student.guc.edu.eg')",
+              "    pm.expect(data).to.not.have.property('passwordHash')",
+              "  })",
+              "  pm.test('Sets the httpOnly auth cookie', () => pm.expect(pm.cookies.has('token')).to.eql(true))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Who is logged in",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/auth/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('200', () => pm.response.to.have.status(200))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log out (req 3)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/auth/logout"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('200', () => pm.response.to.have.status(200))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Logged out now",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/auth/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('401', () => pm.response.to.have.status(401))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reset request: real account (req 2)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/reset-password-request",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"farida.ashraf@student.guc.edu.eg\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('200 with a neutral message', () => {",
+              "    pm.response.to.have.status(200)",
+              "    pm.expect(pm.response.json().message).to.include('If that GUC email has an account')",
+              "    pm.collectionVariables.set('neutral', pm.response.json().message)",
+              "  })",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reset request: unknown email gets the same answer",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/reset-password-request",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"nobody.here@guc.edu.eg\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('Same 200 and message, so accounts cannot be discovered', () => {",
+              "    pm.response.to.have.status(200)",
+              "    pm.expect(pm.response.json().message).to.eql(pm.collectionVariables.get('neutral'))",
+              "  })",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reset: password too short",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/reset-password-verify",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"farida.ashraf@student.guc.edu.eg\",\"code\":\"000000\",\"newPassword\":\"short\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('400 on the newPassword field', () => {",
+              "    pm.response.to.have.status(400)",
+              "    pm.expect(pm.response.json().errors[0].field).to.eql('newPassword')",
+              "  })",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reset: wrong code",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/reset-password-verify",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"farida.ashraf@student.guc.edu.eg\",\"code\":\"000000\",\"newPassword\":\"NewPassword123\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('400 on the code field', () => {",
+              "    pm.response.to.have.status(400)",
+              "    pm.expect(pm.response.json().errors[0].field).to.eql('code')",
+              "  })",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reset: no active code for this email",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/reset-password-verify",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"nobody.here@guc.edu.eg\",\"code\":\"123456\",\"newPassword\":\"NewPassword123\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('400 asking for a new code', () => {",
+              "    pm.response.to.have.status(400)",
+              "    pm.expect(pm.response.json().message).to.include('Request a new one')",
+              "  })",
+              "}"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

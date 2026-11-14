@@ -1,0 +1,346 @@
+{
+  "info": {
+    "name": "Adham - Advisor management (Req 11-14)",
+    "description": "Run with the API on port 5001 after `npm run seed`. The run ends in the seeded state (the chosen advisor removed again), so it can be repeated.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "advisorEmail",
+      "value": "mariam.ezzat@guc.edu.eg"
+    },
+    {
+      "key": "advisorId",
+      "value": ""
+    },
+    {
+      "key": "studentId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Login as coordinator",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/dev/login-as/coordinator",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "dev",
+            "login-as",
+            "coordinator"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Coordinator login succeeds', () => pm.response.to.have.status(200));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. List advisors and choose one removed from the advising system",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/advisors",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "advisors"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Advisor list succeeds', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "const removed = (body.data || []).find((advisor) => advisor.inAdvisingSystem === false);",
+              "pm.expect(removed, 'Seed must include an advisor removed from the advising system').to.exist;",
+              "pm.test('Removed advisor keeps an active account', () => pm.expect(removed.accountStatus).to.eql('active'));",
+              "pm.collectionVariables.set('advisorEmail', removed.email);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2b. Look up the advisor by email before adding (Req 11)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/advisors/lookup?email={{advisorEmail}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Lookup succeeds', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Shows the full name before confirming', () => pm.expect(body.data.fullName).to.be.a('string').and.not.empty);",
+              "pm.test('Shows they are not in the system yet', () => pm.expect(body.data.inAdvisingSystem).to.eql(false));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2c. Look up an email with no advisor",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/advisors/lookup?email=nobody.here@guc.edu.eg"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Not found', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. List advising students and choose an unassigned student",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/advisors/students",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "advisors",
+            "students"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Advising student list succeeds', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "const student = (body.data || []).find((candidate) => !candidate.assignedAdvisor);",
+              "pm.expect(student, 'Seed must include an unassigned advising student').to.exist;",
+              "pm.collectionVariables.set('studentId', student._id);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Add advisor by GUC email (Req 11, 13)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{advisorEmail}}\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/advisors",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "advisors"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Advisor is added', () => pm.response.to.have.status(201));",
+              "const body = pm.response.json();",
+              "pm.expect(body.data.inAdvisingSystem).to.eql(true);",
+              "pm.expect(body.data.accountStatus).to.eql('active');",
+              "pm.expect(body.message).to.include('notification email');",
+              "pm.collectionVariables.set('advisorId', body.data._id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Assign advisor to student (Req 14)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"advisorId\": \"{{advisorId}}\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/advisors/assignments/{{studentId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "advisors",
+            "assignments",
+            "{{studentId}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Advisor assignment succeeds', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.expect(body.data.student.assignedAdvisor._id).to.eql(pm.collectionVariables.get('advisorId'));",
+              "pm.expect(body.data.student.advisorHistory.length).to.be.greaterThan(0);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Remove advisor and preserve history (Req 12, 13)",
+      "request": {
+        "method": "DELETE",
+        "url": {
+          "raw": "{{baseUrl}}/advisors/{{advisorEmail}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "advisors",
+            "{{advisorEmail}}"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Advisor is removed', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.expect(body.data.inAdvisingSystem).to.eql(false);",
+              "pm.test('Account stays active: removed advisors keep their login', () => pm.expect(body.data.accountStatus).to.eql('active'));",
+              "pm.expect(body.data.unassignedStudentCount).to.be.at.least(1);",
+              "pm.expect(body.message).to.include('notification email');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Removed advisor can still log in (Req 12)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"{{advisorEmail}}\",\"password\":\"Password123\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Login succeeds', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Removed advisor still sees their profile",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/profile"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Profile loads', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. Removed advisor loses advisor functions",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/students/advising"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Advisor pages are blocked', () => pm.response.to.have.status(403));",
+              "pm.test('Says why', () => pm.expect(pm.response.json().message).to.include('advising system'));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

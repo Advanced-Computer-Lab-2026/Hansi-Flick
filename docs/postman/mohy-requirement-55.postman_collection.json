@@ -1,0 +1,1145 @@
+{
+  "info": {
+    "name": "Mohy — Requirement 55 transcripts",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Runs on any seeded development database: the first requests discover the fixture students' IDs. If your database was seeded before these fixtures existed, run node server/seed/modules/mohy.js --transcripts once (additive, no reset). The expired/inactive/deleted session checks are skipped unless you also run node server/seed/modules/mohy-transcript-postman.js and select the environment it writes. Cookies enabled; no academic records are changed by this collection."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "populatedStudentId",
+      "value": ""
+    },
+    {
+      "key": "emptyStudentId",
+      "value": ""
+    },
+    {
+      "key": "normalStudentId",
+      "value": ""
+    },
+    {
+      "key": "staffId",
+      "value": ""
+    },
+    {
+      "key": "ownStudentId",
+      "value": ""
+    },
+    {
+      "key": "expiredToken",
+      "value": ""
+    },
+    {
+      "key": "inactiveToken",
+      "value": ""
+    },
+    {
+      "key": "deletedToken",
+      "value": ""
+    },
+    {
+      "key": "latestYear",
+      "value": "2025/2026"
+    },
+    {
+      "key": "makeupYear",
+      "value": "2024/2025"
+    }
+  ],
+  "item": [
+    {
+      "name": "Discover a normal student",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/normalStudent"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('normalStudentId', pm.response.json().data._id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as advisor",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/advisor"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Standard success response', () => pm.expect(body.success).to.eql(true));",
+              "pm.collectionVariables.set('staffId', body.data._id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Discover transcript fixture students",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/advising"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const students = pm.response.json().data;",
+              "const find = (studentId) => students.find((student) => student.studentId === studentId)?._id;",
+              "const ids = { populatedStudentId: find('55-55001'), emptyStudentId: find('55-55002') };",
+              "pm.test('Transcript fixtures are seeded (run npm run seed, or node server/seed/modules/mohy.js --transcripts)', () => Object.values(ids).forEach((id) => pm.expect(id).to.be.a('string')));",
+              "Object.entries(ids).forEach(([key, id]) => pm.collectionVariables.set(key, id ?? ''));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Advisor discovers another advisor’s student years",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcript-years"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Standard success response', () => pm.expect(body.success).to.eql(true));",
+              "pm.test('Current year plus recorded years, newest first', () => pm.expect(body.data.years).to.eql(['2026/2027', '2025/2026', '2024/2025']));",
+              "pm.test('Correct student', () => pm.expect(body.data.student._id).to.eql(pm.variables.get('populatedStudentId')));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Advisor reads complete transcript",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts?academicYear=2025%2F2026"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Standard success response', () => pm.expect(body.success).to.eql(true));",
+              "pm.test('Selected student/year only', () => { pm.expect(body.data.student._id).to.eql(pm.variables.get('populatedStudentId')); pm.expect(body.data.academicYear).to.eql('2025/2026'); pm.expect(body.data.records.every(r => r.academicYear === '2025/2026')).to.eql(true); });",
+              "pm.test('All seven separate attempts', () => { pm.expect(body.data.records.length).to.eql(7); pm.expect(new Set(body.data.records.map(r => r._id)).size).to.eql(7); });",
+              "pm.test('All five result categories', () => pm.expect([...new Set(body.data.records.map(r => r.season))]).to.eql(['winter','spring','summer','firstMakeup','secondMakeup']));",
+              "pm.test('Failed-then-passed retakes retained', () => { const failed = body.data.records.find(r => r.status === 'failed'); pm.expect(body.data.records.filter(r => r.courseId === failed.courseId).length).to.eql(3); pm.expect(body.data.records.some(r => r.courseId === failed.courseId && r.status === 'passed')).to.eql(true); });",
+              "pm.test('Null grades and statuses retained', () => { ['current','unattended'].forEach(status => pm.expect(body.data.records.some(r => r.status === status && r.grade === null)).to.eql(true)); });",
+              "pm.test('No invented grade conversion', () => pm.expect(body.data.records.some(r => r.grade === 1.15)).to.eql(true));",
+              "pm.test('Missing course is visible, record retained', () => { pm.expect(body.data.issues.length).to.eql(1); const issue = body.data.issues[0]; pm.expect(body.data.records.find(r => r._id === issue.recordId).course).to.eql(null); pm.expect(issue.courseId).to.be.a('string'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Makeup-only year",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts?academicYear=2024%2F2025"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Standard success response', () => pm.expect(body.success).to.eql(true));",
+              "pm.test('Only second makeup for the selected year', () => { pm.expect(body.data.records.length).to.eql(1); pm.expect(body.data.records[0].season).to.eql('secondMakeup'); pm.expect(body.data.academicYear).to.eql('2024/2025'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "No academic history",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{emptyStudentId}}/transcript-years"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Standard success response', () => pm.expect(body.success).to.eql(true));",
+              "pm.test('Only the current year, with no grades yet', () => pm.expect(body.data.years).to.eql(['2026/2027']));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "No transcript records",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{emptyStudentId}}/transcripts?academicYear=2025%2F2026"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Standard success response', () => pm.expect(body.success).to.eql(true));",
+              "pm.test('No results', () => pm.expect(body.data.records).to.eql([]));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Valid absent year does not substitute",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts?academicYear=2020%2F2021"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Standard success response', () => pm.expect(body.success).to.eql(true));",
+              "pm.test('Selected year stays empty', () => { pm.expect(body.data.academicYear).to.eql('2020/2021'); pm.expect(body.data.records).to.eql([]); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invalid year missing",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "const body = pm.response.json();",
+              "pm.test('No data disclosed', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invalid year ?academicYear=2025",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts?academicYear=2025"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "const body = pm.response.json();",
+              "pm.test('No data disclosed', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invalid year ?academicYear=2025%2F2027",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts?academicYear=2025%2F2027"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "const body = pm.response.json();",
+              "pm.test('No data disclosed', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invalid year ?academicYear=2025%2F2026&academicYear=2024%2F2025",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts?academicYear=2025%2F2026&academicYear=2024%2F2025"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "const body = pm.response.json();",
+              "pm.test('No data disclosed', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Malformed target /transcript-years",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/invalid/transcript-years"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "const body = pm.response.json();",
+              "pm.test('No data disclosed', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unknown target /transcript-years",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/55ffff000000000000000002/transcript-years"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+              "const body = pm.response.json();",
+              "pm.test('No data disclosed', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Normal student target /transcript-years",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{normalStudentId}}/transcript-years"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+              "const body = pm.response.json();",
+              "pm.test('No data disclosed', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Staff target /transcript-years",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{staffId}}/transcript-years"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+              "const body = pm.response.json();",
+              "pm.test('No data disclosed', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Malformed target /transcripts?academicYear=2025%2F2026",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/invalid/transcripts?academicYear=2025%2F2026"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "const body = pm.response.json();",
+              "pm.test('No data disclosed', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unknown target /transcripts?academicYear=2025%2F2026",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/55ffff000000000000000002/transcripts?academicYear=2025%2F2026"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+              "const body = pm.response.json();",
+              "pm.test('No data disclosed', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Normal student target /transcripts?academicYear=2025%2F2026",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{normalStudentId}}/transcripts?academicYear=2025%2F2026"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+              "const body = pm.response.json();",
+              "pm.test('No data disclosed', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Staff target /transcripts?academicYear=2025%2F2026",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{staffId}}/transcripts?academicYear=2025%2F2026"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+              "const body = pm.response.json();",
+              "pm.test('No data disclosed', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as coordinator",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/coordinator"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Standard success response', () => pm.expect(body.success).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Coordinator year discovery",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcript-years"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Standard success response', () => pm.expect(body.success).to.eql(true));",
+              "pm.test('Current year plus recorded years, newest first', () => pm.expect(body.data.years).to.eql(['2026/2027', '2025/2026', '2024/2025']));",
+              "pm.test('Correct student', () => pm.expect(body.data.student._id).to.eql(pm.variables.get('populatedStudentId')));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Coordinator full transcript",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts?academicYear=2025%2F2026"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Standard success response', () => pm.expect(body.success).to.eql(true));",
+              "pm.test('Selected student/year only', () => { pm.expect(body.data.student._id).to.eql(pm.variables.get('populatedStudentId')); pm.expect(body.data.academicYear).to.eql('2025/2026'); pm.expect(body.data.records.every(r => r.academicYear === '2025/2026')).to.eql(true); });",
+              "pm.test('All seven separate attempts', () => { pm.expect(body.data.records.length).to.eql(7); pm.expect(new Set(body.data.records.map(r => r._id)).size).to.eql(7); });",
+              "pm.test('All five result categories', () => pm.expect([...new Set(body.data.records.map(r => r.season))]).to.eql(['winter','spring','summer','firstMakeup','secondMakeup']));",
+              "pm.test('Failed-then-passed retakes retained', () => { const failed = body.data.records.find(r => r.status === 'failed'); pm.expect(body.data.records.filter(r => r.courseId === failed.courseId).length).to.eql(3); pm.expect(body.data.records.some(r => r.courseId === failed.courseId && r.status === 'passed')).to.eql(true); });",
+              "pm.test('Null grades and statuses retained', () => { ['current','unattended'].forEach(status => pm.expect(body.data.records.some(r => r.status === status && r.grade === null)).to.eql(true)); });",
+              "pm.test('No invented grade conversion', () => pm.expect(body.data.records.some(r => r.grade === 1.15)).to.eql(true));",
+              "pm.test('Missing course is visible, record retained', () => { pm.expect(body.data.issues.length).to.eql(1); const issue = body.data.issues[0]; pm.expect(body.data.records.find(r => r._id === issue.recordId).course).to.eql(null); pm.expect(issue.courseId).to.be.a('string'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as administrator",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/administrator"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Standard success response', () => pm.expect(body.success).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "administrator denied /transcript-years",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcript-years"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "const body = pm.response.json();",
+              "pm.test('No data disclosed', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "administrator denied /transcripts?academicYear=2025%2F2026",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts?academicYear=2025%2F2026"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "const body = pm.response.json();",
+              "pm.test('No data disclosed', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as normalStudent",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/normalStudent"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Standard success response', () => pm.expect(body.success).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "normalStudent denied /transcript-years",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcript-years"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "const body = pm.response.json();",
+              "pm.test('No data disclosed', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "normalStudent denied /transcripts?academicYear=2025%2F2026",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts?academicYear=2025%2F2026"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "const body = pm.response.json();",
+              "pm.test('No data disclosed', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as isolated advising student",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"req55.full@student.guc.edu.eg\",\"password\":\"Password123\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Standard success response', () => pm.expect(body.success).to.eql(true));",
+              "pm.collectionVariables.set('ownStudentId', body.data._id);",
+              "pm.test('Fixture login identity', () => pm.expect(body.data._id).to.eql(pm.variables.get('populatedStudentId')));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student discovers own years",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/me/transcript-years"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Standard success response', () => pm.expect(body.success).to.eql(true));",
+              "pm.test('Current year plus recorded years, newest first', () => pm.expect(body.data.years).to.eql(['2026/2027', '2025/2026', '2024/2025']));",
+              "pm.test('Correct student', () => pm.expect(body.data.student._id).to.eql(pm.variables.get('populatedStudentId')));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student reads own transcript",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/me/transcripts?academicYear=2025%2F2026"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Standard success response', () => pm.expect(body.success).to.eql(true));",
+              "pm.test('Selected student/year only', () => { pm.expect(body.data.student._id).to.eql(pm.variables.get('populatedStudentId')); pm.expect(body.data.academicYear).to.eql('2025/2026'); pm.expect(body.data.records.every(r => r.academicYear === '2025/2026')).to.eql(true); });",
+              "pm.test('All seven separate attempts', () => { pm.expect(body.data.records.length).to.eql(7); pm.expect(new Set(body.data.records.map(r => r._id)).size).to.eql(7); });",
+              "pm.test('All five result categories', () => pm.expect([...new Set(body.data.records.map(r => r.season))]).to.eql(['winter','spring','summer','firstMakeup','secondMakeup']));",
+              "pm.test('Failed-then-passed retakes retained', () => { const failed = body.data.records.find(r => r.status === 'failed'); pm.expect(body.data.records.filter(r => r.courseId === failed.courseId).length).to.eql(3); pm.expect(body.data.records.some(r => r.courseId === failed.courseId && r.status === 'passed')).to.eql(true); });",
+              "pm.test('Null grades and statuses retained', () => { ['current','unattended'].forEach(status => pm.expect(body.data.records.some(r => r.status === status && r.grade === null)).to.eql(true)); });",
+              "pm.test('No invented grade conversion', () => pm.expect(body.data.records.some(r => r.grade === 1.15)).to.eql(true));",
+              "pm.test('Missing course is visible, record retained', () => { pm.expect(body.data.issues.length).to.eql(1); const issue = body.data.issues[0]; pm.expect(body.data.records.find(r => r._id === issue.recordId).course).to.eql(null); pm.expect(issue.courseId).to.be.a('string'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student reads own explicit ID",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts?academicYear=2025%2F2026"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Standard success response', () => pm.expect(body.success).to.eql(true));",
+              "pm.test('Selected student/year only', () => { pm.expect(body.data.student._id).to.eql(pm.variables.get('populatedStudentId')); pm.expect(body.data.academicYear).to.eql('2025/2026'); pm.expect(body.data.records.every(r => r.academicYear === '2025/2026')).to.eql(true); });",
+              "pm.test('All seven separate attempts', () => { pm.expect(body.data.records.length).to.eql(7); pm.expect(new Set(body.data.records.map(r => r._id)).size).to.eql(7); });",
+              "pm.test('All five result categories', () => pm.expect([...new Set(body.data.records.map(r => r.season))]).to.eql(['winter','spring','summer','firstMakeup','secondMakeup']));",
+              "pm.test('Failed-then-passed retakes retained', () => { const failed = body.data.records.find(r => r.status === 'failed'); pm.expect(body.data.records.filter(r => r.courseId === failed.courseId).length).to.eql(3); pm.expect(body.data.records.some(r => r.courseId === failed.courseId && r.status === 'passed')).to.eql(true); });",
+              "pm.test('Null grades and statuses retained', () => { ['current','unattended'].forEach(status => pm.expect(body.data.records.some(r => r.status === status && r.grade === null)).to.eql(true)); });",
+              "pm.test('No invented grade conversion', () => pm.expect(body.data.records.some(r => r.grade === 1.15)).to.eql(true));",
+              "pm.test('Missing course is visible, record retained', () => { pm.expect(body.data.issues.length).to.eql(1); const issue = body.data.issues[0]; pm.expect(body.data.records.find(r => r._id === issue.recordId).course).to.eql(null); pm.expect(issue.courseId).to.be.a('string'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student denied another student /transcript-years",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{emptyStudentId}}/transcript-years"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "const body = pm.response.json();",
+              "pm.test('No data disclosed', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student denied another student /transcripts?academicYear=2025%2F2026",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{emptyStudentId}}/transcripts?academicYear=2025%2F2026"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "const body = pm.response.json();",
+              "pm.test('No data disclosed', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unauthenticated /transcript-years",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcript-years"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+              "const body = pm.response.json();",
+              "pm.test('No data disclosed', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      }
+    },
+    {
+      "name": "expiredToken /transcript-years",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "token={{expiredToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcript-years"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Session checks need tokens signed by node server/seed/modules/mohy-transcript-postman.js.",
+              "if (!pm.variables.get('expiredToken')) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+              "const body = pm.response.json();",
+              "pm.test('No data disclosed', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      }
+    },
+    {
+      "name": "inactiveToken /transcript-years",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "token={{inactiveToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcript-years"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Session checks need tokens signed by node server/seed/modules/mohy-transcript-postman.js.",
+              "if (!pm.variables.get('inactiveToken')) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "const body = pm.response.json();",
+              "pm.test('No data disclosed', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      }
+    },
+    {
+      "name": "deletedToken /transcript-years",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "token={{deletedToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcript-years"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Session checks need tokens signed by node server/seed/modules/mohy-transcript-postman.js.",
+              "if (!pm.variables.get('deletedToken')) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+              "const body = pm.response.json();",
+              "pm.test('No data disclosed', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      }
+    },
+    {
+      "name": "Unauthenticated /transcripts?academicYear=2025%2F2026",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts?academicYear=2025%2F2026"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+              "const body = pm.response.json();",
+              "pm.test('No data disclosed', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      }
+    },
+    {
+      "name": "expiredToken /transcripts?academicYear=2025%2F2026",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "token={{expiredToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts?academicYear=2025%2F2026"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Session checks need tokens signed by node server/seed/modules/mohy-transcript-postman.js.",
+              "if (!pm.variables.get('expiredToken')) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+              "const body = pm.response.json();",
+              "pm.test('No data disclosed', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      }
+    },
+    {
+      "name": "inactiveToken /transcripts?academicYear=2025%2F2026",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "token={{inactiveToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts?academicYear=2025%2F2026"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Session checks need tokens signed by node server/seed/modules/mohy-transcript-postman.js.",
+              "if (!pm.variables.get('inactiveToken')) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "const body = pm.response.json();",
+              "pm.test('No data disclosed', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      }
+    },
+    {
+      "name": "deletedToken /transcripts?academicYear=2025%2F2026",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Cookie",
+            "value": "token={{deletedToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{populatedStudentId}}/transcripts?academicYear=2025%2F2026"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Session checks need tokens signed by node server/seed/modules/mohy-transcript-postman.js.",
+              "if (!pm.variables.get('deletedToken')) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+              "const body = pm.response.json();",
+              "pm.test('No data disclosed', () => { pm.expect(body.success).to.eql(false); pm.expect(body).not.to.have.property('data'); });"
+            ]
+          }
+        }
+      ],
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      }
+    }
+  ]
+}
