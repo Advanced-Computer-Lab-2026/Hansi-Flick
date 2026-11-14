@@ -11,5 +11,8 @@ router.use(authenticate, requireRole(ROLES.ADVISOR, ROLES.COORDINATOR))
 
 router.get('/:studentId', controller.getOverview)
 router.get('/:studentId/courses/:courseId/slots', controller.getCourseSlots) // req 75
+router.post('/:studentId/courses/:courseId/slots', controller.assign) // req 76
+router.patch('/:studentId/courses/:courseId/slots/:slotId', controller.change) // req 77
+router.delete('/:studentId/courses/:courseId/slots/:slotId', controller.remove) // req 78
 
 export default router

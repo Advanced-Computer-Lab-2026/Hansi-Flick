@@ -17,3 +17,43 @@ export async function getCourseSlots(req, res) {
     data: await assignment.getCourseSlots(req.user, studentId, courseId, req.query),
   })
 }
+
+// Req 76
+export async function assign(req, res) {
+  const { studentId, courseId } = req.params
+  const { data, message } = await assignment.assignSlots(
+    req.user,
+    studentId,
+    courseId,
+    req.body,
+    req.query,
+  )
+  respond.success(res, { data, message })
+}
+
+// Req 77
+export async function change(req, res) {
+  const { studentId, courseId, slotId } = req.params
+  const { data, message } = await assignment.changeSlot(
+    req.user,
+    studentId,
+    courseId,
+    slotId,
+    req.body,
+    req.query,
+  )
+  respond.success(res, { data, message })
+}
+
+// Req 78
+export async function remove(req, res) {
+  const { studentId, courseId, slotId } = req.params
+  const { data, message } = await assignment.removeSlot(
+    req.user,
+    studentId,
+    courseId,
+    slotId,
+    req.query,
+  )
+  respond.success(res, { data, message })
+}
