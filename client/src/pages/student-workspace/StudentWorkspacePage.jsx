@@ -263,17 +263,14 @@ function MandatoryCourses({ id }) {
         <p className="text-sm text-muted-foreground">
           Failed and unattended courses are mandatory unless an approved removal applies. Courses
           with a passing academic record are excluded.
+          {/* Req 69 (Mohy) */} Courses with an approved removal for the current term are
+          excluded too.{/* End Req 69 (Mohy) */}
         </p>
         <Button variant="outline" disabled={loading} onClick={refresh}>
           Refresh
         </Button>
       </div>
-      {result && !result.approvedRemovalsChecked && (
-        <p className="rounded-lg bg-warning p-3 text-sm text-warning-foreground">
-          Approved removals have not been checked. Verify any approved removals before using these
-          candidates to prepare a schedule.
-        </p>
-      )}
+      {/* Req 69 (Mohy): the server now excludes approved removals, so no warning. */}
       {error ? (
         <div role="alert">
           <EmptyState

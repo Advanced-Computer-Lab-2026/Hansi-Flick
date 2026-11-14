@@ -2,7 +2,7 @@
   "info": {
     "name": "Mohy — Requirement 61 mandatory-course candidates",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Read-only checks; no seeding. Run in order with Postman cookies enabled. Set Mongo _id variables from existing data: failedStudentId = Ahmed Hossam (58-12034), unattendedStudentId = Yasmin Tarek (58-11562, assigned to another advisor), emptyStudentId = Karim Mostafa (58-13390), normalStudentId = any normal student. Adjust expected course variables if your data differs. Login requests change the session only. Approved-removal integration awaits its data contract."
+    "description": "Read-only checks; no seeding. Run in order with Postman cookies enabled. Set Mongo _id variables from existing data: failedStudentId = Ahmed Hossam (58-12034), unattendedStudentId = Yasmin Tarek (58-11562, assigned to another advisor), emptyStudentId = Karim Mostafa (58-13390), normalStudentId = any normal student. Adjust expected course variables if your data differs. Login requests change the session only. Courses with an approved removal request for the current term are excluded (req 69); the base students have none."
   },
   "variable": [
     {

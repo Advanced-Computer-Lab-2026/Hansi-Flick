@@ -25,6 +25,9 @@ import { listRemovalRequestsForCoordinator } from '../controllers/mandatory-remo
 // Req 68 (Mohy)
 import { readRemovalRequestDetails } from '../controllers/mandatory-removal.controller.js'
 // End Req 68 (Mohy)
+// Req 69 (Mohy)
+import { decideRemovalRequestForCoordinator } from '../controllers/mandatory-removal.controller.js'
+// End Req 69 (Mohy)
 // Req 59 (Mohy): start
 import { getAdvisingDetails } from '../controllers/student-workspace.controller.js'
 // Req 59 (Mohy): end
@@ -55,6 +58,16 @@ router.get(
   readRemovalRequestDetails,
 )
 // End Req 68 (Mohy)
+
+// Req 69 (Mohy)
+// The Coordinator approves or rejects a pending removal request.
+router.patch(
+  '/mandatory-removal-requests/:requestId/decision',
+  authenticate,
+  requireRole(ROLES.COORDINATOR),
+  decideRemovalRequestForCoordinator,
+)
+// End Req 69 (Mohy)
 
 router.get(
   '/:id/workspace',

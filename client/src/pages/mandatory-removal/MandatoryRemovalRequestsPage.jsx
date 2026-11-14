@@ -24,6 +24,9 @@ import DecisionBadge from './DecisionBadge'
 import RemovalRequestDetails from './RemovalRequestDetails'
 import { formatDateTime } from './removal-format'
 // End Req 68 (Mohy)
+// Req 69 (Mohy)
+import RemovalDecisionActions from './RemovalDecisionActions'
+// End Req 69 (Mohy)
 
 // Owner: Mohy (req 65). Every mandatory-course removal request, newest first. Reqs 66
 // and 67 add search and filters through the same endpoint's query parameters.
@@ -114,6 +117,9 @@ export default function MandatoryRemovalRequestsPage() {
       { replace: !id },
     )
   // End Req 68 (Mohy)
+  // Req 69 (Mohy): bumped after a decision so the sheet refetches.
+  const [detailsVersion, setDetailsVersion] = useState(0)
+  // End Req 69 (Mohy)
 
   const load = useCallback(async ({ announce = false, search: text = '', filters: f } = {}) => {
     // Req 66 (Mohy): a newer search cancels the older request, so results never go stale.
@@ -303,7 +309,22 @@ export default function MandatoryRemovalRequestsPage() {
         />
       )}
       {/* Req 68 (Mohy): req 69 passes its approve/reject buttons as `actions`. */}
-      <RemovalRequestDetails requestId={selectedId} onClose={() => selectRequest(null)} />
+      <RemovalRequestDetails
+        requestId={selectedId}
+        onClose={() => selectRequest(null)}
+        // Req 69 (Mohy): after a decision, refresh the sheet and the list.
+        version={detailsVersion}
+        actions={(request) => (
+          <RemovalDecisionActions
+            key={request._id}
+            request={request}
+            onDecided={() => {
+              setDetailsVersion((value) => value + 1)
+              load({ search: query, filters })
+            }}
+          />
+        )}
+      />
       {/* End Req 68 (Mohy) */}
     </div>
   )

@@ -19,7 +19,8 @@ import DecisionBadge from './DecisionBadge'
 import { formatDateTime } from './removal-format'
 
 // Owner: Mohy (req 68). One removal request's details in a side sheet. `actions` is
-// the spot for req 69's approve/reject buttons; it renders in the sheet footer.
+// the spot for req 69's approve/reject buttons; it renders in the sheet footer. Bump
+// `version` to refetch after a change (req 69).
 const EMPTY = '—'
 const show = (value) => (value === null || value === undefined || value === '' ? EMPTY : value)
 
@@ -32,7 +33,7 @@ function Field({ label, children }) {
   )
 }
 
-export default function RemovalRequestDetails({ requestId, onClose, actions }) {
+export default function RemovalRequestDetails({ requestId, onClose, actions, version = 0 }) {
   const [state, setState] = useState({ id: null, request: null, error: '' })
   const [reload, setReload] = useState(0)
   const open = Boolean(requestId)
@@ -51,7 +52,7 @@ export default function RemovalRequestDetails({ requestId, onClose, actions }) {
         toast.error(message)
       })
     return () => controller.abort()
-  }, [requestId, reload])
+  }, [requestId, reload, version])
 
   const retry = () => {
     setState({ id: null, request: null, error: '' })

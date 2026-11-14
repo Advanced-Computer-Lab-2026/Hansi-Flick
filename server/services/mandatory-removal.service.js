@@ -13,6 +13,10 @@ import { AcademicRecord, MandatoryRemovalRequest, User } from '../models/index.j
 // Req 66 (Mohy)
 import { Course } from '../models/index.js'
 // End Req 66 (Mohy)
+// Req 69 (Mohy)
+import { Slot, StudentSchedule } from '../models/index.js'
+import { EDITABLE as EDITABLE_SCHEDULE_STATUSES } from './mandatory-courses.service.js'
+// End Req 69 (Mohy)
 import AppError from '../utils/app-error.js'
 import { findAdvisingStudent } from './draft-schedule.service.js'
 import { getMandatoryCourses } from './mandatory-courses.service.js'
@@ -576,3 +580,137 @@ export async function getRemovalRequestDetails(requestId) {
   }
 }
 // End Req 68 (Mohy)
+
+// Req 69 (Mohy)
+// The Coordinator approves or rejects a pending request with a response note.
+// Approval: the course stops being mandatory (the req 63 service treats an approved
+// removal as not mandatory, C2) and leaves the term's unprocessed draft. Rejection
+// changes nothing else: the course stays mandatory.
+
+export const DECISIONS = Object.freeze([REQUEST_DECISION.APPROVED, REQUEST_DECISION.REJECTED])
+// I1: "unprocessed draft" = a schedule req 63 may still edit (draft, reopened included).
+// A schedule ready for student review or processed is left as it is.
+export const UNPROCESSED_DRAFT_STATUSES = EDITABLE_SCHEDULE_STATUSES
+// I2: only the mandatory entry of that course is removed; its other entries keep their
+// slots. Seats the removed entry held are released (Slot.assignedCount follows
+// schedules, see slot.model.js).
+export const RELEASE_SEATS = true
+// I3: the request's Advisor is told through a GENERAL notification (no removal type
+// exists) with its own title; the link opens the student's workspace.
+export const DECISION_NOTIFY_TYPE = NOTIFICATION_TYPES.GENERAL
+export const decisionLink = (student) => `/students/${student._id ?? student}`
+
+export const DECISION_MESSAGES = Object.freeze({
+  INVALID_BODY: 'Send the decision and, when rejecting, a response note',
+  INVALID_DECISION: `Decision must be one of: ${DECISIONS.join(', ')}`,
+  NOTE_REQUIRED: 'Give a response note when rejecting',
+  NOTE_TOO_LONG: `Keep the response note to ${EXPLANATION_MAX} characters`,
+  ALREADY_DECIDED: (status) => `This request is already ${status}`,
+  APPROVED: 'Removal approved',
+  REJECTED: 'Removal rejected',
+  TITLE: (status) => `Removal request ${status}`,
+  NOTIFICATION: (status, code, student, note) =>
+    `Your request to remove ${code} for ${student.fullName} (${student.studentId}) was ${status}` +
+    (note ? `: ${note}` : ''),
+})
+
+// The body: { decision: 'approved' | 'rejected', note? }. Throws 400.
+export function parseDecisionBody(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw new AppError(400, DECISION_MESSAGES.INVALID_BODY)
+  }
+  const { decision } = body
+  if (!DECISIONS.includes(decision)) {
+    throw new AppError(400, DECISION_MESSAGES.INVALID_DECISION, [
+      { field: 'decision', message: DECISION_MESSAGES.INVALID_DECISION },
+    ])
+  }
+  if (body.note !== undefined && body.note !== null && typeof body.note !== 'string') {
+    throw new AppError(400, DECISION_MESSAGES.INVALID_BODY)
+  }
+  const note = (body.note ?? '').trim()
+  if (decision === REQUEST_DECISION.REJECTED && !note) {
+    throw new AppError(400, DECISION_MESSAGES.NOTE_REQUIRED, [
+      { field: 'note', message: DECISION_MESSAGES.NOTE_REQUIRED },
+    ])
+  }
+  if (note.length > EXPLANATION_MAX) {
+    throw new AppError(400, DECISION_MESSAGES.NOTE_TOO_LONG, [
+      { field: 'note', message: DECISION_MESSAGES.NOTE_TOO_LONG },
+    ])
+  }
+  return { decision, note: note || undefined }
+}
+
+// Drops the course's mandatory entry from the term's unprocessed draft (load, change,
+// save). Returns what happened, for the response.
+async function removeFromDraft(request) {
+  const schedule = await StudentSchedule.findOne({ student: request.student, term: request.term })
+  if (!schedule) return { draft: null, removedFromDraft: false }
+  const summary = (doc) => ({ _id: doc._id, status: doc.status })
+  if (!UNPROCESSED_DRAFT_STATUSES.includes(schedule.status)) {
+    return { draft: summary(schedule), removedFromDraft: false }
+  }
+  const courseId = idOf(request.course)
+  const removed = schedule.entries.filter((e) => e.isMandatory && idOf(e.course) === courseId)
+  if (removed.length === 0) return { draft: summary(schedule), removedFromDraft: false }
+  schedule.entries = schedule.entries.filter((entry) => !removed.includes(entry))
+  await schedule.save()
+  if (RELEASE_SEATS) {
+    for (const slot of removed.flatMap((entry) => entry.slots ?? [])) {
+      await Slot.updateOne({ _id: slot, assignedCount: { $gt: 0 } }, { $inc: { assignedCount: -1 } })
+    }
+  }
+  return { draft: summary(schedule), removedFromDraft: true }
+}
+
+// PATCH. Order: body (400), ID (400), request (404), already decided (409), then on
+// approval the draft, then the status change and the Advisor's notification.
+// Known limit: two Coordinators deciding the same request at the same instant can both
+// pass the pending check.
+export async function decideRemovalRequest({ user, requestId, body }) {
+  const { decision, note } = parseDecisionBody(body)
+  if (!mongoose.isObjectIdOrHexString(requestId)) {
+    throw new AppError(400, DETAIL_MESSAGES.INVALID_ID)
+  }
+  const request = await MandatoryRemovalRequest.findById(requestId)
+  if (!request) throw new AppError(404, DETAIL_MESSAGES.NOT_FOUND)
+  if (request.status !== REQUEST_DECISION.PENDING) {
+    throw new AppError(409, DECISION_MESSAGES.ALREADY_DECIDED(request.status))
+  }
+
+  // The draft first: if it can't be changed, nothing is decided.
+  const effects =
+    decision === REQUEST_DECISION.APPROVED
+      ? await removeFromDraft(request)
+      : { draft: null, removedFromDraft: false }
+
+  request.changeStatus(decision, user, note)
+  request.decidedBy = user._id
+  request.decidedAt = new Date()
+  request.responseNote = note
+  await request.save()
+
+  const [student, course] = await Promise.all([
+    User.findById(request.student).select('fullName studentId').lean(),
+    Course.findById(request.course).select('code').lean(),
+  ])
+  await notify(
+    request.requestedBy,
+    DECISION_NOTIFY_TYPE,
+    DECISION_MESSAGES.NOTIFICATION(decision, course?.code ?? 'the course', student, note),
+    { title: DECISION_MESSAGES.TITLE(decision), link: decisionLink(student) },
+  )
+
+  const details = await getRemovalRequestDetails(request._id)
+  const draftEntries = effects.removedFromDraft
+    ? (
+        await StudentSchedule.findById(effects.draft._id)
+          .select('entries')
+          .populate('entries.course', 'code')
+          .lean()
+      ).entries.map((entry) => entry.course?.code)
+    : null
+  return { request: details, effects: { ...effects, draftEntries } }
+}
+// End Req 69 (Mohy)

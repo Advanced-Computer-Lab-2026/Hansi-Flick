@@ -11,6 +11,10 @@ import {
   ROLES,
 } from '../../constants/index.js'
 import { AcademicRecord, Course, MandatoryRemovalRequest, Term, User } from '../../models/index.js'
+// Req 69 (Mohy)
+import { SCHEDULE_STATUS } from '../../constants/index.js'
+import { CourseOffering, StudentSchedule } from '../../models/index.js'
+// End Req 69 (Mohy)
 
 // Owner: Mohy (req 64). Fixtures for requesting a mandatory-course removal, searchable
 // by "Req 64". Full seed only (not --eval). Additive: each document is created only
@@ -128,6 +132,9 @@ export default async function seedMandatoryRemovalFixtures() {
   // Req 65 (Mohy)
   await seedReq65Fixtures({ term, courses, passwordHash })
   // End Req 65 (Mohy)
+  // Req 69 (Mohy)
+  await seedReq69Fixtures({ term, courses, passwordHash, advisor })
+  // End Req 69 (Mohy)
   return true
 }
 
@@ -212,3 +219,78 @@ async function seedReq65Fixtures({ term, courses, passwordHash }) {
   }
 }
 // End Req 65 (Mohy)
+
+// Req 69 (Mohy)
+// Rania's student with an unprocessed (draft) schedule holding CSEN 701 and CSEN 702 as
+// mandatory entries, and a pending removal request for each: Postman approves CSEN 701
+// (it leaves the draft) and rejects CSEN 702 (it stays).
+export const REQ69_STUDENT = Object.freeze({
+  label: 'decision',
+  studentId: '69-69001',
+  courses: ['CSEN 701', 'CSEN 702'],
+})
+
+async function seedReq69Fixtures({ term, courses, passwordHash, advisor }) {
+  const spec = REQ69_STUDENT
+  const email = `req69.${spec.label}@student.guc.edu.eg`
+  let student = await User.findOne({ email })
+  if (!student) {
+    student = await User.create({
+      fullName: 'Req 69 Decision',
+      email,
+      passwordHash,
+      role: ROLES.ADVISING_STUDENT,
+      studentId: spec.studentId,
+      accountStatus: ACCOUNT_STATUS.ACTIVE,
+      major: MAJORS.CSEN,
+      currentSemester: 7,
+      gpa: 2.4,
+      academicStanding: ACADEMIC_STANDING.GOOD,
+      advisingReasons: [ADVISING_REASONS.MORE_THAN_TWO_FAILED],
+      assignedAdvisor: advisor._id,
+    })
+  }
+  if (student.studentId !== spec.studentId) {
+    throw new Error(`Req 69 fixture email is already used by another account: ${email}`)
+  }
+  if (!(await AcademicRecord.exists({ student: student._id }))) {
+    for (const code of spec.courses) {
+      await AcademicRecord.create({
+        student: student._id,
+        course: courses[code]._id,
+        academicYear: YEAR,
+        season: SPRING,
+        status: FAILED,
+        grade: 5.0,
+      })
+    }
+  }
+  if (!(await StudentSchedule.exists({ student: student._id, term: term._id }))) {
+    const entries = []
+    for (const code of spec.courses) {
+      const offering = await CourseOffering.findOne({ course: courses[code]._id, term: term._id })
+      if (!offering) throw new Error(`Req 69 seed requires a current-term offering of ${code}`)
+      entries.push({ course: courses[code]._id, offering: offering._id, slots: [], isMandatory: true })
+    }
+    await StudentSchedule.create({
+      student: student._id,
+      term: term._id,
+      status: SCHEDULE_STATUS.DRAFT,
+      entries,
+      createdBy: advisor._id,
+    })
+  }
+  for (const code of spec.courses) {
+    const filter = { student: student._id, course: courses[code]._id, term: term._id }
+    if (await MandatoryRemovalRequest.exists(filter)) continue
+    const request = new MandatoryRemovalRequest({
+      ...filter,
+      requestedBy: advisor._id,
+      reason: MANDATORY_REMOVAL_REASONS.MAKEUP_ELIGIBILITY,
+      explanation: `Req 69 fixture: pending removal of ${code}.`,
+    })
+    request.changeStatus(REQUEST_DECISION.PENDING, advisor, request.explanation)
+    await request.save()
+  }
+}
+// End Req 69 (Mohy)

@@ -7,9 +7,16 @@ import {
   // Req 68 (Mohy)
   getRemovalRequestDetails,
   // End Req 68 (Mohy)
+  // Req 69 (Mohy)
+  DECISION_MESSAGES,
+  decideRemovalRequest,
+  // End Req 69 (Mohy)
   submitRemovalRequest,
 } from '../services/mandatory-removal.service.js'
 import AppError from '../utils/app-error.js'
+// Req 69 (Mohy)
+import { REQUEST_DECISION } from '../constants/index.js'
+// End Req 69 (Mohy)
 import respond from '../utils/respond.js'
 
 // Owner: Mohy (req 64). Thin HTTP layer: every rule lives in the service.
@@ -52,3 +59,18 @@ export async function readRemovalRequestDetails(req, res) {
   respond.success(res, { data })
 }
 // End Req 68 (Mohy)
+
+// Req 69 (Mohy)
+// PATCH /api/students/mandatory-removal-requests/:requestId/decision
+// body: { decision: 'approved' | 'rejected', note? }
+export async function decideRemovalRequestForCoordinator(req, res) {
+  const data = await decideRemovalRequest({
+    user: req.user,
+    requestId: req.params.requestId,
+    body: req.body,
+  })
+  const message =
+    data.request.status === REQUEST_DECISION.APPROVED ? DECISION_MESSAGES.APPROVED : DECISION_MESSAGES.REJECTED
+  respond.success(res, { data, message })
+}
+// End Req 69 (Mohy)
