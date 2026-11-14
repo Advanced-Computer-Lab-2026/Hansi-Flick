@@ -1,0 +1,725 @@
+{
+  "info": {
+    "name": "Goda - swap requests and slot-change review (Sprint 2)",
+    "description": "Reqs 35-39, 47, 48. Run right after `npm run seed` with the API on port 5001. The slot-change part finds the request through the list endpoint (Abdelrahman, reqs 43-46).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "swapRequestId",
+      "value": ""
+    },
+    {
+      "key": "newSwapRequestId",
+      "value": ""
+    },
+    {
+      "key": "slotChangeRequestId",
+      "value": ""
+    },
+    {
+      "key": "replacementSlotId",
+      "value": ""
+    },
+    {
+      "key": "clashingSlotId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Swap requests (reqs 35-39)",
+      "item": [
+        {
+          "name": "Log in as Nada (group 2)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"nada.emad@student.guc.edu.eg\", \"password\": \"Password123\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Logged in', () => pm.response.to.have.status(200))"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Open requests for my group (req 36)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/swap-requests/open"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  const { data } = pm.response.json()",
+                  "  pm.test('Nada sees the open request from group 1', () => {",
+                  "    pm.response.to.have.status(200)",
+                  "    pm.expect(data.myGroup).to.eql(2)",
+                  "    const request = data.requests.find((r) => r.currentGroup === 1)",
+                  "    pm.expect(request.desiredGroups).to.include(2)",
+                  "    pm.expect(request.schedule.entries.length).to.be.above(0)",
+                  "    pm.collectionVariables.set('swapRequestId', request._id)",
+                  "  })",
+                  "  pm.test(\"The requester's identity is hidden\", () => {",
+                  "    const request = data.requests[0]",
+                  "    pm.expect(request).to.not.have.property('student')",
+                  "    pm.expect(JSON.stringify(request)).to.not.include('farida')",
+                  "  })",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log in as Farida (group 1, the requester)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"farida.ashraf@student.guc.edu.eg\", \"password\": \"Password123\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Logged in', () => pm.response.to.have.status(200))"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "My requests show the open one (req 38)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/swap-requests/mine"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Open and withdrawable', () => {",
+                  "  const open = pm.response.json().data.find((r) => r.status === 'open')",
+                  "  pm.expect(open.currentGroup).to.eql(1)",
+                  "  pm.expect(open.canWithdraw).to.eql(true)",
+                  "})"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Only one open request at a time (req 35)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/swap-requests",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"desiredGroups\": [3]}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Second open request -> 409', () => pm.response.to.have.status(409))"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Can't complete your own request (req 37)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/swap-requests/{{swapRequestId}}/complete"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Own request -> 409', () => pm.response.to.have.status(409))"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log in as Nada",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"nada.emad@student.guc.edu.eg\", \"password\": \"Password123\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Logged in', () => pm.response.to.have.status(200))"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Complete the swap (req 37)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/swap-requests/{{swapRequestId}}/complete"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Nada moves into group 1', () => {",
+                  "  pm.response.to.have.status(200)",
+                  "  pm.expect(pm.response.json().data.newGroup).to.eql(1)",
+                  "})"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "My schedule shows the new group",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/schedules/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Nada is in group 1', () => pm.expect(pm.response.json().data.schedule.studyGroup).to.eql(1))"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log in as Seif (group 2)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"seif.amr@student.guc.edu.eg\", \"password\": \"Password123\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Logged in', () => pm.response.to.have.status(200))"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Only the first completion succeeds (req 37)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/swap-requests/{{swapRequestId}}/complete"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Already completed -> 409', () => pm.response.to.have.status(409))"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Group must have exactly my courses (req 35)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/swap-requests",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"desiredGroups\": [5]}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Group 5 (DMET) -> 400', () => pm.response.to.have.status(400))"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log in as Farida",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"farida.ashraf@student.guc.edu.eg\", \"password\": \"Password123\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Logged in', () => pm.response.to.have.status(200))"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Completed request in my list (req 38)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/swap-requests/mine"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Completed, moved to group 2', () => {",
+                  "  const done = pm.response.json().data.find((r) => r._id === pm.collectionVariables.get('swapRequestId'))",
+                  "  pm.expect(done.status).to.eql('completed')",
+                  "  pm.expect(done.swappedGroup).to.eql(2)",
+                  "  pm.expect(done.canWithdraw).to.eql(false)",
+                  "})"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Submit a new request (req 35)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/swap-requests",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"desiredGroups\": [3]}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Created from group 2', () => {",
+                  "  pm.response.to.have.status(201)",
+                  "  pm.expect(pm.response.json().data.currentGroup).to.eql(2)",
+                  "  pm.collectionVariables.set('newSwapRequestId', pm.response.json().data._id)",
+                  "})"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Withdraw it (req 39)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/swap-requests/{{newSwapRequestId}}/withdraw"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Withdrawn', () => pm.expect(pm.response.json().data.status).to.eql('withdrawn'))"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Can't withdraw twice (req 39)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/swap-requests/{{newSwapRequestId}}/withdraw"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Already withdrawn -> 409', () => pm.response.to.have.status(409))"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Can't withdraw a completed request (req 39)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/swap-requests/{{swapRequestId}}/withdraw"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Completed -> 409', () => pm.response.to.have.status(409))"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Slot-change review (reqs 47, 48)",
+      "item": [
+        {
+          "name": "Log in as Rania (Ali's advisor)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"rania.fathy@guc.edu.eg\", \"password\": \"Password123\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Logged in', () => pm.response.to.have.status(200))"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Find Ali's pending request (list, reqs 43-46)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/slot-change-requests?status=pending"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('A pending request exists', () => {",
+                  "  const request = pm.response.json().data[0]",
+                  "  pm.expect(request).to.exist",
+                  "  pm.collectionVariables.set('slotChangeRequestId', request._id)",
+                  "})"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Compare alternatives (req 47)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/slot-change-requests/{{slotChangeRequestId}}/review"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  const { data } = pm.response.json()",
+                  "  pm.test('Alternatives with seats and clashes', () => {",
+                  "    pm.response.to.have.status(200)",
+                  "    pm.expect(data.canDecide).to.eql(true)",
+                  "    pm.expect(data.alternatives.length).to.be.above(0)",
+                  "    data.alternatives.forEach((slot) => {",
+                  "      pm.expect(slot).to.have.property('seatsLeft')",
+                  "      pm.expect(slot.clashes).to.be.an('array')",
+                  "    })",
+                  "  })",
+                  "  pm.collectionVariables.set('clashingSlotId', data.alternatives.find((s) => s.clashes.length)?._id ?? '')",
+                  "  pm.collectionVariables.set('replacementSlotId', data.alternatives.find((s) => s.available)._id)",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A clashing slot is refused (req 48)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/slot-change-requests/{{slotChangeRequestId}}/decision",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"decision\": \"approved\", \"replacementSlot\": \"{{clashingSlotId}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Clash -> 409', () => pm.response.to.have.status(409))"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Approve with the replacement slot (req 48)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/slot-change-requests/{{slotChangeRequestId}}/decision",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"decision\": \"approved\", \"replacementSlot\": \"{{replacementSlotId}}\", \"responseNote\": \"Moved to a group that fits your week\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "{",
+                  "  const { data } = pm.response.json()",
+                  "  pm.test('Approved; schedule still ready for review', () => {",
+                  "    pm.response.to.have.status(200)",
+                  "    pm.expect(data.request.status).to.eql('approved')",
+                  "    pm.expect(data.replacementSlot._id).to.eql(pm.collectionVariables.get('replacementSlotId'))",
+                  "    pm.expect(data.schedule.status).to.eql('readyForStudentReview')",
+                  "  })",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Can't decide twice (req 48)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/slot-change-requests/{{slotChangeRequestId}}/decision",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"decision\": \"rejected\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Already decided -> 409', () => pm.response.to.have.status(409))"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

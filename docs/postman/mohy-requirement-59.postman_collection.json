@@ -1,0 +1,1543 @@
+{
+  "info": {
+    "name": "Mohy — Requirement 59 advising details",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Read-only checks of GET /api/students/:id/advising-details. Run the whole collection in order with Postman cookies enabled, on a development server (NODE_ENV=development) whose database was filled with npm run seed. IDs are discovered from the Req 59 fixtures, so nothing has to be set by hand. The last requests log out, so log in again afterwards if you continue in the same cookie jar."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "expectedFixtures",
+      "value": "{\"59-59001\":{\"workflowStatus\":\"notStarted\",\"probationNote\":null,\"allowanceNote\":null,\"failedCourses\":[],\"englishNotPassed\":[{\"code\":\"CPS 402\",\"name\":\"Communication and Presentation Skills\",\"semester\":4},{\"code\":\"RPW 401\",\"name\":\"Research Paper Writing\",\"semester\":3}],\"reasons\":[\"probation\"],\"probation\":true,\"allowance\":26,\"standardAllowance\":34,\"reduced\":true,\"eligibility\":\"notEligible\",\"failedCount\":0,\"hasIncomplete\":true},\"59-59002\":{\"workflowStatus\":\"notStarted\",\"probationNote\":null,\"allowanceNote\":null,\"failedCourses\":[],\"englishNotPassed\":[{\"code\":\"CPS 402\",\"name\":\"Communication and Presentation Skills\",\"semester\":4},{\"code\":\"RPW 401\",\"name\":\"Research Paper Writing\",\"semester\":3}],\"reasons\":[\"transfer\"],\"probation\":false,\"allowance\":34,\"standardAllowance\":34,\"reduced\":false,\"eligibility\":\"notEligible\",\"failedCount\":0,\"hasIncomplete\":true},\"59-59003\":{\"workflowStatus\":\"notStarted\",\"probationNote\":null,\"allowanceNote\":null,\"failedCourses\":[],\"englishNotPassed\":[],\"reasons\":[\"probation\"],\"probation\":true,\"allowance\":23,\"standardAllowance\":30,\"reduced\":true,\"eligibility\":\"notEligible\",\"failedCount\":0,\"hasIncomplete\":true},\"59-59004\":{\"workflowStatus\":\"notStarted\",\"probationNote\":null,\"allowanceNote\":null,\"failedCourses\":[],\"englishNotPassed\":[],\"reasons\":[\"transfer\"],\"probation\":false,\"allowance\":28,\"standardAllowance\":28,\"reduced\":false,\"eligibility\":\"eligible\",\"failedCount\":0,\"hasIncomplete\":false},\"59-59005\":{\"workflowStatus\":\"notStarted\",\"probationNote\":null,\"allowanceNote\":null,\"failedCourses\":[{\"code\":\"CSEN 102\",\"name\":\"Introduction to Computer Science\",\"semester\":1},{\"code\":\"MATH 103\",\"name\":\"Maths\",\"semester\":1}],\"englishNotPassed\":[],\"reasons\":[\"transfer\"],\"probation\":false,\"allowance\":28,\"standardAllowance\":28,\"reduced\":false,\"eligibility\":\"eligible\",\"failedCount\":2,\"hasIncomplete\":false},\"59-59006\":{\"workflowStatus\":\"notStarted\",\"probationNote\":null,\"allowanceNote\":null,\"failedCourses\":[{\"code\":\"CSEN 102\",\"name\":\"Introduction to Computer Science\",\"semester\":1},{\"code\":\"MATH 103\",\"name\":\"Maths\",\"semester\":1},{\"code\":\"PHYS 101\",\"name\":\"Physics\",\"semester\":1}],\"englishNotPassed\":[],\"reasons\":[\"moreThanTwoFailed\"],\"probation\":false,\"allowance\":28,\"standardAllowance\":28,\"reduced\":false,\"eligibility\":\"notEligible\",\"failedCount\":3,\"hasIncomplete\":false},\"59-59007\":{\"workflowStatus\":\"notStarted\",\"probationNote\":null,\"allowanceNote\":null,\"failedCourses\":[],\"englishNotPassed\":[{\"code\":\"RPW 401\",\"name\":\"Research Paper Writing\",\"semester\":3}],\"reasons\":[\"transfer\"],\"probation\":false,\"allowance\":28,\"standardAllowance\":28,\"reduced\":false,\"eligibility\":\"notEligible\",\"failedCount\":0,\"hasIncomplete\":false},\"59-59008\":{\"workflowStatus\":\"notStarted\",\"probationNote\":null,\"allowanceNote\":null,\"failedCourses\":[],\"englishNotPassed\":[],\"reasons\":[\"unattendedCourses\"],\"probation\":false,\"allowance\":28,\"standardAllowance\":28,\"reduced\":false,\"eligibility\":\"eligible\",\"failedCount\":0,\"hasIncomplete\":false},\"59-59009\":{\"workflowStatus\":\"notStarted\",\"probationNote\":null,\"allowanceNote\":null,\"failedCourses\":[{\"code\":\"ELCT 301\",\"name\":\"Electric Circuits I\",\"semester\":3},{\"code\":\"MATH 301\",\"name\":\"Mathematics III\",\"semester\":3},{\"code\":\"PHYSt 301\",\"name\":\"Physics III (theory)\",\"semester\":3}],\"englishNotPassed\":[{\"code\":\"CPS 402\",\"name\":\"Communication and Presentation Skills\",\"semester\":4},{\"code\":\"RPW 401\",\"name\":\"Research Paper Writing\",\"semester\":3}],\"reasons\":[\"probation\",\"moreThanTwoFailed\",\"unattendedCourses\"],\"probation\":true,\"allowance\":26,\"standardAllowance\":34,\"reduced\":true,\"eligibility\":\"notEligible\",\"failedCount\":3,\"hasIncomplete\":true},\"59-59010\":{\"workflowStatus\":\"notStarted\",\"probationNote\":null,\"allowanceNote\":null,\"failedCourses\":[],\"englishNotPassed\":[],\"reasons\":[\"undeclaredMajor\"],\"probation\":false,\"allowance\":34,\"standardAllowance\":34,\"reduced\":false,\"eligibility\":\"cannotBeDetermined\",\"failedCount\":null,\"hasIncomplete\":false},\"59-59011\":{\"workflowStatus\":\"notStarted\",\"probationNote\":\"GPA missing, cannot determine probation\",\"allowanceNote\":\"May be reduced if the student is on probation\",\"failedCourses\":[],\"englishNotPassed\":[],\"reasons\":[\"transfer\"],\"probation\":null,\"allowance\":30,\"standardAllowance\":30,\"reduced\":false,\"eligibility\":\"notEligible\",\"failedCount\":0,\"hasIncomplete\":true}}"
+    },
+    {
+      "key": "normalStudentId",
+      "value": ""
+    },
+    {
+      "key": "advisorId",
+      "value": ""
+    },
+    {
+      "key": "advisingStudentId",
+      "value": ""
+    },
+    {
+      "key": "seededStudentId",
+      "value": ""
+    },
+    {
+      "key": "detailsWorkflow",
+      "value": ""
+    },
+    {
+      "key": "student001",
+      "value": ""
+    },
+    {
+      "key": "student002",
+      "value": ""
+    },
+    {
+      "key": "student003",
+      "value": ""
+    },
+    {
+      "key": "student004",
+      "value": ""
+    },
+    {
+      "key": "student005",
+      "value": ""
+    },
+    {
+      "key": "student006",
+      "value": ""
+    },
+    {
+      "key": "student007",
+      "value": ""
+    },
+    {
+      "key": "student008",
+      "value": ""
+    },
+    {
+      "key": "student009",
+      "value": ""
+    },
+    {
+      "key": "student010",
+      "value": ""
+    },
+    {
+      "key": "student011",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Log in as coordinator (development only)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/coordinator"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Find the normal-student fixture",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students?search=59-59012"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const students = pm.response.json().data;",
+              "const normal = students.find((student) => student.studentId === '59-59012');",
+              "pm.test('The normal-student fixture exists. If not, run npm run seed', () => {",
+              " pm.expect(normal).to.be.an('object');",
+              " pm.expect(normal.studentType).to.eql('normal');",
+              "});",
+              "pm.collectionVariables.set('normalStudentId', normal._id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as advisor (development only)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/advisor"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('advisorId', pm.response.json().data._id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Find the advising fixtures and a seeded student",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/advising"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const students = pm.response.json().data;",
+              "const fixtures = [\"59-59001\",\"59-59002\",\"59-59003\",\"59-59004\",\"59-59005\",\"59-59006\",\"59-59007\",\"59-59008\",\"59-59009\",\"59-59010\",\"59-59011\"];",
+              "pm.test('Every Req 59 fixture exists. If not, run npm run seed', () => {",
+              " for (const id of fixtures) pm.expect(students.map((s) => s.studentId)).to.include(id);",
+              "});",
+              "pm.test('No fixture is in semester 1 or 2', () => {",
+              " for (const student of students.filter((s) => fixtures.includes(s.studentId))) pm.expect(student.currentSemester).to.be.at.least(3);",
+              "});",
+              "for (const id of fixtures) pm.collectionVariables.set(`student${id.slice(-3)}`, students.find((s) => s.studentId === id)._id);",
+              "pm.collectionVariables.set('seededStudentId', students.find((s) => s.studentId === '58-12034')._id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Probation, semester 3, GPA 3.70: allowance 26",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{student001}}/advising-details"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get('student001') || '')) throw new Error('student001 was not set. Run the collection from the first request, on a database seeded with npm run seed.');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const expected = JSON.parse(pm.collectionVariables.get('expectedFixtures'))['59-59001'];",
+              "const body = pm.response.json();",
+              "const data = body.data;",
+              "pm.test('Only the needed fields are returned', () => {",
+              " pm.expect(Object.keys(data).sort()).to.eql(['advisingReasons', 'allowance', 'bachelorEligibility', 'probation', 'probationNote', 'student', 'workflow']);",
+              " pm.expect(Object.keys(data.student).sort()).to.eql(['_id', 'currentSemester', 'fullName', 'gpa', 'major', 'studentId']);",
+              " for (const field of ['passwordHash', 'passwordChangedAt', 'email', 'accountStatus', 'assignedAdvisor', 'advisorHistory', 'academicStanding', 'completedHours']) {",
+              "  pm.expect(pm.response.text()).not.to.include(`\"${field}\"`);",
+              " }",
+              "});",
+              "pm.test('This is the right fixture, in semester 3 or above', () => {",
+              " pm.expect(data.student.studentId).to.eql('59-59001');",
+              " pm.expect(data.student.fullName).to.include('Req 59 fixture');",
+              " pm.expect(data.student.currentSemester).to.be.at.least(3);",
+              "});",
+              "pm.test('All advising reasons, as stored', () => pm.expect(data.advisingReasons).to.eql(expected.reasons));",
+              "pm.test('Probation comes from the GPA', () => {",
+              " pm.expect(data.probation).to.eql(expected.probation);",
+              " pm.expect(data.probationNote).to.eql(expected.probationNote);",
+              "});",
+              "pm.test('Credit-hour allowance', () => {",
+              " pm.expect(data.allowance.allowance).to.eql(expected.allowance);",
+              " pm.expect(data.allowance.standardAllowance).to.eql(expected.standardAllowance);",
+              " pm.expect(data.allowance.reduced).to.eql(expected.reduced);",
+              " pm.expect(data.allowance.increaseBlocked).to.eql(expected.reduced);",
+              " pm.expect(data.allowance.allowance).to.be.at.most(data.allowance.standardAllowance);",
+              " pm.expect(data.allowance.note).to.eql(expected.allowanceNote);",
+              "});",
+              "pm.test('Schedule status comes from the workflow service', () => pm.expect(data.workflow.status).to.eql(expected.workflowStatus));",
+              "pm.test('Bachelor eligibility', () => {",
+              " const result = data.bachelorEligibility;",
+              " pm.expect(result.status).to.eql(expected.eligibility);",
+              " pm.expect(result.failedCount).to.eql(expected.failedCount);",
+              " pm.expect(result.failedCourses).to.eql(expected.failedCourses);",
+              " pm.expect(result.englishNotPassed).to.eql(expected.englishNotPassed);",
+              " pm.expect(result.incompleteCourses.length > 0).to.eql(expected.hasIncomplete);",
+              " for (const course of result.incompleteCourses) {",
+              "  pm.expect(Object.keys(course).sort()).to.eql(['code', 'name', 'semester']);",
+              "  pm.expect(course.name).to.be.a('string');",
+              "  pm.expect(course.semester).to.be.within(1, 6);",
+              " }",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Just below probation, semester 3, GPA 3.69: allowance 34",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{student002}}/advising-details"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get('student002') || '')) throw new Error('student002 was not set. Run the collection from the first request, on a database seeded with npm run seed.');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const expected = JSON.parse(pm.collectionVariables.get('expectedFixtures'))['59-59002'];",
+              "const body = pm.response.json();",
+              "const data = body.data;",
+              "pm.test('Only the needed fields are returned', () => {",
+              " pm.expect(Object.keys(data).sort()).to.eql(['advisingReasons', 'allowance', 'bachelorEligibility', 'probation', 'probationNote', 'student', 'workflow']);",
+              " pm.expect(Object.keys(data.student).sort()).to.eql(['_id', 'currentSemester', 'fullName', 'gpa', 'major', 'studentId']);",
+              " for (const field of ['passwordHash', 'passwordChangedAt', 'email', 'accountStatus', 'assignedAdvisor', 'advisorHistory', 'academicStanding', 'completedHours']) {",
+              "  pm.expect(pm.response.text()).not.to.include(`\"${field}\"`);",
+              " }",
+              "});",
+              "pm.test('This is the right fixture, in semester 3 or above', () => {",
+              " pm.expect(data.student.studentId).to.eql('59-59002');",
+              " pm.expect(data.student.fullName).to.include('Req 59 fixture');",
+              " pm.expect(data.student.currentSemester).to.be.at.least(3);",
+              "});",
+              "pm.test('All advising reasons, as stored', () => pm.expect(data.advisingReasons).to.eql(expected.reasons));",
+              "pm.test('Probation comes from the GPA', () => {",
+              " pm.expect(data.probation).to.eql(expected.probation);",
+              " pm.expect(data.probationNote).to.eql(expected.probationNote);",
+              "});",
+              "pm.test('Credit-hour allowance', () => {",
+              " pm.expect(data.allowance.allowance).to.eql(expected.allowance);",
+              " pm.expect(data.allowance.standardAllowance).to.eql(expected.standardAllowance);",
+              " pm.expect(data.allowance.reduced).to.eql(expected.reduced);",
+              " pm.expect(data.allowance.increaseBlocked).to.eql(expected.reduced);",
+              " pm.expect(data.allowance.allowance).to.be.at.most(data.allowance.standardAllowance);",
+              " pm.expect(data.allowance.note).to.eql(expected.allowanceNote);",
+              "});",
+              "pm.test('Schedule status comes from the workflow service', () => pm.expect(data.workflow.status).to.eql(expected.workflowStatus));",
+              "pm.test('Bachelor eligibility', () => {",
+              " const result = data.bachelorEligibility;",
+              " pm.expect(result.status).to.eql(expected.eligibility);",
+              " pm.expect(result.failedCount).to.eql(expected.failedCount);",
+              " pm.expect(result.failedCourses).to.eql(expected.failedCourses);",
+              " pm.expect(result.englishNotPassed).to.eql(expected.englishNotPassed);",
+              " pm.expect(result.incompleteCourses.length > 0).to.eql(expected.hasIncomplete);",
+              " for (const course of result.incompleteCourses) {",
+              "  pm.expect(Object.keys(course).sort()).to.eql(['code', 'name', 'semester']);",
+              "  pm.expect(course.name).to.be.a('string');",
+              "  pm.expect(course.semester).to.be.within(1, 6);",
+              " }",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Probation in another band, semester 5: allowance 23",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{student003}}/advising-details"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get('student003') || '')) throw new Error('student003 was not set. Run the collection from the first request, on a database seeded with npm run seed.');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const expected = JSON.parse(pm.collectionVariables.get('expectedFixtures'))['59-59003'];",
+              "const body = pm.response.json();",
+              "const data = body.data;",
+              "pm.test('Only the needed fields are returned', () => {",
+              " pm.expect(Object.keys(data).sort()).to.eql(['advisingReasons', 'allowance', 'bachelorEligibility', 'probation', 'probationNote', 'student', 'workflow']);",
+              " pm.expect(Object.keys(data.student).sort()).to.eql(['_id', 'currentSemester', 'fullName', 'gpa', 'major', 'studentId']);",
+              " for (const field of ['passwordHash', 'passwordChangedAt', 'email', 'accountStatus', 'assignedAdvisor', 'advisorHistory', 'academicStanding', 'completedHours']) {",
+              "  pm.expect(pm.response.text()).not.to.include(`\"${field}\"`);",
+              " }",
+              "});",
+              "pm.test('This is the right fixture, in semester 3 or above', () => {",
+              " pm.expect(data.student.studentId).to.eql('59-59003');",
+              " pm.expect(data.student.fullName).to.include('Req 59 fixture');",
+              " pm.expect(data.student.currentSemester).to.be.at.least(3);",
+              "});",
+              "pm.test('All advising reasons, as stored', () => pm.expect(data.advisingReasons).to.eql(expected.reasons));",
+              "pm.test('Probation comes from the GPA', () => {",
+              " pm.expect(data.probation).to.eql(expected.probation);",
+              " pm.expect(data.probationNote).to.eql(expected.probationNote);",
+              "});",
+              "pm.test('Credit-hour allowance', () => {",
+              " pm.expect(data.allowance.allowance).to.eql(expected.allowance);",
+              " pm.expect(data.allowance.standardAllowance).to.eql(expected.standardAllowance);",
+              " pm.expect(data.allowance.reduced).to.eql(expected.reduced);",
+              " pm.expect(data.allowance.increaseBlocked).to.eql(expected.reduced);",
+              " pm.expect(data.allowance.allowance).to.be.at.most(data.allowance.standardAllowance);",
+              " pm.expect(data.allowance.note).to.eql(expected.allowanceNote);",
+              "});",
+              "pm.test('Schedule status comes from the workflow service', () => pm.expect(data.workflow.status).to.eql(expected.workflowStatus));",
+              "pm.test('Bachelor eligibility', () => {",
+              " const result = data.bachelorEligibility;",
+              " pm.expect(result.status).to.eql(expected.eligibility);",
+              " pm.expect(result.failedCount).to.eql(expected.failedCount);",
+              " pm.expect(result.failedCourses).to.eql(expected.failedCourses);",
+              " pm.expect(result.englishNotPassed).to.eql(expected.englishNotPassed);",
+              " pm.expect(result.incompleteCourses.length > 0).to.eql(expected.hasIncomplete);",
+              " for (const course of result.incompleteCourses) {",
+              "  pm.expect(Object.keys(course).sort()).to.eql(['code', 'name', 'semester']);",
+              "  pm.expect(course.name).to.be.a('string');",
+              "  pm.expect(course.semester).to.be.within(1, 6);",
+              " }",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bachelor eligible: everything passed",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{student004}}/advising-details"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get('student004') || '')) throw new Error('student004 was not set. Run the collection from the first request, on a database seeded with npm run seed.');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const expected = JSON.parse(pm.collectionVariables.get('expectedFixtures'))['59-59004'];",
+              "const body = pm.response.json();",
+              "const data = body.data;",
+              "pm.test('Only the needed fields are returned', () => {",
+              " pm.expect(Object.keys(data).sort()).to.eql(['advisingReasons', 'allowance', 'bachelorEligibility', 'probation', 'probationNote', 'student', 'workflow']);",
+              " pm.expect(Object.keys(data.student).sort()).to.eql(['_id', 'currentSemester', 'fullName', 'gpa', 'major', 'studentId']);",
+              " for (const field of ['passwordHash', 'passwordChangedAt', 'email', 'accountStatus', 'assignedAdvisor', 'advisorHistory', 'academicStanding', 'completedHours']) {",
+              "  pm.expect(pm.response.text()).not.to.include(`\"${field}\"`);",
+              " }",
+              "});",
+              "pm.test('This is the right fixture, in semester 3 or above', () => {",
+              " pm.expect(data.student.studentId).to.eql('59-59004');",
+              " pm.expect(data.student.fullName).to.include('Req 59 fixture');",
+              " pm.expect(data.student.currentSemester).to.be.at.least(3);",
+              "});",
+              "pm.test('All advising reasons, as stored', () => pm.expect(data.advisingReasons).to.eql(expected.reasons));",
+              "pm.test('Probation comes from the GPA', () => {",
+              " pm.expect(data.probation).to.eql(expected.probation);",
+              " pm.expect(data.probationNote).to.eql(expected.probationNote);",
+              "});",
+              "pm.test('Credit-hour allowance', () => {",
+              " pm.expect(data.allowance.allowance).to.eql(expected.allowance);",
+              " pm.expect(data.allowance.standardAllowance).to.eql(expected.standardAllowance);",
+              " pm.expect(data.allowance.reduced).to.eql(expected.reduced);",
+              " pm.expect(data.allowance.increaseBlocked).to.eql(expected.reduced);",
+              " pm.expect(data.allowance.allowance).to.be.at.most(data.allowance.standardAllowance);",
+              " pm.expect(data.allowance.note).to.eql(expected.allowanceNote);",
+              "});",
+              "pm.test('Schedule status comes from the workflow service', () => pm.expect(data.workflow.status).to.eql(expected.workflowStatus));",
+              "pm.test('Bachelor eligibility', () => {",
+              " const result = data.bachelorEligibility;",
+              " pm.expect(result.status).to.eql(expected.eligibility);",
+              " pm.expect(result.failedCount).to.eql(expected.failedCount);",
+              " pm.expect(result.failedCourses).to.eql(expected.failedCourses);",
+              " pm.expect(result.englishNotPassed).to.eql(expected.englishNotPassed);",
+              " pm.expect(result.incompleteCourses.length > 0).to.eql(expected.hasIncomplete);",
+              " for (const course of result.incompleteCourses) {",
+              "  pm.expect(Object.keys(course).sort()).to.eql(['code', 'name', 'semester']);",
+              "  pm.expect(course.name).to.be.a('string');",
+              "  pm.expect(course.semester).to.be.within(1, 6);",
+              " }",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Eligible with 2 unresolved failed courses, one being retaken",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{student005}}/advising-details"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get('student005') || '')) throw new Error('student005 was not set. Run the collection from the first request, on a database seeded with npm run seed.');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const expected = JSON.parse(pm.collectionVariables.get('expectedFixtures'))['59-59005'];",
+              "const body = pm.response.json();",
+              "const data = body.data;",
+              "pm.test('Only the needed fields are returned', () => {",
+              " pm.expect(Object.keys(data).sort()).to.eql(['advisingReasons', 'allowance', 'bachelorEligibility', 'probation', 'probationNote', 'student', 'workflow']);",
+              " pm.expect(Object.keys(data.student).sort()).to.eql(['_id', 'currentSemester', 'fullName', 'gpa', 'major', 'studentId']);",
+              " for (const field of ['passwordHash', 'passwordChangedAt', 'email', 'accountStatus', 'assignedAdvisor', 'advisorHistory', 'academicStanding', 'completedHours']) {",
+              "  pm.expect(pm.response.text()).not.to.include(`\"${field}\"`);",
+              " }",
+              "});",
+              "pm.test('This is the right fixture, in semester 3 or above', () => {",
+              " pm.expect(data.student.studentId).to.eql('59-59005');",
+              " pm.expect(data.student.fullName).to.include('Req 59 fixture');",
+              " pm.expect(data.student.currentSemester).to.be.at.least(3);",
+              "});",
+              "pm.test('All advising reasons, as stored', () => pm.expect(data.advisingReasons).to.eql(expected.reasons));",
+              "pm.test('Probation comes from the GPA', () => {",
+              " pm.expect(data.probation).to.eql(expected.probation);",
+              " pm.expect(data.probationNote).to.eql(expected.probationNote);",
+              "});",
+              "pm.test('Credit-hour allowance', () => {",
+              " pm.expect(data.allowance.allowance).to.eql(expected.allowance);",
+              " pm.expect(data.allowance.standardAllowance).to.eql(expected.standardAllowance);",
+              " pm.expect(data.allowance.reduced).to.eql(expected.reduced);",
+              " pm.expect(data.allowance.increaseBlocked).to.eql(expected.reduced);",
+              " pm.expect(data.allowance.allowance).to.be.at.most(data.allowance.standardAllowance);",
+              " pm.expect(data.allowance.note).to.eql(expected.allowanceNote);",
+              "});",
+              "pm.test('Schedule status comes from the workflow service', () => pm.expect(data.workflow.status).to.eql(expected.workflowStatus));",
+              "pm.test('Bachelor eligibility', () => {",
+              " const result = data.bachelorEligibility;",
+              " pm.expect(result.status).to.eql(expected.eligibility);",
+              " pm.expect(result.failedCount).to.eql(expected.failedCount);",
+              " pm.expect(result.failedCourses).to.eql(expected.failedCourses);",
+              " pm.expect(result.englishNotPassed).to.eql(expected.englishNotPassed);",
+              " pm.expect(result.incompleteCourses.length > 0).to.eql(expected.hasIncomplete);",
+              " for (const course of result.incompleteCourses) {",
+              "  pm.expect(Object.keys(course).sort()).to.eql(['code', 'name', 'semester']);",
+              "  pm.expect(course.name).to.be.a('string');",
+              "  pm.expect(course.semester).to.be.within(1, 6);",
+              " }",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Not eligible: 3 failed courses",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{student006}}/advising-details"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get('student006') || '')) throw new Error('student006 was not set. Run the collection from the first request, on a database seeded with npm run seed.');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const expected = JSON.parse(pm.collectionVariables.get('expectedFixtures'))['59-59006'];",
+              "const body = pm.response.json();",
+              "const data = body.data;",
+              "pm.test('Only the needed fields are returned', () => {",
+              " pm.expect(Object.keys(data).sort()).to.eql(['advisingReasons', 'allowance', 'bachelorEligibility', 'probation', 'probationNote', 'student', 'workflow']);",
+              " pm.expect(Object.keys(data.student).sort()).to.eql(['_id', 'currentSemester', 'fullName', 'gpa', 'major', 'studentId']);",
+              " for (const field of ['passwordHash', 'passwordChangedAt', 'email', 'accountStatus', 'assignedAdvisor', 'advisorHistory', 'academicStanding', 'completedHours']) {",
+              "  pm.expect(pm.response.text()).not.to.include(`\"${field}\"`);",
+              " }",
+              "});",
+              "pm.test('This is the right fixture, in semester 3 or above', () => {",
+              " pm.expect(data.student.studentId).to.eql('59-59006');",
+              " pm.expect(data.student.fullName).to.include('Req 59 fixture');",
+              " pm.expect(data.student.currentSemester).to.be.at.least(3);",
+              "});",
+              "pm.test('All advising reasons, as stored', () => pm.expect(data.advisingReasons).to.eql(expected.reasons));",
+              "pm.test('Probation comes from the GPA', () => {",
+              " pm.expect(data.probation).to.eql(expected.probation);",
+              " pm.expect(data.probationNote).to.eql(expected.probationNote);",
+              "});",
+              "pm.test('Credit-hour allowance', () => {",
+              " pm.expect(data.allowance.allowance).to.eql(expected.allowance);",
+              " pm.expect(data.allowance.standardAllowance).to.eql(expected.standardAllowance);",
+              " pm.expect(data.allowance.reduced).to.eql(expected.reduced);",
+              " pm.expect(data.allowance.increaseBlocked).to.eql(expected.reduced);",
+              " pm.expect(data.allowance.allowance).to.be.at.most(data.allowance.standardAllowance);",
+              " pm.expect(data.allowance.note).to.eql(expected.allowanceNote);",
+              "});",
+              "pm.test('Schedule status comes from the workflow service', () => pm.expect(data.workflow.status).to.eql(expected.workflowStatus));",
+              "pm.test('Bachelor eligibility', () => {",
+              " const result = data.bachelorEligibility;",
+              " pm.expect(result.status).to.eql(expected.eligibility);",
+              " pm.expect(result.failedCount).to.eql(expected.failedCount);",
+              " pm.expect(result.failedCourses).to.eql(expected.failedCourses);",
+              " pm.expect(result.englishNotPassed).to.eql(expected.englishNotPassed);",
+              " pm.expect(result.incompleteCourses.length > 0).to.eql(expected.hasIncomplete);",
+              " for (const course of result.incompleteCourses) {",
+              "  pm.expect(Object.keys(course).sort()).to.eql(['code', 'name', 'semester']);",
+              "  pm.expect(course.name).to.be.a('string');",
+              "  pm.expect(course.semester).to.be.within(1, 6);",
+              " }",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Not eligible: RPW missing",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{student007}}/advising-details"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get('student007') || '')) throw new Error('student007 was not set. Run the collection from the first request, on a database seeded with npm run seed.');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const expected = JSON.parse(pm.collectionVariables.get('expectedFixtures'))['59-59007'];",
+              "const body = pm.response.json();",
+              "const data = body.data;",
+              "pm.test('Only the needed fields are returned', () => {",
+              " pm.expect(Object.keys(data).sort()).to.eql(['advisingReasons', 'allowance', 'bachelorEligibility', 'probation', 'probationNote', 'student', 'workflow']);",
+              " pm.expect(Object.keys(data.student).sort()).to.eql(['_id', 'currentSemester', 'fullName', 'gpa', 'major', 'studentId']);",
+              " for (const field of ['passwordHash', 'passwordChangedAt', 'email', 'accountStatus', 'assignedAdvisor', 'advisorHistory', 'academicStanding', 'completedHours']) {",
+              "  pm.expect(pm.response.text()).not.to.include(`\"${field}\"`);",
+              " }",
+              "});",
+              "pm.test('This is the right fixture, in semester 3 or above', () => {",
+              " pm.expect(data.student.studentId).to.eql('59-59007');",
+              " pm.expect(data.student.fullName).to.include('Req 59 fixture');",
+              " pm.expect(data.student.currentSemester).to.be.at.least(3);",
+              "});",
+              "pm.test('All advising reasons, as stored', () => pm.expect(data.advisingReasons).to.eql(expected.reasons));",
+              "pm.test('Probation comes from the GPA', () => {",
+              " pm.expect(data.probation).to.eql(expected.probation);",
+              " pm.expect(data.probationNote).to.eql(expected.probationNote);",
+              "});",
+              "pm.test('Credit-hour allowance', () => {",
+              " pm.expect(data.allowance.allowance).to.eql(expected.allowance);",
+              " pm.expect(data.allowance.standardAllowance).to.eql(expected.standardAllowance);",
+              " pm.expect(data.allowance.reduced).to.eql(expected.reduced);",
+              " pm.expect(data.allowance.increaseBlocked).to.eql(expected.reduced);",
+              " pm.expect(data.allowance.allowance).to.be.at.most(data.allowance.standardAllowance);",
+              " pm.expect(data.allowance.note).to.eql(expected.allowanceNote);",
+              "});",
+              "pm.test('Schedule status comes from the workflow service', () => pm.expect(data.workflow.status).to.eql(expected.workflowStatus));",
+              "pm.test('Bachelor eligibility', () => {",
+              " const result = data.bachelorEligibility;",
+              " pm.expect(result.status).to.eql(expected.eligibility);",
+              " pm.expect(result.failedCount).to.eql(expected.failedCount);",
+              " pm.expect(result.failedCourses).to.eql(expected.failedCourses);",
+              " pm.expect(result.englishNotPassed).to.eql(expected.englishNotPassed);",
+              " pm.expect(result.incompleteCourses.length > 0).to.eql(expected.hasIncomplete);",
+              " for (const course of result.incompleteCourses) {",
+              "  pm.expect(Object.keys(course).sort()).to.eql(['code', 'name', 'semester']);",
+              "  pm.expect(course.name).to.be.a('string');",
+              "  pm.expect(course.semester).to.be.within(1, 6);",
+              " }",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Failed then passed counts as resolved; a semester 7 attempt has no effect",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{student008}}/advising-details"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get('student008') || '')) throw new Error('student008 was not set. Run the collection from the first request, on a database seeded with npm run seed.');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const expected = JSON.parse(pm.collectionVariables.get('expectedFixtures'))['59-59008'];",
+              "const body = pm.response.json();",
+              "const data = body.data;",
+              "pm.test('Only the needed fields are returned', () => {",
+              " pm.expect(Object.keys(data).sort()).to.eql(['advisingReasons', 'allowance', 'bachelorEligibility', 'probation', 'probationNote', 'student', 'workflow']);",
+              " pm.expect(Object.keys(data.student).sort()).to.eql(['_id', 'currentSemester', 'fullName', 'gpa', 'major', 'studentId']);",
+              " for (const field of ['passwordHash', 'passwordChangedAt', 'email', 'accountStatus', 'assignedAdvisor', 'advisorHistory', 'academicStanding', 'completedHours']) {",
+              "  pm.expect(pm.response.text()).not.to.include(`\"${field}\"`);",
+              " }",
+              "});",
+              "pm.test('This is the right fixture, in semester 3 or above', () => {",
+              " pm.expect(data.student.studentId).to.eql('59-59008');",
+              " pm.expect(data.student.fullName).to.include('Req 59 fixture');",
+              " pm.expect(data.student.currentSemester).to.be.at.least(3);",
+              "});",
+              "pm.test('All advising reasons, as stored', () => pm.expect(data.advisingReasons).to.eql(expected.reasons));",
+              "pm.test('Probation comes from the GPA', () => {",
+              " pm.expect(data.probation).to.eql(expected.probation);",
+              " pm.expect(data.probationNote).to.eql(expected.probationNote);",
+              "});",
+              "pm.test('Credit-hour allowance', () => {",
+              " pm.expect(data.allowance.allowance).to.eql(expected.allowance);",
+              " pm.expect(data.allowance.standardAllowance).to.eql(expected.standardAllowance);",
+              " pm.expect(data.allowance.reduced).to.eql(expected.reduced);",
+              " pm.expect(data.allowance.increaseBlocked).to.eql(expected.reduced);",
+              " pm.expect(data.allowance.allowance).to.be.at.most(data.allowance.standardAllowance);",
+              " pm.expect(data.allowance.note).to.eql(expected.allowanceNote);",
+              "});",
+              "pm.test('Schedule status comes from the workflow service', () => pm.expect(data.workflow.status).to.eql(expected.workflowStatus));",
+              "pm.test('Bachelor eligibility', () => {",
+              " const result = data.bachelorEligibility;",
+              " pm.expect(result.status).to.eql(expected.eligibility);",
+              " pm.expect(result.failedCount).to.eql(expected.failedCount);",
+              " pm.expect(result.failedCourses).to.eql(expected.failedCourses);",
+              " pm.expect(result.englishNotPassed).to.eql(expected.englishNotPassed);",
+              " pm.expect(result.incompleteCourses.length > 0).to.eql(expected.hasIncomplete);",
+              " for (const course of result.incompleteCourses) {",
+              "  pm.expect(Object.keys(course).sort()).to.eql(['code', 'name', 'semester']);",
+              "  pm.expect(course.name).to.be.a('string');",
+              "  pm.expect(course.semester).to.be.within(1, 6);",
+              " }",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Several advising reasons, all returned",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{student009}}/advising-details"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get('student009') || '')) throw new Error('student009 was not set. Run the collection from the first request, on a database seeded with npm run seed.');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const expected = JSON.parse(pm.collectionVariables.get('expectedFixtures'))['59-59009'];",
+              "const body = pm.response.json();",
+              "const data = body.data;",
+              "pm.test('Only the needed fields are returned', () => {",
+              " pm.expect(Object.keys(data).sort()).to.eql(['advisingReasons', 'allowance', 'bachelorEligibility', 'probation', 'probationNote', 'student', 'workflow']);",
+              " pm.expect(Object.keys(data.student).sort()).to.eql(['_id', 'currentSemester', 'fullName', 'gpa', 'major', 'studentId']);",
+              " for (const field of ['passwordHash', 'passwordChangedAt', 'email', 'accountStatus', 'assignedAdvisor', 'advisorHistory', 'academicStanding', 'completedHours']) {",
+              "  pm.expect(pm.response.text()).not.to.include(`\"${field}\"`);",
+              " }",
+              "});",
+              "pm.test('This is the right fixture, in semester 3 or above', () => {",
+              " pm.expect(data.student.studentId).to.eql('59-59009');",
+              " pm.expect(data.student.fullName).to.include('Req 59 fixture');",
+              " pm.expect(data.student.currentSemester).to.be.at.least(3);",
+              "});",
+              "pm.test('All advising reasons, as stored', () => pm.expect(data.advisingReasons).to.eql(expected.reasons));",
+              "pm.test('Probation comes from the GPA', () => {",
+              " pm.expect(data.probation).to.eql(expected.probation);",
+              " pm.expect(data.probationNote).to.eql(expected.probationNote);",
+              "});",
+              "pm.test('Credit-hour allowance', () => {",
+              " pm.expect(data.allowance.allowance).to.eql(expected.allowance);",
+              " pm.expect(data.allowance.standardAllowance).to.eql(expected.standardAllowance);",
+              " pm.expect(data.allowance.reduced).to.eql(expected.reduced);",
+              " pm.expect(data.allowance.increaseBlocked).to.eql(expected.reduced);",
+              " pm.expect(data.allowance.allowance).to.be.at.most(data.allowance.standardAllowance);",
+              " pm.expect(data.allowance.note).to.eql(expected.allowanceNote);",
+              "});",
+              "pm.test('Schedule status comes from the workflow service', () => pm.expect(data.workflow.status).to.eql(expected.workflowStatus));",
+              "pm.test('Bachelor eligibility', () => {",
+              " const result = data.bachelorEligibility;",
+              " pm.expect(result.status).to.eql(expected.eligibility);",
+              " pm.expect(result.failedCount).to.eql(expected.failedCount);",
+              " pm.expect(result.failedCourses).to.eql(expected.failedCourses);",
+              " pm.expect(result.englishNotPassed).to.eql(expected.englishNotPassed);",
+              " pm.expect(result.incompleteCourses.length > 0).to.eql(expected.hasIncomplete);",
+              " for (const course of result.incompleteCourses) {",
+              "  pm.expect(Object.keys(course).sort()).to.eql(['code', 'name', 'semester']);",
+              "  pm.expect(course.name).to.be.a('string');",
+              "  pm.expect(course.semester).to.be.within(1, 6);",
+              " }",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Undeclared major: cannot be determined",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{student010}}/advising-details"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get('student010') || '')) throw new Error('student010 was not set. Run the collection from the first request, on a database seeded with npm run seed.');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const expected = JSON.parse(pm.collectionVariables.get('expectedFixtures'))['59-59010'];",
+              "const body = pm.response.json();",
+              "const data = body.data;",
+              "pm.test('Only the needed fields are returned', () => {",
+              " pm.expect(Object.keys(data).sort()).to.eql(['advisingReasons', 'allowance', 'bachelorEligibility', 'probation', 'probationNote', 'student', 'workflow']);",
+              " pm.expect(Object.keys(data.student).sort()).to.eql(['_id', 'currentSemester', 'fullName', 'gpa', 'major', 'studentId']);",
+              " for (const field of ['passwordHash', 'passwordChangedAt', 'email', 'accountStatus', 'assignedAdvisor', 'advisorHistory', 'academicStanding', 'completedHours']) {",
+              "  pm.expect(pm.response.text()).not.to.include(`\"${field}\"`);",
+              " }",
+              "});",
+              "pm.test('This is the right fixture, in semester 3 or above', () => {",
+              " pm.expect(data.student.studentId).to.eql('59-59010');",
+              " pm.expect(data.student.fullName).to.include('Req 59 fixture');",
+              " pm.expect(data.student.currentSemester).to.be.at.least(3);",
+              "});",
+              "pm.test('All advising reasons, as stored', () => pm.expect(data.advisingReasons).to.eql(expected.reasons));",
+              "pm.test('Probation comes from the GPA', () => {",
+              " pm.expect(data.probation).to.eql(expected.probation);",
+              " pm.expect(data.probationNote).to.eql(expected.probationNote);",
+              "});",
+              "pm.test('Credit-hour allowance', () => {",
+              " pm.expect(data.allowance.allowance).to.eql(expected.allowance);",
+              " pm.expect(data.allowance.standardAllowance).to.eql(expected.standardAllowance);",
+              " pm.expect(data.allowance.reduced).to.eql(expected.reduced);",
+              " pm.expect(data.allowance.increaseBlocked).to.eql(expected.reduced);",
+              " pm.expect(data.allowance.allowance).to.be.at.most(data.allowance.standardAllowance);",
+              " pm.expect(data.allowance.note).to.eql(expected.allowanceNote);",
+              "});",
+              "pm.test('Schedule status comes from the workflow service', () => pm.expect(data.workflow.status).to.eql(expected.workflowStatus));",
+              "pm.test('Bachelor eligibility', () => {",
+              " const result = data.bachelorEligibility;",
+              " pm.expect(result.status).to.eql(expected.eligibility);",
+              " pm.expect(result.failedCount).to.eql(expected.failedCount);",
+              " pm.expect(result.failedCourses).to.eql(expected.failedCourses);",
+              " pm.expect(result.englishNotPassed).to.eql(expected.englishNotPassed);",
+              " pm.expect(result.incompleteCourses.length > 0).to.eql(expected.hasIncomplete);",
+              " for (const course of result.incompleteCourses) {",
+              "  pm.expect(Object.keys(course).sort()).to.eql(['code', 'name', 'semester']);",
+              "  pm.expect(course.name).to.be.a('string');",
+              "  pm.expect(course.semester).to.be.within(1, 6);",
+              " }",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "No GPA, semester 5: probation unknown, standard allowance with a note",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{student011}}/advising-details"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get('student011') || '')) throw new Error('student011 was not set. Run the collection from the first request, on a database seeded with npm run seed.');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const expected = JSON.parse(pm.collectionVariables.get('expectedFixtures'))['59-59011'];",
+              "const body = pm.response.json();",
+              "const data = body.data;",
+              "pm.test('Only the needed fields are returned', () => {",
+              " pm.expect(Object.keys(data).sort()).to.eql(['advisingReasons', 'allowance', 'bachelorEligibility', 'probation', 'probationNote', 'student', 'workflow']);",
+              " pm.expect(Object.keys(data.student).sort()).to.eql(['_id', 'currentSemester', 'fullName', 'gpa', 'major', 'studentId']);",
+              " for (const field of ['passwordHash', 'passwordChangedAt', 'email', 'accountStatus', 'assignedAdvisor', 'advisorHistory', 'academicStanding', 'completedHours']) {",
+              "  pm.expect(pm.response.text()).not.to.include(`\"${field}\"`);",
+              " }",
+              "});",
+              "pm.test('This is the right fixture, in semester 3 or above', () => {",
+              " pm.expect(data.student.studentId).to.eql('59-59011');",
+              " pm.expect(data.student.fullName).to.include('Req 59 fixture');",
+              " pm.expect(data.student.currentSemester).to.be.at.least(3);",
+              "});",
+              "pm.test('All advising reasons, as stored', () => pm.expect(data.advisingReasons).to.eql(expected.reasons));",
+              "pm.test('Probation comes from the GPA', () => {",
+              " pm.expect(data.probation).to.eql(expected.probation);",
+              " pm.expect(data.probationNote).to.eql(expected.probationNote);",
+              "});",
+              "pm.test('Credit-hour allowance', () => {",
+              " pm.expect(data.allowance.allowance).to.eql(expected.allowance);",
+              " pm.expect(data.allowance.standardAllowance).to.eql(expected.standardAllowance);",
+              " pm.expect(data.allowance.reduced).to.eql(expected.reduced);",
+              " pm.expect(data.allowance.increaseBlocked).to.eql(expected.reduced);",
+              " pm.expect(data.allowance.allowance).to.be.at.most(data.allowance.standardAllowance);",
+              " pm.expect(data.allowance.note).to.eql(expected.allowanceNote);",
+              "});",
+              "pm.test('Schedule status comes from the workflow service', () => pm.expect(data.workflow.status).to.eql(expected.workflowStatus));",
+              "pm.test('Bachelor eligibility', () => {",
+              " const result = data.bachelorEligibility;",
+              " pm.expect(result.status).to.eql(expected.eligibility);",
+              " pm.expect(result.failedCount).to.eql(expected.failedCount);",
+              " pm.expect(result.failedCourses).to.eql(expected.failedCourses);",
+              " pm.expect(result.englishNotPassed).to.eql(expected.englishNotPassed);",
+              " pm.expect(result.incompleteCourses.length > 0).to.eql(expected.hasIncomplete);",
+              " for (const course of result.incompleteCourses) {",
+              "  pm.expect(Object.keys(course).sort()).to.eql(['code', 'name', 'semester']);",
+              "  pm.expect(course.name).to.be.a('string');",
+              "  pm.expect(course.semester).to.be.within(1, 6);",
+              " }",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Seeded student: read the status from advising details",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{seededStudentId}}/advising-details"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get('seededStudentId') || '')) throw new Error('seededStudentId was not set. Run the collection from the first request, on a database seeded with npm run seed.');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('detailsWorkflow', JSON.stringify(pm.response.json().data.workflow));",
+              "pm.test('A status is returned', () => pm.expect(pm.response.json().data.workflow.status).to.be.a('string'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Seeded student: the directory shows the same status",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{seededStudentId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const workflow = JSON.parse(pm.collectionVariables.get('detailsWorkflow'));",
+              "const student = pm.response.json().data;",
+              "pm.test('Both endpoints agree, as both use getWorkflowStatus', () => {",
+              " pm.expect(workflow.status).to.eql(student.status);",
+              " pm.expect(workflow.blockingStep).to.eql(student.blockingStep);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Advisor cannot set the status with PATCH",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"status\":\"processed\"}"
+        },
+        "url": "{{baseUrl}}/students/{{student001}}/advising-details"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+              "const body = pm.response.json();",
+              "pm.test('Standard error shape with no data', () => {",
+              " pm.expect(body.success).to.eql(false);",
+              " pm.expect(body.message).to.be.a('string');",
+              " pm.expect(body).not.to.have.property('data');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Advisor cannot set the status with POST",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"status\":\"processed\"}"
+        },
+        "url": "{{baseUrl}}/students/{{student001}}/advising-details"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+              "const body = pm.response.json();",
+              "pm.test('Standard error shape with no data', () => {",
+              " pm.expect(body.success).to.eql(false);",
+              " pm.expect(body.message).to.be.a('string');",
+              " pm.expect(body).not.to.have.property('data');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Advisor cannot set the status with PUT",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"status\":\"processed\"}"
+        },
+        "url": "{{baseUrl}}/students/{{student001}}/advising-details"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+              "const body = pm.response.json();",
+              "pm.test('Standard error shape with no data', () => {",
+              " pm.expect(body.success).to.eql(false);",
+              " pm.expect(body.message).to.be.a('string');",
+              " pm.expect(body).not.to.have.property('data');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Advisor cannot delete with DELETE",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{student001}}/advising-details"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+              "const body = pm.response.json();",
+              "pm.test('Standard error shape with no data', () => {",
+              " pm.expect(body.success).to.eql(false);",
+              " pm.expect(body.message).to.be.a('string');",
+              " pm.expect(body).not.to.have.property('data');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "The status is still unchanged",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{student001}}/advising-details?status=processed"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Still notStarted, and the query is ignored', () => pm.expect(pm.response.json().data.workflow.status).to.eql('notStarted'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Malformed ID",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/not-an-id/advising-details"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "const body = pm.response.json();",
+              "pm.test('Standard error shape with no data', () => {",
+              " pm.expect(body.success).to.eql(false);",
+              " pm.expect(body.message).to.be.a('string');",
+              " pm.expect(body).not.to.have.property('data');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unknown student",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/000000000000000000000000/advising-details"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+              "const body = pm.response.json();",
+              "pm.test('Standard error shape with no data', () => {",
+              " pm.expect(body.success).to.eql(false);",
+              " pm.expect(body.message).to.be.a('string');",
+              " pm.expect(body).not.to.have.property('data');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Normal student target",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{normalStudentId}}/advising-details"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get('normalStudentId') || '')) throw new Error('normalStudentId was not set. Run the collection from the first request, on a database seeded with npm run seed.');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+              "const body = pm.response.json();",
+              "pm.test('Standard error shape with no data', () => {",
+              " pm.expect(body.success).to.eql(false);",
+              " pm.expect(body.message).to.be.a('string');",
+              " pm.expect(body).not.to.have.property('data');",
+              "});",
+              "pm.test('Clear message', () => pm.expect(body.message).to.eql('Advising student not found'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Staff member target",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{advisorId}}/advising-details"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+              "const body = pm.response.json();",
+              "pm.test('Standard error shape with no data', () => {",
+              " pm.expect(body.success).to.eql(false);",
+              " pm.expect(body.message).to.be.a('string');",
+              " pm.expect(body).not.to.have.property('data');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as coordinator (development only)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/coordinator"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Coordinator gets 200",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{student001}}/advising-details"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as administrator (development only)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/administrator"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Administrator gets 200",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{student001}}/advising-details"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Administrator still cannot read another advising tab",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{student001}}/mandatory-course-candidates"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "const body = pm.response.json();",
+              "pm.test('Standard error shape with no data', () => {",
+              " pm.expect(body.success).to.eql(false);",
+              " pm.expect(body.message).to.be.a('string');",
+              " pm.expect(body).not.to.have.property('data');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as normalStudent (development only)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/normalStudent"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Normal student gets 403",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{student001}}/advising-details"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "const body = pm.response.json();",
+              "pm.test('Standard error shape with no data', () => {",
+              " pm.expect(body.success).to.eql(false);",
+              " pm.expect(body.message).to.be.a('string');",
+              " pm.expect(body).not.to.have.property('data');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Role is checked before the ID",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/not-an-id/advising-details"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "const body = pm.response.json();",
+              "pm.test('Standard error shape with no data', () => {",
+              " pm.expect(body.success).to.eql(false);",
+              " pm.expect(body.message).to.be.a('string');",
+              " pm.expect(body).not.to.have.property('data');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as advisingStudent (development only)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/advisingStudent"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('advisingStudentId', pm.response.json().data._id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Advising student gets 403 for another student",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{student001}}/advising-details"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "const body = pm.response.json();",
+              "pm.test('Standard error shape with no data', () => {",
+              " pm.expect(body.success).to.eql(false);",
+              " pm.expect(body.message).to.be.a('string');",
+              " pm.expect(body).not.to.have.property('data');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Advising student gets 403 for their own record",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{advisingStudentId}}/advising-details"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "const body = pm.response.json();",
+              "pm.test('Standard error shape with no data', () => {",
+              " pm.expect(body.success).to.eql(false);",
+              " pm.expect(body.message).to.be.a('string');",
+              " pm.expect(body).not.to.have.property('data');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log out",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/auth/logout"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "No cookie gets 401",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{student001}}/advising-details"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+              "const body = pm.response.json();",
+              "pm.test('Standard error shape with no data', () => {",
+              " pm.expect(body.success).to.eql(false);",
+              " pm.expect(body.message).to.be.a('string');",
+              " pm.expect(body).not.to.have.property('data');",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

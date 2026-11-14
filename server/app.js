@@ -7,16 +7,27 @@ import advisorsRoutes from './routes/advisors.routes.js'
 import authRoutes from './routes/auth.routes.js'
 import catalogueRoutes from './routes/catalogue.routes.js'
 import devRoutes from './routes/dev.routes.js'
+import extraHoursPaymentsRoutes from './routes/extra-hours-payments.routes.js'
 import notificationsRoutes from './routes/notifications.routes.js'
+import mySlotChangeRequestsRoutes from './routes/my-slot-change-requests.routes.js'
+import slotChangeRequestsRoutes from './routes/slot-change-requests.routes.js'
+import pendingWorkRoutes from './routes/pending-work.routes.js'
+import activityHistoryRoutes from './routes/activity-history.routes.js'
 import offeringsRoutes from './routes/offerings.routes.js'
 import profileRoutes from './routes/profile.routes.js'
 import schedulesRoutes from './routes/schedules.routes.js'
+import scheduleBuilderRoutes from './routes/schedule-builder.routes.js'
+import slotChangeReviewRoutes from './routes/slot-change-review.routes.js'
+import slotAssignmentRoutes from './routes/slot-assignment.routes.js'
+import swapRequestsRoutes from './routes/swap-requests.routes.js'
 import electivesRoutes from './routes/electives.routes.js'
 import studentSelfRoutes from './routes/student-self.routes.js'
 import studentWorkspaceRoutes from './routes/student-workspace.routes.js'
 import studentsRoutes from './routes/students.routes.js'
 import templatesRoutes from './routes/templates.routes.js'
 import termsRoutes from './routes/terms.routes.js'
+import graduationPlansRoutes from './routes/graduation-plans.routes.js'
+import exitExamsRoutes from './routes/exit-exams.routes.js'
 import respond from './utils/respond.js'
 
 const app = express()
@@ -31,9 +42,15 @@ app.get('/api/health', (_req, res) => {
   respond.success(res, { data: { status: 'ok' }, message: 'Server is running' })
 })
 
+app.use('/api/graduation-plans', graduationPlansRoutes)
+app.use('/api/exit-exams', exitExamsRoutes)
 app.use('/api/auth', authRoutes)
 app.use('/api/profile', profileRoutes)
 app.use('/api/notifications', notificationsRoutes)
+app.use('/api/my-slot-change-requests', mySlotChangeRequestsRoutes)
+app.use('/api/slot-change-requests', slotChangeRequestsRoutes)
+app.use('/api/pending-work', pendingWorkRoutes)
+app.use('/api/activity-history', activityHistoryRoutes)
 app.use('/api/students', studentsRoutes)
 app.use('/api/students', studentWorkspaceRoutes)
 app.use('/api/advisors', advisorsRoutes)
@@ -43,7 +60,12 @@ app.use('/api/courses', catalogueRoutes)
 app.use('/api/course-offerings', offeringsRoutes)
 app.use('/api/schedule-templates', templatesRoutes)
 app.use('/api/schedules', schedulesRoutes)
+app.use('/api/schedule-builder', scheduleBuilderRoutes)
+app.use('/api/swap-requests', swapRequestsRoutes)
+app.use('/api/slot-assignments', slotAssignmentRoutes)
+app.use('/api/slot-change-requests', slotChangeReviewRoutes)
 app.use('/api/electives', electivesRoutes)
+app.use('/api/extra-hours-payments', extraHoursPaymentsRoutes)
 
 if (env.isDevelopment) {
   app.use('/api/dev', devRoutes)

@@ -20,14 +20,20 @@ import {
   Wallet,
 } from 'lucide-react'
 import { ELECTIVE_SEMESTERS, ROLES } from '@/constants'
+import GraduationPlansPage from '@/pages/graduation-plans/GraduationPlansPage'
+import ExitExamsPage from '@/pages/exit-exams/ExitExamsPage'
 import AdvisorsPage from '@/pages/advisors/AdvisorsPage'
 import CataloguePage from '@/pages/catalogue/CataloguePage'
 import ElectivesPage from '@/pages/electives/ElectivesPage'
 import NotificationsPage from '@/pages/notifications/NotificationsPage'
 import OfferingDetailsPage from '@/pages/offerings/OfferingDetailsPage'
 import OfferingsPage from '@/pages/offerings/OfferingsPage'
+import PaymentsPage from '@/pages/extra-hours-payments/PaymentsPage'
 import ProfilePage from '@/pages/profile/ProfilePage'
+import ScheduleBuilderPage from '@/pages/schedule-builder/ScheduleBuilderPage'
+import ScheduleBuilderStudentsPage from '@/pages/schedule-builder/ScheduleBuilderStudentsPage'
 import MySchedulePage from '@/pages/schedules/MySchedulePage'
+import MySlotChangeRequestsPage from '@/pages/my-slot-change-requests/MySlotChangeRequestsPage'
 import ScheduleSwapPage from '@/pages/schedules/ScheduleSwapPage'
 import PreferencesPage from '@/pages/student-self/PreferencesPage'
 import WalletPage from '@/pages/student-self/WalletPage'
@@ -35,7 +41,12 @@ import AcademicRecordPage from '@/pages/student-workspace/AcademicRecordPage'
 import StudentWorkspacePage from '@/pages/student-workspace/StudentWorkspacePage'
 import AdvisingStudentsPage from '@/pages/students/AdvisingStudentsPage'
 import StudentsPage from '@/pages/students/StudentsPage'
+import SlotChangeRequestsPage from '@/pages/slot-change-requests/SlotChangeRequestsPage'
+import PendingWorkPage from '@/pages/pending-work/PendingWorkPage'
+import ActivityHistoryPage from '@/pages/activity-history/ActivityHistoryPage'
 import ScheduleTemplatesPage from '@/pages/templates/ScheduleTemplatesPage'
+import SlotChangeReviewPage from '@/pages/slot-change-review/SlotChangeReviewPage'
+import SlotAssignmentPage from '@/pages/slot-assignment/SlotAssignmentPage'
 import TermsPage from '@/pages/terms/TermsPage'
 
 const { NORMAL_STUDENT, ADVISING_STUDENT, ADVISOR, COORDINATOR, ADMINISTRATOR } = ROLES
@@ -61,6 +72,13 @@ export const PAGES = [
     icon: Repeat,
     roles: [NORMAL_STUDENT],
     element: ScheduleSwapPage,
+  },
+  {
+    path: '/my-slot-change-requests',
+    title: 'My slot-change requests',
+    icon: Repeat,
+    roles: [ADVISING_STUDENT],
+    element: MySlotChangeRequestsPage,
   },
   {
     path: '/electives',
@@ -92,13 +110,19 @@ export const PAGES = [
     roles: [ADVISING_STUDENT],
     element: WalletPage,
   },
-  { path: '/payments', title: 'Payments', icon: Receipt, roles: [ADVISING_STUDENT], sprint: 2 },
+  {
+    path: '/payments',
+    title: 'Payments',
+    icon: Receipt,
+    roles: [ADVISING_STUDENT],
+    element: PaymentsPage,
+  },
   {
     path: '/graduation-plan',
     title: 'Graduation plan',
     icon: GraduationCap,
     roles: [ADVISING_STUDENT],
-    sprint: 2,
+    element: GraduationPlansPage,
   },
 
   // Staff
@@ -118,11 +142,32 @@ export const PAGES = [
   },
   { path: '/students', title: 'Students', icon: Users, roles: STAFF, element: StudentsPage },
   {
+    path: '/schedule-builder',
+    title: 'Schedule builder',
+    icon: CalendarDays,
+    roles: [ADVISOR, COORDINATOR],
+    element: ScheduleBuilderStudentsPage,
+  },
+  {
+    path: '/students/:id/schedule-builder',
+    title: 'Schedule builder',
+    roles: [ADVISOR, COORDINATOR],
+    nav: false,
+    element: ScheduleBuilderPage,
+  },
+  {
     path: '/students/:id',
     title: 'Student Workspace',
     roles: [ADVISOR, ...STAFF],
     nav: false,
     element: StudentWorkspacePage,
+  },
+  {
+    path: '/students/:id/slot-assignment',
+    title: 'Slot assignment',
+    roles: [ADVISOR, COORDINATOR],
+    nav: false,
+    element: SlotAssignmentPage,
   },
   {
     path: '/advisors',
@@ -142,16 +187,29 @@ export const PAGES = [
     path: '/slot-change-requests',
     title: 'Slot-change requests',
     icon: Repeat,
-    roles: [ADVISOR],
-    sprint: 2,
+    roles: [ADVISOR, COORDINATOR],
+    element: SlotChangeRequestsPage,
   },
-  { path: '/requests', title: 'Requests', icon: ListChecks, roles: [COORDINATOR], sprint: 2 },
+  {
+    path: '/slot-change-requests/:id',
+    title: 'Slot-change request',
+    roles: [ADVISOR, COORDINATOR],
+    nav: false,
+    element: SlotChangeReviewPage,
+  },
+  {
+    path: '/requests',
+    title: 'Requests',
+    icon: ListChecks,
+    roles: [COORDINATOR],
+    element: PendingWorkPage,
+  },
   {
     path: '/graduation-plans',
     title: 'Graduation plans',
     icon: GraduationCap,
-    roles: [ADVISOR],
-    sprint: 2,
+    roles: [ADVISOR, COORDINATOR],
+    element: GraduationPlansPage,
   },
   {
     path: '/extra-hours-requests',
@@ -195,7 +253,35 @@ export const PAGES = [
     roles: STAFF,
     sprint: 2,
   },
-  { path: '/activity-history', title: 'Activity history', icon: History, roles: STAFF, sprint: 2 },
+  {
+    path: '/activity-history',
+    title: 'Activity history',
+    icon: History,
+    roles: [COORDINATOR, ADMINISTRATOR],
+    element: ActivityHistoryPage,
+  },
+
+  {
+    path: '/graduation-plans/:id',
+    title: 'Graduation plan',
+    roles: [ADVISOR, COORDINATOR],
+    nav: false,
+    element: GraduationPlansPage,
+  },
+  {
+    path: '/graduation-plan/:id',
+    title: 'Accepted graduation plan',
+    roles: [ADVISING_STUDENT],
+    nav: false,
+    element: GraduationPlansPage,
+  },
+  {
+    path: '/exit-exams',
+    title: 'Exit-exam requests',
+    icon: GraduationCap,
+    roles: [ADVISOR, COORDINATOR, ADVISING_STUDENT],
+    element: ExitExamsPage,
+  },
 
   // Everyone
   {

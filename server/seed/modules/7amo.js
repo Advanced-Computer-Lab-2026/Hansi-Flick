@@ -5,4 +5,8 @@
 // electives CSEN 912-916 and DMET 911-914 (no offering, record or prerequisite
 // uses them). The old DEMO 101/201 courses were removed: they showed up as
 // remaining courses for students and in the evaluation database.
-export default async function seed() {}
+import seedGraduationPlans from './graduation-plans.js'
+
+export default async function seed(base) {
+  await seedGraduationPlans(base)
+}

@@ -31,9 +31,13 @@ const graduationPlanSchema = new mongoose.Schema(
     placements: { type: [placementSchema], default: [] },
     // The approved exit exam that replaces the single failed course (reqs 103, 107).
     exitExamRequest: { type: ObjectId, ref: 'ExitExamRequest' },
+    title: { type: String, trim: true, maxlength: 160, default: 'Graduation plan' },
+    notes: { type: String, trim: true, maxlength: 4000, default: '' },
+    terms: [{ type: ObjectId, ref: 'Term' }],
+    acceptedAt: Date,
     submittedAt: Date,
   },
-  schemaOptions(),
+  { ...schemaOptions(), optimisticConcurrency: true },
 )
 graduationPlanSchema.plugin(requestPlugin)
 

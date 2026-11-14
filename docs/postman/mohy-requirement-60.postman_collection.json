@@ -1,0 +1,1640 @@
+{
+  "info": {
+    "name": "Mohy — Requirement 60 bachelor project",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Checks GET, POST and DELETE /api/students/:id/bachelor-project. It CHANGES data, so run it once, in order, with Postman cookies enabled, on a development server (NODE_ENV=development) whose database was just filled with npm run seed (re-seed before running it again). IDs are discovered from the Req 60 fixtures (student IDs 60-60001 to 60-60009) and the catalogue, so nothing has to be set by hand. The last requests log out."
+  },
+  "item": [
+    {
+      "name": "Log in as advisor (development only)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/advisor"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Find the Req 60 fixtures",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/advising"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const students = pm.response.json().data;",
+              "const fixtures = {\"60-60001\": \"eligible\", \"60-60002\": \"oneFailed\", \"60-60003\": \"twoFailed\", \"60-60004\": \"threeFailed\", \"60-60005\": \"noRpw\", \"60-60006\": \"englishMissing\", \"60-60007\": \"probation\", \"60-60008\": \"processed\", \"60-60009\": \"noDraft\"};",
+              "pm.test('Every Req 60 fixture exists. If not, run npm run seed', () => {",
+              " for (const id of Object.keys(fixtures)) pm.expect(students.map((s) => s.studentId)).to.include(id);",
+              "});",
+              "for (const [id, name] of Object.entries(fixtures)) pm.collectionVariables.set(name, students.find((s) => s.studentId === id)._id);",
+              "pm.collectionVariables.set('advisingStudentId', students.find((s) => !s.studentId.startsWith('60-'))._id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as administrator (development only)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/administrator"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Find course IDs (catalogue is administrator-only)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const courses = pm.response.json().data;",
+              "const wanted = {\"CSEN 701\": \"core1\", \"CSEN 702\": \"core2\", \"CSEN 901\": \"core3\", \"CSEN 703\": \"core4\", \"HUMA 1001\": \"projectManagement\", \"SEM 1001\": \"seminar\", \"DE 404\": \"german4\", \"MNGT 601\": \"management\", \"CSEN 102\": \"completed\", \"DMET 702\": \"otherMajor\"};",
+              "for (const [code, name] of Object.entries(wanted)) {",
+              " const course = courses.find((entry) => entry.code === code);",
+              " pm.test(`${code} exists`, () => pm.expect(course).to.be.an('object'));",
+              " pm.collectionVariables.set(name, course._id);",
+              "}",
+              "const elective = courses.find((entry) => entry.courseType === 'elective');",
+              "pm.test('An elective exists', () => pm.expect(elective).to.be.an('object'));",
+              "pm.collectionVariables.set('elective', elective._id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Administrator gets 403 (GET)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{eligible}}/bachelor-project"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get('eligible') || '')) throw new Error('eligible was not set. Run the collection from the first request, on a database freshly seeded with npm run seed.');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Administrator gets 403 (POST)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{eligible}}/bachelor-project",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"season\": \"winter\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get('eligible') || '')) throw new Error('eligible was not set. Run the collection from the first request, on a database freshly seeded with npm run seed.');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Administrator gets 403 (DELETE)",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{eligible}}/bachelor-project"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get('eligible') || '')) throw new Error('eligible was not set. Run the collection from the first request, on a database freshly seeded with npm run seed.');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as advisor (development only)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/advisor"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Eligible student: state, limits and course picker",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{eligible}}/bachelor-project"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get('eligible') || '')) throw new Error('eligible was not set. Run the collection from the first request, on a database freshly seeded with npm run seed.');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('No sensitive fields', () => {",
+              " for (const field of ['passwordHash', 'passwordChangedAt', 'email', 'accountStatus', 'advisorHistory', 'history', 'responseNote']) {",
+              "  pm.expect(pm.response.text()).not.to.include(`\"${field}\"`);",
+              " }",
+              "});",
+              "const state = pm.response.json().data;",
+              "pm.test('Eligible, draft schedule, can edit', () => {",
+              " pm.expect(state.eligibility.status).to.eql('eligible');",
+              " pm.expect(state.schedule.status).to.eql('draft');",
+              " pm.expect(state.canEdit).to.eql(true);",
+              " pm.expect(state.bachelorProject).to.eql(null);",
+              "});",
+              "pm.test('Limits: 4 total, 2 core, 2 humanities; Winter or Spring', () => {",
+              " pm.expect(state.limits).to.eql({ total: 4, core: 2, huma: 2 });",
+              " pm.expect(state.seasons).to.eql(['winter', 'spring']);",
+              "});",
+              "pm.test('Picker: only core and humanities, nothing completed', () => {",
+              " for (const course of state.availableCourses) pm.expect(['core', 'huma']).to.include(course.courseType);",
+              " pm.expect(state.availableCourses.map((c) => c.code)).not.to.include('CSEN 102');",
+              " pm.expect(state.availableCourses.map((c) => c.code)).to.include.members(['HUMA 1001', 'SEM 1001', 'CSEN 701']);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Two failed courses: still eligible, failed courses are repeats",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{twoFailed}}/bachelor-project"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get('twoFailed') || '')) throw new Error('twoFailed was not set. Run the collection from the first request, on a database freshly seeded with npm run seed.');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const state = pm.response.json().data;",
+              "pm.test('Eligible with 2 failed', () => { pm.expect(state.eligibility.status).to.eql('eligible'); pm.expect(state.eligibility.failedCount).to.eql(2); });",
+              "pm.test('DE 404 and MNGT 601 are repeats', () => {",
+              " const repeats = state.availableCourses.filter((c) => c.isRepeat).map((c) => c.code).sort();",
+              " pm.expect(repeats).to.eql(['DE 404', 'MNGT 601']);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Three failed: not eligible, cannot edit",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{threeFailed}}/bachelor-project"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const state = pm.response.json().data;",
+              "pm.test('Not eligible with a reason', () => { pm.expect(state.eligibility.status).to.eql('notEligible'); pm.expect(state.canEdit).to.eql(false); pm.expect(state.blockedReason).to.match(/not eligible/); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Season summer is rejected",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{eligible}}/bachelor-project",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"season\": \"summer\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Season field error', () => pm.expect(pm.response.json().errors[0].field).to.eql('season'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Season empty is rejected",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{eligible}}/bachelor-project",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"season\": \"\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Season field error', () => pm.expect(pm.response.json().errors[0].field).to.eql('season'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Season missing is rejected",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{eligible}}/bachelor-project",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Season field error', () => pm.expect(pm.response.json().errors[0].field).to.eql('season'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Season capitalised Winter is rejected",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{eligible}}/bachelor-project",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"season\": \"Winter\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Season field error', () => pm.expect(pm.response.json().errors[0].field).to.eql('season'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Season invalid value is rejected",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{eligible}}/bachelor-project",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"season\": \"autumn\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Season field error', () => pm.expect(pm.response.json().errors[0].field).to.eql('season'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3rd core is rejected",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{eligible}}/bachelor-project",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"season\": \"winter\",\n  \"courses\": [\n    \"{{core1}}\",\n    \"{{core2}}\",\n    \"{{core3}}\"\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Message explains why', () => pm.expect(pm.response.json().message).to.match(/At most 2 core/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3rd humanities is rejected",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{twoFailed}}/bachelor-project",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"season\": \"winter\",\n  \"courses\": [\n    \"{{german4}}\",\n    \"{{management}}\",\n    \"{{seminar}}\"\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Message explains why', () => pm.expect(pm.response.json().message).to.match(/At most 2 humanities/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5th course (3 core + 2 huma) is rejected",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{eligible}}/bachelor-project",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"season\": \"winter\",\n  \"courses\": [\n    \"{{core1}}\",\n    \"{{core2}}\",\n    \"{{core3}}\",\n    \"{{projectManagement}}\",\n    \"{{seminar}}\"\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Message explains why', () => pm.expect(pm.response.json().message).to.match(/At most 4 courses/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5th course (2 core + 3 huma) is rejected",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{twoFailed}}/bachelor-project",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"season\": \"winter\",\n  \"courses\": [\n    \"{{core1}}\",\n    \"{{core2}}\",\n    \"{{german4}}\",\n    \"{{projectManagement}}\",\n    \"{{seminar}}\"\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Message explains why', () => pm.expect(pm.response.json().message).to.match(/At most 4 courses/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "An elective is rejected",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{eligible}}/bachelor-project",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"season\": \"winter\",\n  \"courses\": [\n    \"{{elective}}\"\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Message explains why', () => pm.expect(pm.response.json().message).to.match(/not a core or humanities/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A core course from another major is rejected",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{eligible}}/bachelor-project",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"season\": \"winter\",\n  \"courses\": [\n    \"{{core1}}\",\n    \"{{otherMajor}}\"\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Message explains why', () => pm.expect(pm.response.json().message).to.match(/DMET 702 is not in the CSEN study plan/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "The same course twice is rejected",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{eligible}}/bachelor-project",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"season\": \"winter\",\n  \"courses\": [\n    \"{{core1}}\",\n    \"{{core1}}\"\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Message explains why', () => pm.expect(pm.response.json().message).to.match(/more than once/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A completed course is rejected",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{eligible}}/bachelor-project",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"season\": \"winter\",\n  \"courses\": [\n    \"{{completed}}\"\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+              "pm.test('Message explains why', () => pm.expect(pm.response.json().message).to.match(/already completed/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A malformed course ID is rejected",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{eligible}}/bachelor-project",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"season\": \"winter\",\n  \"courses\": [\n    \"not-an-id\"\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Message explains why', () => pm.expect(pm.response.json().message).to.match(/valid course ID/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "An unknown course ID is 404",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{eligible}}/bachelor-project",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"season\": \"winter\",\n  \"courses\": [\n    \"000000000000000000000000\"\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+              "pm.test('Message explains why', () => pm.expect(pm.response.json().message).to.match(/Course not found/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ineligible (threeFailed) is rejected",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{threeFailed}}/bachelor-project",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"season\": \"winter\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+              "pm.test('Message explains why', () => pm.expect(pm.response.json().message).to.match(/not eligible/));",
+              "pm.test('Reasons listed', () => pm.expect(pm.response.json().errors.length).to.be.above(0));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ineligible (noRpw) is rejected",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{noRpw}}/bachelor-project",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"season\": \"winter\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+              "pm.test('Message explains why', () => pm.expect(pm.response.json().message).to.match(/not eligible/));",
+              "pm.test('Reasons listed', () => pm.expect(pm.response.json().errors.length).to.be.above(0));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ineligible (englishMissing) is rejected",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{englishMissing}}/bachelor-project",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"season\": \"winter\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+              "pm.test('Message explains why', () => pm.expect(pm.response.json().message).to.match(/not eligible/));",
+              "pm.test('Reasons listed', () => pm.expect(pm.response.json().errors.length).to.be.above(0));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Processed schedule is blocked",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{processed}}/bachelor-project",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"season\": \"winter\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+              "pm.test('Message explains why', () => pm.expect(pm.response.json().message).to.match(/processed\\. Reopen it as a draft/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "No draft schedule is blocked",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{noDraft}}/bachelor-project",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"season\": \"winter\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+              "pm.test('Message explains why', () => pm.expect(pm.response.json().message).to.match(/Create a draft schedule/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Probation: extra courses are rejected",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{probation}}/bachelor-project",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"season\": \"winter\",\n  \"courses\": [\n    \"{{seminar}}\"\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+              "pm.test('Message explains why', () => pm.expect(pm.response.json().message).to.match(/probation/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Probation: the project alone is added",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{probation}}/bachelor-project",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"season\": \"winter\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "pm.test('Message explains why', () => pm.expect(pm.response.json().message).to.match(/Bachelor project added for Winter/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "One failed: add with a new core and a repeated German course",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{oneFailed}}/bachelor-project",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"season\": \"winter\",\n  \"courses\": [\n    \"{{core1}}\",\n    \"{{german4}}\"\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "pm.test('No sensitive fields', () => {",
+              " for (const field of ['passwordHash', 'passwordChangedAt', 'email', 'accountStatus', 'advisorHistory', 'history', 'responseNote']) {",
+              "  pm.expect(pm.response.text()).not.to.include(`\"${field}\"`);",
+              " }",
+              "});",
+              "const { data: state, message } = pm.response.json();",
+              "pm.test('Added for Winter with an extra-hours request', () => { pm.expect(message).to.match(/Bachelor project added for Winter; extra-hours request EH-\\d{4} sent for approval/); pm.expect(state.bachelorProject.season).to.eql('winter'); });",
+              "const ehRequest = state.extraHoursRequest;",
+              "pm.test('Pending request, not yet settled', () => { pm.expect(ehRequest.decision).to.eql('pending'); pm.expect(ehRequest.settlementStatus).to.eql(null); });",
+              "pm.test('Repeat EGP 1,000/h, new EGP 800/h', () => {",
+              " const german = ehRequest.items.find((i) => i.course.code === 'DE 404');",
+              " const core = ehRequest.items.find((i) => i.course.code === 'CSEN 701');",
+              " pm.expect(german.isRepeat).to.eql(true); pm.expect(german.pricePerHour).to.eql(1000);",
+              " pm.expect(core.isRepeat).to.eql(false); pm.expect(core.pricePerHour).to.eql(800);",
+              " pm.expect(ehRequest.totalAmount).to.eql(german.subtotal + core.subtotal);",
+              "});",
+              "pm.test('Courses are locked while pending', () => pm.expect(state.coursesLocked).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "One failed: changing courses while pending is blocked",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{oneFailed}}/bachelor-project",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"season\": \"winter\",\n  \"courses\": [\n    \"{{core1}}\"\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+              "pm.test('Message explains why', () => pm.expect(pm.response.json().message).to.match(/is pending\\. Changing the courses is blocked/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "One failed: changing only the season is allowed",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{oneFailed}}/bachelor-project",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"season\": \"spring\",\n  \"courses\": [\n    \"{{core1}}\",\n    \"{{german4}}\"\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Message explains why', () => pm.expect(pm.response.json().message).to.match(/Bachelor project updated for Spring/));",
+              "pm.test('Same request, season changed', () => pm.expect(pm.response.json().data.bachelorProject.season).to.eql('spring'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "One failed: removing while pending is blocked",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{oneFailed}}/bachelor-project"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+              "pm.test('Message explains why', () => pm.expect(pm.response.json().message).to.match(/Removing the project is blocked/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Eligible: 2 core + 2 humanities is accepted",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{eligible}}/bachelor-project",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"season\": \"spring\",\n  \"courses\": [\n    \"{{core1}}\",\n    \"{{core2}}\",\n    \"{{projectManagement}}\",\n    \"{{seminar}}\"\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "const ehRequest = pm.response.json().data.extraHoursRequest;",
+              "pm.test('Four items, 2 core and 2 humanities', () => {",
+              " pm.expect(ehRequest.items.length).to.eql(4);",
+              " pm.expect(ehRequest.items.filter((i) => i.course.courseType === 'core').length).to.eql(2);",
+              " pm.expect(ehRequest.items.filter((i) => i.course.courseType === 'huma').length).to.eql(2);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Two failed: add with no courses (no request)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{twoFailed}}/bachelor-project",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"season\": \"winter\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "pm.test('No extra-hours request', () => pm.expect(pm.response.json().data.extraHoursRequest).to.eql(null));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Two failed: remove the project",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{twoFailed}}/bachelor-project"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Message explains why', () => pm.expect(pm.response.json().message).to.match(/Bachelor project removed/));",
+              "pm.test('Gone', () => pm.expect(pm.response.json().data.bachelorProject).to.eql(null));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Two failed: removing again is 404",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{twoFailed}}/bachelor-project"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+              "pm.test('Message explains why', () => pm.expect(pm.response.json().message).to.match(/no bachelor project/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Malformed student ID",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/not-an-id/bachelor-project"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Message explains why', () => pm.expect(pm.response.json().message).to.match(/Invalid student ID/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unknown student",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/000000000000000000000000/bachelor-project"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+              "pm.test('Message explains why', () => pm.expect(pm.response.json().message).to.match(/Advising student not found/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Malformed term ID",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{eligible}}/bachelor-project?term=bad"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Message explains why', () => pm.expect(pm.response.json().message).to.match(/Invalid term ID/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as coordinator (development only)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/coordinator"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Coordinator can add it",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{twoFailed}}/bachelor-project",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"season\": \"spring\",\n  \"courses\": [\n    \"{{seminar}}\"\n  ]\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "pm.test('Message explains why', () => pm.expect(pm.response.json().message).to.match(/Bachelor project added for Spring/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as normalStudent (development only)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/normalStudent"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "normalStudent gets 403 (GET)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{eligible}}/bachelor-project"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "normalStudent gets 403 (POST)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{eligible}}/bachelor-project",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"season\": \"winter\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "normalStudent gets 403 (DELETE)",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{eligible}}/bachelor-project"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as advisingStudent (development only)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/advisingStudent"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "advisingStudent gets 403 (GET)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{eligible}}/bachelor-project"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "advisingStudent gets 403 (POST)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{eligible}}/bachelor-project",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"season\": \"winter\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "advisingStudent gets 403 (DELETE)",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{eligible}}/bachelor-project"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log out",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/auth/logout"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "No cookie gets 401 (GET)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{eligible}}/bachelor-project"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "No cookie gets 401 (POST)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{eligible}}/bachelor-project",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"season\": \"winter\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "No cookie gets 401 (DELETE)",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{eligible}}/bachelor-project"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "eligible",
+      "value": ""
+    },
+    {
+      "key": "oneFailed",
+      "value": ""
+    },
+    {
+      "key": "twoFailed",
+      "value": ""
+    },
+    {
+      "key": "threeFailed",
+      "value": ""
+    },
+    {
+      "key": "noRpw",
+      "value": ""
+    },
+    {
+      "key": "englishMissing",
+      "value": ""
+    },
+    {
+      "key": "probation",
+      "value": ""
+    },
+    {
+      "key": "processed",
+      "value": ""
+    },
+    {
+      "key": "noDraft",
+      "value": ""
+    },
+    {
+      "key": "core1",
+      "value": ""
+    },
+    {
+      "key": "core2",
+      "value": ""
+    },
+    {
+      "key": "core3",
+      "value": ""
+    },
+    {
+      "key": "core4",
+      "value": ""
+    },
+    {
+      "key": "projectManagement",
+      "value": ""
+    },
+    {
+      "key": "seminar",
+      "value": ""
+    },
+    {
+      "key": "german4",
+      "value": ""
+    },
+    {
+      "key": "management",
+      "value": ""
+    },
+    {
+      "key": "completed",
+      "value": ""
+    },
+    {
+      "key": "otherMajor",
+      "value": ""
+    },
+    {
+      "key": "elective",
+      "value": ""
+    },
+    {
+      "key": "advisingStudentId",
+      "value": ""
+    }
+  ]
+}

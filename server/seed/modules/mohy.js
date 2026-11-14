@@ -13,6 +13,17 @@ import {
 } from '../../constants/index.js'
 import { AcademicRecord, Course, Preference, Term, User } from '../../models/index.js'
 import seedAcademicHistory from './mohy-academic-history.js'
+// Req 59 (Mohy): start
+import {
+  ACADEMIC_STANDING,
+  ADVISING_REASONS,
+  EMAIL_DOMAINS,
+  PROBATION_GPA_THRESHOLD,
+} from '../../constants/index.js'
+// Req 59 (Mohy): end
+// Req 60 (Mohy): start
+import seedBachelorProjectFixtures from './mohy-bachelor-project.js'
+// Req 60 (Mohy): end
 // Req 62 (Mohy)
 import seedDraftScheduleFixtures from './mohy-draft-schedule.js'
 // End Req 62 (Mohy)
@@ -34,6 +45,12 @@ export default async function seed(base) {
   if (base && !process.argv.includes('--eval')) {
     await seedAcademicHistory(base)
     await seedTranscriptFixtures()
+    // Req 59 (Mohy): start
+    await seedAdvisingDetailsFixtures(base)
+    // Req 59 (Mohy): end
+    // Req 60 (Mohy): start
+    await seedBachelorProjectFixtures()
+    // Req 60 (Mohy): end
     // Req 62 (Mohy)
     await seedDraftScheduleFixtures()
     // End Req 62 (Mohy)
@@ -185,7 +202,7 @@ async function seedTranscriptPdfFixtures(passwordHash, assignedAdvisor) {
         .trim(),
       creditHours: 6,
       courseType: COURSE_TYPES.CORE,
-      curriculum: [{ major: MAJORS.CSEN, semester: 3 }],
+      curriculum: [{ major: MAJORS.CSEN, semester: null }],
     })
   if (course.code !== 'CSEN 956') throw new Error('Req 56 fixture course ID is already in use')
   const statuses = Object.values(COURSE_RECORD_STATUS)
@@ -241,3 +258,238 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     await disconnectDB()
   }
 }
+
+// Req 59 (Mohy): start
+// Isolated synthetic students, one per case the Req 59 Postman collection checks. Every
+// one is in semester 3 or above, and the evaluation database (--eval) leaves them out.
+// `passedThrough` passes every course in the student's plan up to that semester, and
+// `attempts` then replaces a course's attempts ([] means never taken).
+const {
+  PROBATION: REASON_PROBATION,
+  MORE_THAN_TWO_FAILED: REASON_FAILED,
+  UNATTENDED_COURSES: REASON_UNATTENDED,
+  UNDECLARED_MAJOR: REASON_UNDECLARED,
+  TRANSFER: REASON_TRANSFER,
+} = ADVISING_REASONS
+const REQ59_STATUS = COURSE_RECORD_STATUS
+
+export const REQ59_FIXTURES = Object.freeze([
+  {
+    label: 'probation',
+    studentId: '59-59001',
+    name: 'probation at GPA 3.70',
+    major: MAJORS.CSEN,
+    currentSemester: 3,
+    gpa: 3.7,
+    advisingReasons: [REASON_PROBATION],
+    passedThrough: 2,
+  },
+  {
+    label: 'below.probation',
+    studentId: '59-59002',
+    name: 'just below probation at GPA 3.69',
+    major: MAJORS.CSEN,
+    currentSemester: 3,
+    gpa: 3.69,
+    advisingReasons: [REASON_TRANSFER],
+    passedThrough: 2,
+  },
+  {
+    label: 'probation.semester5',
+    studentId: '59-59003',
+    name: 'probation in semester 5',
+    major: MAJORS.DMET,
+    currentSemester: 5,
+    gpa: 3.8,
+    advisingReasons: [REASON_PROBATION],
+    passedThrough: 4,
+  },
+  {
+    label: 'eligible',
+    studentId: '59-59004',
+    name: 'bachelor eligible',
+    major: MAJORS.CSEN,
+    currentSemester: 7,
+    gpa: 2.0,
+    advisingReasons: [REASON_TRANSFER],
+    passedThrough: 6,
+  },
+  {
+    label: 'eligible.two.failed',
+    studentId: '59-59005',
+    name: 'eligible with 2 failed courses',
+    major: MAJORS.CSEN,
+    currentSemester: 7,
+    gpa: 2.5,
+    advisingReasons: [REASON_TRANSFER],
+    passedThrough: 6,
+    attempts: {
+      'CSEN 102': [REQ59_STATUS.FAILED, REQ59_STATUS.CURRENT],
+      'MATH 103': [REQ59_STATUS.FAILED],
+    },
+  },
+  {
+    label: 'three.failed',
+    studentId: '59-59006',
+    name: 'not eligible with 3 failed courses',
+    major: MAJORS.CSEN,
+    currentSemester: 7,
+    gpa: 3.2,
+    advisingReasons: [REASON_FAILED],
+    passedThrough: 6,
+    attempts: {
+      'CSEN 102': [REQ59_STATUS.FAILED],
+      'MATH 103': [REQ59_STATUS.FAILED],
+      'PHYS 101': [REQ59_STATUS.FAILED],
+    },
+  },
+  {
+    label: 'rpw.missing',
+    studentId: '59-59007',
+    name: 'not eligible with RPW missing',
+    major: MAJORS.CSEN,
+    currentSemester: 7,
+    gpa: 2.4,
+    advisingReasons: [REASON_TRANSFER],
+    passedThrough: 6,
+    attempts: { 'RPW 401': [] },
+  },
+  {
+    label: 'failed.then.passed',
+    studentId: '59-59008',
+    name: 'failed then passed',
+    major: MAJORS.CSEN,
+    currentSemester: 7,
+    gpa: 2.6,
+    advisingReasons: [REASON_UNATTENDED],
+    passedThrough: 6,
+    attempts: {
+      'CSEN 102': [REQ59_STATUS.FAILED, REQ59_STATUS.PASSED],
+      'CSEN 701': [REQ59_STATUS.UNATTENDED],
+    },
+  },
+  {
+    label: 'several.reasons',
+    studentId: '59-59009',
+    name: 'several advising reasons',
+    major: MAJORS.CSEN,
+    currentSemester: 4,
+    gpa: 3.75,
+    advisingReasons: [REASON_PROBATION, REASON_FAILED, REASON_UNATTENDED],
+    passedThrough: 2,
+    attempts: {
+      'MATH 301': [REQ59_STATUS.FAILED],
+      'PHYSt 301': [REQ59_STATUS.FAILED],
+      'ELCT 301': [REQ59_STATUS.FAILED],
+      'CSEN 301': [REQ59_STATUS.UNATTENDED],
+    },
+  },
+  {
+    label: 'undeclared',
+    studentId: '59-59010',
+    name: 'undeclared major',
+    major: MAJORS.UNDECLARED,
+    currentSemester: 3,
+    gpa: 2.5,
+    advisingReasons: [REASON_UNDECLARED],
+    passedThrough: 0,
+  },
+  {
+    label: 'no.gpa',
+    studentId: '59-59011',
+    name: 'no GPA recorded',
+    major: MAJORS.DMET,
+    currentSemester: 5,
+    advisingReasons: [REASON_TRANSFER],
+    passedThrough: 4,
+  },
+  {
+    // Semester 3, so it isn't assignable to the seeded semester 7 templates.
+    label: 'normal',
+    studentId: '59-59012',
+    name: 'normal student',
+    role: ROLES.NORMAL_STUDENT,
+    major: MAJORS.CSEN,
+    currentSemester: 3,
+    gpa: 2.0,
+  },
+])
+
+const REQ59_ATTEMPT_SEASONS = [
+  RECORD_SEASONS.SPRING,
+  RECORD_SEASONS.FIRST_MAKEUP,
+  RECORD_SEASONS.SECOND_MAKEUP,
+]
+const REQ59_GRADES = { [REQ59_STATUS.PASSED]: 2.3, [REQ59_STATUS.FAILED]: 5 }
+
+// Reads the plan from the catalogue passed in, not a fixed list, so eligibility matches
+// what the endpoint sees in the same database.
+export function buildReq59Attempts(spec, courses, terms) {
+  const attempts = new Map(
+    courses
+      .filter(({ curriculum }) =>
+        curriculum?.some(
+          ({ major, semester }) =>
+            major === spec.major && semester != null && semester <= spec.passedThrough,
+        ),
+      )
+      .map(({ code }) => [code, [REQ59_STATUS.PASSED]]),
+  )
+  for (const [code, statuses] of Object.entries(spec.attempts ?? {})) attempts.set(code, statuses)
+
+  return [...attempts].flatMap(([code, statuses]) => {
+    const course = courses.find((entry) => entry.code === code)
+    if (!course) throw new Error(`Req 59 fixture requires ${code}`)
+    return statuses.map((status, index) => {
+      const isCurrent = status === REQ59_STATUS.CURRENT
+      return {
+        course: course._id,
+        academicYear: (isCurrent ? terms.current : terms.previous).academicYear,
+        season: isCurrent ? terms.current.season : REQ59_ATTEMPT_SEASONS[index],
+        status,
+        grade: REQ59_GRADES[status] ?? null,
+      }
+    })
+  })
+}
+
+export async function seedAdvisingDetailsFixtures(base) {
+  const courses = await Course.find().select('code curriculum creditHours').lean()
+  const passwordHash = await bcrypt.hash('Password123', 10)
+  const creditHoursOf = new Map(courses.map((course) => [String(course._id), course.creditHours]))
+
+  for (const spec of REQ59_FIXTURES) {
+    const email = `req59.${spec.label}${EMAIL_DOMAINS.STUDENT}`
+    const { studentId } = spec
+    if (await User.exists({ $or: [{ studentId }, { email }] })) continue
+
+    const role = spec.role ?? ROLES.ADVISING_STUDENT
+    const isAdvising = role === ROLES.ADVISING_STUDENT
+    const attempts = isAdvising ? buildReq59Attempts(spec, courses, base.terms) : []
+    const passedCourses = new Set(
+      attempts
+        .filter(({ status }) => status === REQ59_STATUS.PASSED)
+        .map(({ course }) => String(course)),
+    )
+    const student = await User.create({
+      fullName: `Req 59 fixture: ${spec.name}`,
+      email,
+      passwordHash,
+      studentId,
+      role,
+      major: spec.major,
+      currentSemester: spec.currentSemester,
+      ...(spec.gpa != null && { gpa: spec.gpa }),
+      ...(spec.gpa >= PROBATION_GPA_THRESHOLD && { academicStanding: ACADEMIC_STANDING.PROBATION }),
+      completedHours: [...passedCourses].reduce((sum, id) => sum + creditHoursOf.get(id), 0),
+      ...(isAdvising && {
+        advisingReasons: spec.advisingReasons,
+        assignedAdvisor: base.users.advisors[0]._id,
+      }),
+    })
+    if (attempts.length) {
+      await AcademicRecord.create(attempts.map((attempt) => ({ ...attempt, student: student._id })))
+    }
+  }
+}
+// Req 59 (Mohy): end

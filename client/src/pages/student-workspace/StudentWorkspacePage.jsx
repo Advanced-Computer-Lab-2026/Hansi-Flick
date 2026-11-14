@@ -19,6 +19,12 @@ import { useAuth } from '@/context/auth-context'
 import api, { getErrorMessage } from '@/lib/api'
 import StudentScheduleView from '@/pages/schedules/StudentScheduleView'
 import AcademicHistory from './AcademicHistory'
+// Req 59 (Mohy): start
+import AdvisingDetails from './AdvisingDetails'
+// Req 59 (Mohy): end
+// Req 60 (Mohy): start
+import BachelorProject from './BachelorProject'
+// Req 60 (Mohy): end
 // Req 62 (Mohy)
 import DraftSchedule from './DraftSchedule'
 // End Req 62 (Mohy)
@@ -88,6 +94,10 @@ function StudentWorkspace({ id, role }) {
   // The Coordinator can also open a normal student's transcript (product manager's request).
   const canViewTranscript =
     canViewAdvisingTabs || (role === ROLES.COORDINATOR && student?.role === ROLES.NORMAL_STUDENT)
+  // Req 59 (Mohy): start
+  // Separate from canViewAdvisingTabs: Administrators get this tab and no other advising tab.
+  const canViewAdvisingDetails = allowed && student?.role === ROLES.ADVISING_STUDENT
+  // Req 59 (Mohy): end
   // Req 62 (Mohy): only Advisor and Coordinator, even if canViewAdvisingTabs widens later,
   // so the Administrator never opens a tab whose GET returns 403.
   const canViewDraftSchedule =
@@ -165,11 +175,19 @@ function StudentWorkspace({ id, role }) {
               className="h-auto max-w-full flex-wrap justify-start gap-y-3"
             >
               <TabsTrigger value="schedule">Schedule</TabsTrigger>
+              {/* Req 59 (Mohy): start */}
+              {canViewAdvisingDetails && (
+                <TabsTrigger value="advising-details">Advising details</TabsTrigger>
+              )}
+              {/* Req 59 (Mohy): end */}
               {canViewAdvisingTabs && (
                 <>
                   <TabsTrigger value="history">Academic history</TabsTrigger>
                   <TabsTrigger value="preferences">Preferences</TabsTrigger>
                   <TabsTrigger value="mandatory-courses">Mandatory-course candidates</TabsTrigger>
+                  {/* Req 60 (Mohy): start */}
+                  <TabsTrigger value="bachelor-project">Bachelor project</TabsTrigger>
+                  {/* Req 60 (Mohy): end */}
                 </>
               )}
               {canViewTranscript && <TabsTrigger value="transcript">Transcript</TabsTrigger>}
@@ -182,6 +200,13 @@ function StudentWorkspace({ id, role }) {
             <TabsContent value="schedule" className="pt-5">
               <StudentScheduleView studentId={id} />
             </TabsContent>
+            {/* Req 59 (Mohy): start */}
+            {canViewAdvisingDetails && (
+              <TabsContent value="advising-details" className="pt-5">
+                <AdvisingDetails studentId={id} />
+              </TabsContent>
+            )}
+            {/* Req 59 (Mohy): end */}
             {canViewAdvisingTabs && (
               <>
                 <TabsContent value="history" className="pt-5">
@@ -193,6 +218,11 @@ function StudentWorkspace({ id, role }) {
                 <TabsContent value="mandatory-courses" className="pt-5">
                   <MandatoryCourses id={id} />
                 </TabsContent>
+                {/* Req 60 (Mohy): start */}
+                <TabsContent value="bachelor-project" className="pt-5">
+                  <BachelorProject studentId={id} />
+                </TabsContent>
+                {/* Req 60 (Mohy): end */}
               </>
             )}
             {canViewTranscript && (
