@@ -70,7 +70,9 @@ export async function decideRemovalRequestForCoordinator(req, res) {
     body: req.body,
   })
   const message =
-    data.request.status === REQUEST_DECISION.APPROVED ? DECISION_MESSAGES.APPROVED : DECISION_MESSAGES.REJECTED
+    data.request.status === REQUEST_DECISION.APPROVED
+      ? DECISION_MESSAGES.APPROVED
+      : DECISION_MESSAGES.REJECTED
   respond.success(res, { data, message })
 }
 // End Req 69 (Mohy)

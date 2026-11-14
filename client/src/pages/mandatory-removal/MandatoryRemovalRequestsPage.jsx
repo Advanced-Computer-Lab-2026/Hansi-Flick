@@ -39,9 +39,7 @@ const SEARCH_MAX_LENGTH = 100
 const ALL = 'all'
 const NO_FILTERS = Object.freeze({ advisor: ALL, status: ALL, from: '', to: '' })
 const toParams = (filters = NO_FILTERS) =>
-  Object.fromEntries(
-    Object.entries(filters).filter(([, value]) => value && value !== ALL),
-  )
+  Object.fromEntries(Object.entries(filters).filter(([, value]) => value && value !== ALL))
 // End Req 67 (Mohy)
 
 const columns = [

@@ -150,9 +150,9 @@ export default function MandatoryRemovalRequests({ studentId }) {
   return (
     <div className="space-y-6">
       <p className="text-sm text-muted-foreground">
-        Ask a Coordinator to remove a mandatory course: incorrect designation because of
-        first- or second-makeup eligibility, or deferral when the student completed more than
-        157 hours or would take a restricted CS, Math or Physics pair in the same term.
+        Ask a Coordinator to remove a mandatory course: incorrect designation because of first- or
+        second-makeup eligibility, or deferral when the student completed more than 157 hours or
+        would take a restricted CS, Math or Physics pair in the same term.
       </p>
       {result && !canSubmit.allowed && canSubmit.reason && (
         <p className="rounded-lg bg-warning p-3 text-sm text-warning-foreground">

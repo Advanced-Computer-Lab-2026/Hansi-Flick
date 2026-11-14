@@ -263,8 +263,8 @@ function MandatoryCourses({ id }) {
         <p className="text-sm text-muted-foreground">
           Failed and unattended courses are mandatory unless an approved removal applies. Courses
           with a passing academic record are excluded.
-          {/* Req 69 (Mohy) */} Courses with an approved removal for the current term are
-          excluded too.{/* End Req 69 (Mohy) */}
+          {/* Req 69 (Mohy) */} Courses with an approved removal for the current term are excluded
+          too.{/* End Req 69 (Mohy) */}
         </p>
         <Button variant="outline" disabled={loading} onClick={refresh}>
           Refresh

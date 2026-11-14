@@ -187,7 +187,8 @@ before(async () => {
       const filter = this.getFilter()
       assert.deepEqual(Object.keys(filter).sort(), ['status', 'student', 'term'])
       assert.equal(filter.status, REQUEST_DECISION.APPROVED)
-      return String(filter.student) === String(studentId) && String(filter.term) === String(term._id)
+      return String(filter.student) === String(studentId) &&
+        String(filter.term) === String(term._id)
         ? [{ _id: id(), course: unattendedCourse._id }]
         : []
     }

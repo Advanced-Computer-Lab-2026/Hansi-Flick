@@ -270,7 +270,12 @@ async function seedReq69Fixtures({ term, courses, passwordHash, advisor }) {
     for (const code of spec.courses) {
       const offering = await CourseOffering.findOne({ course: courses[code]._id, term: term._id })
       if (!offering) throw new Error(`Req 69 seed requires a current-term offering of ${code}`)
-      entries.push({ course: courses[code]._id, offering: offering._id, slots: [], isMandatory: true })
+      entries.push({
+        course: courses[code]._id,
+        offering: offering._id,
+        slots: [],
+        isMandatory: true,
+      })
     }
     await StudentSchedule.create({
       student: student._id,

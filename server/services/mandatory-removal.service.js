@@ -174,7 +174,9 @@ export function hoursProblem(completedHours) {
 
 // Codes paired with `code` in RESTRICTED_PAIRS.
 export function restrictedPartners(code) {
-  return RESTRICTED_PAIRS.filter((pair) => pair.includes(code)).map(([a, b]) => (a === code ? b : a))
+  return RESTRICTED_PAIRS.filter((pair) => pair.includes(code)).map(([a, b]) =>
+    a === code ? b : a,
+  )
 }
 
 // E6: `takenCodes` are the other courses the student would take this term.
@@ -247,7 +249,10 @@ export async function getRemovalOverview({ user, studentId, termId }) {
 async function reasonProblem({ reason, student, candidate, candidates, schedule }) {
   const code = candidate.course.code
   if (reason === MAKEUP_ELIGIBILITY) {
-    const attempts = await AcademicRecord.find({ student: student._id, course: candidate.course._id })
+    const attempts = await AcademicRecord.find({
+      student: student._id,
+      course: candidate.course._id,
+    })
       .select('academicYear season status')
       .lean()
     const failedCount = candidates.filter((c) => c.reasons.includes(FAILED)).length
@@ -282,7 +287,8 @@ export async function submitRemovalRequest({ user, studentId, body }) {
     ])
   }
   const code = candidate.course.code
-  if (APPROVED_IS_FINAL && candidate.removed) throw new AppError(409, MESSAGES.ALREADY_APPROVED(code))
+  if (APPROVED_IS_FINAL && candidate.removed)
+    throw new AppError(409, MESSAGES.ALREADY_APPROVED(code))
   const duplicate = await MandatoryRemovalRequest.exists({
     student: student._id,
     course: candidate.course._id,
@@ -568,7 +574,11 @@ export async function getRemovalRequestDetails(requestId) {
         }
       : null,
     term: request.term
-      ? { _id: request.term._id, academicYear: request.term.academicYear, season: request.term.season }
+      ? {
+          _id: request.term._id,
+          academicYear: request.term.academicYear,
+          season: request.term.season,
+        }
       : null,
     decidedBy: personSummary(request.decidedBy),
     history: (request.history ?? []).map((entry) => ({
@@ -658,7 +668,10 @@ async function removeFromDraft(request) {
   await schedule.save()
   if (RELEASE_SEATS) {
     for (const slot of removed.flatMap((entry) => entry.slots ?? [])) {
-      await Slot.updateOne({ _id: slot, assignedCount: { $gt: 0 } }, { $inc: { assignedCount: -1 } })
+      await Slot.updateOne(
+        { _id: slot, assignedCount: { $gt: 0 } },
+        { $inc: { assignedCount: -1 } },
+      )
     }
   }
   return { draft: summary(schedule), removedFromDraft: true }

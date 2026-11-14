@@ -35,7 +35,10 @@ test('second makeup: only with one or two failed courses', () => {
 test('makeup: none left after a second makeup; unattended is not eligible', () => {
   const both = [attempt(S.SPRING), attempt(S.FIRST_MAKEUP), attempt(S.SECOND_MAKEUP)]
   assert.equal(makeup(both, 1), MESSAGES.MAKEUP_NONE_LEFT('CSEN 701'))
-  assert.equal(makeup([attempt(S.SPRING, STATUS.UNATTENDED)], 1), MESSAGES.MAKEUP_UNATTENDED('CSEN 701'))
+  assert.equal(
+    makeup([attempt(S.SPRING, STATUS.UNATTENDED)], 1),
+    MESSAGES.MAKEUP_UNATTENDED('CSEN 701'),
+  )
 })
 
 test('makeup: a newer academic year starts a new round', () => {
