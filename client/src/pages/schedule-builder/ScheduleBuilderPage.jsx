@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useBlocker, useParams, useSearchParams } from 'react-router'
+import { Link, useBlocker, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import DataTable from '@/components/DataTable'
@@ -211,6 +211,13 @@ function Builder({ studentId, term, user }) {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Schedule builder"
+        actions={
+          data?.schedule && (
+            <Button variant="outline" asChild>
+              <Link to={`/students/${studentId}/slot-assignment`}>Assign slots</Link>
+            </Button>
+          )
+        }
         breadcrumbs={[
           {
             label: user.role === ROLES.ADVISOR ? 'Advising students' : 'Students',
