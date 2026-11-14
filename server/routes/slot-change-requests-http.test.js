@@ -1,4 +1,3 @@
-
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { after, before, test } from 'node:test'
@@ -7,13 +6,14 @@ import mongoose from 'mongoose'
 import {
   ACCOUNT_STATUS,
   MAJORS,
+  NOTIFICATION_TYPES,
   ROLES,
   SCHEDULE_STATUS,
   SEASONS,
   SLOT_CHANGE_STATUS,
   SLOT_TYPES,
 } from '../constants/index.js'
-import { SlotChangeRequest } from '../models/index.js'
+import { Notification, SlotChangeRequest } from '../models/index.js'
 
 // Real Express routes and middleware, isolated query fixtures, no database connection.
 process.env.NODE_ENV = 'test'
@@ -43,6 +43,13 @@ const otherStudent = {
   studentId: '54-54002',
 }
 
+const normalStudent = {
+  _id: id(),
+  role: ROLES.NORMAL_STUDENT,
+  accountStatus: ACCOUNT_STATUS.ACTIVE,
+  fullName: 'Test Normal Student',
+}
+
 const advisor = {
   _id: student.assignedAdvisor,
   role: ROLES.ADVISOR,
@@ -51,7 +58,7 @@ const advisor = {
 }
 
 const users = new Map(
-  [student, otherStudent, advisor].map((user) => [String(user._id), user]),
+  [student, otherStudent, normalStudent, advisor].map((user) => [String(user._id), user]),
 )
 
 // Academic data
@@ -79,7 +86,6 @@ const currentSlot = {
   meetings: [],
 }
 
-
 let schedule = {
   _id: id(),
   student: student._id,
@@ -96,7 +102,7 @@ let schedule = {
 
 // Test request factory
 function makeRequest(overrides = {}) {
-  return {
+  const request = {
     _id: id(),
     student: student._id,
     term: term._id,
@@ -111,6 +117,15 @@ function makeRequest(overrides = {}) {
     createdAt: new Date(),
     ...overrides,
   }
+  request.changeStatus = function (status, user, note) {
+    this.status = status
+    this.history.push({ status, by: user?._id ?? user, note, at: new Date() })
+    return this
+  }
+  request.save = async function () {
+    return this
+  }
+  return request
 }
 
 const ownRequest = makeRequest()
@@ -120,23 +135,30 @@ let server
 let baseUrl
 let originalExec
 let originalCreate
+let originalNotificationCreate
 
 const createdRequests = []
+const createdNotifications = []
 before(async () => {
   originalExec = mongoose.Query.prototype.exec
   originalCreate = SlotChangeRequest.create
+  originalNotificationCreate = Notification.create
 
-SlotChangeRequest.create = async (data) => {
-  const created = {
-    _id: id(),
-    ...data,
-    createdAt: new Date(),
-    history: [],
+  SlotChangeRequest.create = async (data) => {
+    const created = {
+      _id: id(),
+      ...data,
+      createdAt: new Date(),
+    }
+
+    createdRequests.push(created)
+    return created
   }
 
-  createdRequests.push(created)
-  return created
-}
+  Notification.create = async ([notification]) => {
+    createdNotifications.push(notification)
+    return [notification]
+  }
 
   mongoose.Query.prototype.exec = async function () {
     const modelName = this.model?.modelName
@@ -162,10 +184,10 @@ SlotChangeRequest.create = async (data) => {
     }
 
     if (modelName === 'SlotChangeRequest' && this.op === 'find') {
-  return [ownRequest, otherRequest].filter(
-    (item) => String(item.student) === String(filter.student),
-  )
-}
+      return [ownRequest, otherRequest].filter(
+        (item) => String(item.student) === String(filter.student),
+      )
+    }
 
     if (modelName === 'SlotChangeRequest' && this.op === 'findOne') {
       const request = [ownRequest, otherRequest].find(
@@ -177,40 +199,21 @@ SlotChangeRequest.create = async (data) => {
       return request ?? null
     }
 
-    if (modelName === 'SlotChangeRequest' && this.op === 'findOneAndUpdate') {
-      const request = [ownRequest, otherRequest].find(
-        (item) =>
-          String(item._id) === String(filter._id) &&
-          String(item.student) === String(filter.student) &&
-          item.status === SLOT_CHANGE_STATUS.PENDING,
-      )
-
-      if (!request) return null
-
-      request.status = SLOT_CHANGE_STATUS.WITHDRAWN
-      request.history.push({
-        status: SLOT_CHANGE_STATUS.WITHDRAWN,
-        by: student._id,
-        at: new Date(),
-      })
-
-      return request
-    }
-
     throw new Error(`Unexpected query: ${modelName}.${this.op}`)
   }
 
   server = app.listen(0, '127.0.0.1')
-await new Promise((resolve, reject) => {
-  server.once('listening', resolve)
-  server.once('error', reject)
-})
+  await new Promise((resolve, reject) => {
+    server.once('listening', resolve)
+    server.once('error', reject)
+  })
   baseUrl = `http://127.0.0.1:${server.address().port}`
 })
 
 after(async () => {
   mongoose.Query.prototype.exec = originalExec
   SlotChangeRequest.create = originalCreate
+  Notification.create = originalNotificationCreate
   if (server) {
     await new Promise((resolve, reject) => {
       server.close((error) => (error ? reject(error) : resolve()))
@@ -221,11 +224,9 @@ async function request(path, user = student, options = {}) {
   const token = options.invalid
     ? 'invalid-session'
     : user &&
-      jwt.sign(
-        { sub: String(user._id), role: user.role },
-        process.env.JWT_SECRET,
-        { expiresIn: options.expired ? -1 : 60 },
-      )
+      jwt.sign({ sub: String(user._id), role: user.role }, process.env.JWT_SECRET, {
+        expiresIn: options.expired ? -1 : 60,
+      })
 
   const headers = {}
 
@@ -235,7 +236,7 @@ async function request(path, user = student, options = {}) {
     headers['Content-Type'] = 'application/json'
   }
 
-  const response = await fetch(`${baseUrl}/api/me${path}`, {
+  const response = await fetch(`${baseUrl}/api/my-slot-change-requests${path}`, {
     method: options.method ?? 'GET',
     headers,
     body: options.body ? JSON.stringify(options.body) : undefined,
@@ -254,7 +255,7 @@ test('HTTP server starts and responds to health check', async () => {
   assert.equal(body.success, true)
 })
 test('advising student can submit a slot-change request', async () => {
-  const result = await request('/slot-change-requests', student, {
+  const result = await request('/', student, {
     method: 'POST',
     body: {
       courseId: String(course._id),
@@ -276,9 +277,17 @@ test('advising student can submit a slot-change request', async () => {
   assert.equal(created.slotType, SLOT_TYPES.LECTURE)
   assert.equal(created.preferenceNote, 'Prefer an afternoon lecture.')
   assert.equal(created.status, SLOT_CHANGE_STATUS.PENDING)
+  assert.equal(created.history.length, 1)
+  assert.equal(created.history[0].status, SLOT_CHANGE_STATUS.PENDING)
+  assert.equal(String(created.history[0].by), String(student._id))
+
+  const notification = createdNotifications.at(-1)
+  assert.equal(String(notification.user), String(advisor._id))
+  assert.equal(notification.type, NOTIFICATION_TYPES.SLOT_CHANGE_SUBMITTED)
+  assert.equal(notification.link, `/students/${student._id}`)
 })
 test('rejects a slot-change request with an invalid slot type', async () => {
-  const result = await request('/slot-change-requests', student, {
+  const result = await request('/', student, {
     method: 'POST',
     body: {
       courseId: String(course._id),
@@ -291,81 +300,76 @@ test('rejects a slot-change request with an invalid slot type', async () => {
   assert.equal(result.body.success, false)
 })
 test('advising student can view only their own slot-change requests', async () => {
-  const result = await request('/slot-change-requests', student)
+  const result = await request('/', student)
 
   assert.equal(result.status, 200)
   assert.equal(result.body.success, true)
-  assert.ok(Array.isArray(result.body.data))
+  assert.ok(Array.isArray(result.body.data.requests))
 
-  assert.equal(result.body.data.length, 1)
-  assert.equal(
-    String(result.body.data[0].student),
-    String(student._id),
-  )
+  assert.equal(result.body.data.requests.length, 1)
+  assert.equal(String(result.body.data.requests[0].student), String(student._id))
+  assert.equal(result.body.data.schedule.status, SCHEDULE_STATUS.READY_FOR_STUDENT_REVIEW)
 })
 test('advising student can withdraw their own pending request', async () => {
-  const result = await request(
-    `/slot-change-requests/${ownRequest._id}/withdraw`,
-    student,
-    { method: 'PATCH' },
-  )
+  const result = await request(`/${ownRequest._id}/withdraw`, student, {
+    method: 'PATCH',
+  })
 
   assert.equal(result.status, 200)
   assert.equal(result.body.success, true)
 
   assert.equal(ownRequest.status, SLOT_CHANGE_STATUS.WITHDRAWN)
   assert.equal(ownRequest.history.length, 1)
-  assert.equal(
-    ownRequest.history[0].status,
-    SLOT_CHANGE_STATUS.WITHDRAWN,
-  )
-  assert.equal(
-    String(ownRequest.history[0].by),
-    String(student._id),
-  )
+  assert.equal(ownRequest.history[0].status, SLOT_CHANGE_STATUS.WITHDRAWN)
+  assert.equal(String(ownRequest.history[0].by), String(student._id))
+
+  const notification = createdNotifications.at(-1)
+  assert.equal(String(notification.user), String(advisor._id))
+  assert.equal(notification.type, NOTIFICATION_TYPES.SLOT_CHANGE_WITHDRAWN)
+  assert.equal(notification.link, `/students/${student._id}`)
 })
 test('student cannot withdraw another student’s request', async () => {
-  const result = await request(
-    `/slot-change-requests/${ownRequest._id}/withdraw`,
-    otherStudent,
-    { method: 'PATCH' },
-  )
+  const result = await request(`/${ownRequest._id}/withdraw`, otherStudent, {
+    method: 'PATCH',
+  })
 
   assert.equal(result.status, 404)
   assert.equal(ownRequest.status, SLOT_CHANGE_STATUS.WITHDRAWN)
 })
 test('student cannot withdraw a request that is no longer pending', async () => {
-  const result = await request(
-    `/slot-change-requests/${ownRequest._id}/withdraw`,
-    student,
-    { method: 'PATCH' },
-  )
+  const result = await request(`/${ownRequest._id}/withdraw`, student, {
+    method: 'PATCH',
+  })
 
   assert.equal(result.status, 409)
   assert.equal(ownRequest.status, SLOT_CHANGE_STATUS.WITHDRAWN)
 })
 test('unauthenticated users cannot access slot-change requests', async () => {
-  const result = await request('/slot-change-requests', null)
+  const result = await request('/', null)
 
   assert.equal(result.status, 401)
   assert.equal(result.body.success, false)
 })
+test('normal students cannot access advising slot-change requests', async () => {
+  const result = await request('/', normalStudent)
+
+  assert.equal(result.status, 403)
+  assert.equal(result.body.success, false)
+})
 test('rejects an invalid slot-change request ID', async () => {
-  const result = await request(
-    '/slot-change-requests/invalid-id/withdraw',
-    student,
-    { method: 'PATCH' },
-  )
+  const result = await request('/invalid-id/withdraw', student, {
+    method: 'PATCH',
+  })
 
   assert.equal(result.status, 400)
   assert.equal(result.body.success, false)
 })
 test('rejects a slot-change request when the schedule is not ready for review', async () => {
   const originalStatus = schedule.status
-  schedule.status = 'draft'
+  schedule.status = SCHEDULE_STATUS.DRAFT
 
   try {
-    const result = await request('/slot-change-requests', student, {
+    const result = await request('/', student, {
       method: 'POST',
       body: {
         courseId: String(course._id),
@@ -385,7 +389,7 @@ test('rejects a slot-change request after the advising deadline', async () => {
   term.advisingDeadline = new Date(Date.now() - 1000)
 
   try {
-    const result = await request('/slot-change-requests', student, {
+    const result = await request('/', student, {
       method: 'POST',
       body: {
         courseId: String(course._id),

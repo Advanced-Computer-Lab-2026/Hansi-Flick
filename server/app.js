@@ -9,6 +9,7 @@ import catalogueRoutes from './routes/catalogue.routes.js'
 import devRoutes from './routes/dev.routes.js'
 import extraHoursPaymentsRoutes from './routes/extra-hours-payments.routes.js'
 import notificationsRoutes from './routes/notifications.routes.js'
+import mySlotChangeRequestsRoutes from './routes/my-slot-change-requests.routes.js'
 import slotChangeRequestsRoutes from './routes/slot-change-requests.routes.js'
 import pendingWorkRoutes from './routes/pending-work.routes.js'
 import activityHistoryRoutes from './routes/activity-history.routes.js'
@@ -42,6 +43,7 @@ app.use('/api/exit-exams', exitExamsRoutes)
 app.use('/api/auth', authRoutes)
 app.use('/api/profile', profileRoutes)
 app.use('/api/notifications', notificationsRoutes)
+app.use('/api/my-slot-change-requests', mySlotChangeRequestsRoutes)
 app.use('/api/slot-change-requests', slotChangeRequestsRoutes)
 app.use('/api/pending-work', pendingWorkRoutes)
 app.use('/api/activity-history', activityHistoryRoutes)
