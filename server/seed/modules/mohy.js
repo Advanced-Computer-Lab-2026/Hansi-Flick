@@ -21,6 +21,9 @@ import {
   PROBATION_GPA_THRESHOLD,
 } from '../../constants/index.js'
 // Req 59 (Mohy): end
+// Req 60 (Mohy): start
+import seedBachelorProjectFixtures from './mohy-bachelor-project.js'
+// Req 60 (Mohy): end
 
 // Owner: Mohy. Extra seed data for the Student Workspace: academic history, transcripts, advising tabs (reqs 54–56, 58, 61).
 // Runs after seed/base.js; `base` holds everything base created (see the end of
@@ -36,6 +39,9 @@ export default async function seed(base) {
     // Req 59 (Mohy): start
     await seedAdvisingDetailsFixtures(base)
     // Req 59 (Mohy): end
+    // Req 60 (Mohy): start
+    await seedBachelorProjectFixtures()
+    // Req 60 (Mohy): end
   }
   // Yasmin exercises all read-only fields and multiple time ranges. Karim keeps
   // the base's no-preferences state. Never overwrite a req 57 submission.
