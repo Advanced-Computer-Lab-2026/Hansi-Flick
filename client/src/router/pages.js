@@ -30,6 +30,8 @@ import OfferingDetailsPage from '@/pages/offerings/OfferingDetailsPage'
 import OfferingsPage from '@/pages/offerings/OfferingsPage'
 import PaymentsPage from '@/pages/extra-hours-payments/PaymentsPage'
 import ProfilePage from '@/pages/profile/ProfilePage'
+import ScheduleBuilderPage from '@/pages/schedule-builder/ScheduleBuilderPage'
+import ScheduleBuilderStudentsPage from '@/pages/schedule-builder/ScheduleBuilderStudentsPage'
 import MySchedulePage from '@/pages/schedules/MySchedulePage'
 import MySlotChangeRequestsPage from '@/pages/my-slot-change-requests/MySlotChangeRequestsPage'
 import ScheduleSwapPage from '@/pages/schedules/ScheduleSwapPage'
@@ -138,6 +140,20 @@ export const PAGES = [
     element: AdvisingStudentsPage,
   },
   { path: '/students', title: 'Students', icon: Users, roles: STAFF, element: StudentsPage },
+  {
+    path: '/schedule-builder',
+    title: 'Schedule builder',
+    icon: CalendarDays,
+    roles: [ADVISOR, COORDINATOR],
+    element: ScheduleBuilderStudentsPage,
+  },
+  {
+    path: '/students/:id/schedule-builder',
+    title: 'Schedule builder',
+    roles: [ADVISOR, COORDINATOR],
+    nav: false,
+    element: ScheduleBuilderPage,
+  },
   {
     path: '/students/:id',
     title: 'Student Workspace',

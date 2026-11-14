@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useBlocker, useParams, useSearchParams } from 'react-router'
+import { useBlocker, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import DataTable from '@/components/DataTable'
@@ -29,20 +29,11 @@ export default function ScheduleBuilderPage() {
   const { id } = useParams()
   const [search] = useSearchParams()
   const { user } = useAuth()
-  const practice = import.meta.env.DEV && id === 'practice'
   const term = search.get('term') ?? ''
-  return (
-    <Builder
-      key={`${id}:${term}:${user._id}`}
-      studentId={id}
-      term={term}
-      practice={practice}
-      user={user}
-    />
-  )
+  return <Builder key={`${id}:${term}:${user._id}`} studentId={id} term={term} user={user} />
 }
 
-function Builder({ studentId, term, practice, user }) {
+function Builder({ studentId, term, user }) {
   const [data, setData] = useState(null)
   const [entries, setEntries] = useState([])
   const [error, setError] = useState('')
@@ -50,10 +41,8 @@ function Builder({ studentId, term, practice, user }) {
   const [saving, setSaving] = useState(false)
   const [remove, setRemove] = useState(null)
   const [discard, setDiscard] = useState(false)
-  const [resetPractice, setResetPractice] = useState(false)
-  const [revision, setRevision] = useState(0)
-  const [storageIssue, setStorageIssue] = useState('')
-  const storageKey = `layal-schedule-builder-practice-v1:${user._id}`
+  const [reloadDialog, setReloadDialog] = useState(false)
+  const [saveError, setSaveError] = useState('')
   const dirty = Boolean(
     data && !sameSelection(optionalIds(entries), optionalIds(data.schedule?.entries ?? [])),
   )
@@ -74,38 +63,11 @@ function Builder({ studentId, term, practice, user }) {
     const controller = new AbortController()
     async function load() {
       try {
-        let result
-        if (practice) {
-          const { previewBuilder, previewSelection } = await import('./builder-preview')
-          result = previewBuilder()
-          // Storage can be disabled or stale. Keep the practice draft usable and
-          // explain the issue; do not silently claim restored/saved progress.
-          try {
-            const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
-            if (saved) {
-              if (
-                !Number.isInteger(saved.revision) ||
-                saved.revision < 1 ||
-                !Number.isFinite(Date.parse(saved.savedAt))
-              )
-                throw new Error('Invalid revision')
-              result.schedule.entries = previewSelection(saved.offeringIds)
-              result.schedule.updatedAt = saved.savedAt
-              if (!controller.signal.aborted) setRevision(saved.revision)
-            }
-          } catch {
-            if (!controller.signal.aborted)
-              setStorageIssue(
-                'The saved practice draft could not be restored. Use a fresh practice draft or check browser storage.',
-              )
-          }
-        } else {
-          const response = await api.get(`/schedule-builder/students/${studentId}`, {
-            params: term ? { term } : {},
-            signal: controller.signal,
-          })
-          result = response.data
-        }
+        const response = await api.get(`/schedule-builder/students/${studentId}`, {
+          params: term ? { term } : {},
+          signal: controller.signal,
+        })
+        const result = response.data
         if (!controller.signal.aborted) {
           setData(result)
           setEntries(result.schedule?.entries ?? [])
@@ -120,7 +82,7 @@ function Builder({ studentId, term, practice, user }) {
     }
     load()
     return () => controller.abort()
-  }, [studentId, term, practice, retry, storageKey])
+  }, [studentId, term, retry])
 
   const credits = displayedCredits(
     entries,
@@ -132,47 +94,67 @@ function Builder({ studentId, term, practice, user }) {
   const available = (data?.eligibleOfferings ?? []).filter(
     (offering) => !selected.has(String(offering._id)),
   )
+  const additionReason = (offering) => {
+    if (data.additionBlockedReason) return data.additionBlockedReason
+    if (credits.remaining != null && offering.course.creditHours > credits.remaining)
+      return 'Exceeds remaining hours'
+    const activated = new Set(data.activatedCourseIds ?? [])
+    const baseHours = entries
+      .filter((entry) => !activated.has(entry.course._id))
+      .reduce((sum, entry) => sum + entry.course.creditHours, 0)
+    if (
+      !activated.has(offering.course._id) &&
+      data.allowance != null &&
+      baseHours + offering.course.creditHours > data.allowance
+    )
+      return 'Extra hours must be activated for this course'
+    return null
+  }
   const add = (offering) => {
     if (!editable) return
-    if (credits.remaining != null && offering.course.creditHours > credits.remaining) {
-      toast.error('This course exceeds the remaining credit hours')
+    const reason = additionReason(offering)
+    if (reason) {
+      toast.error(reason)
       return
     }
     setEntries((previous) => [
       ...previous,
-      { course: offering.course, offering: offering._id, slots: [], isMandatory: false },
+      {
+        course: offering.course,
+        offering: offering._id,
+        slots: [],
+        isMandatory: false,
+        extraHoursRequest: offering.extraHoursRequest,
+      },
     ])
     toast('Course added to unsaved draft')
   }
 
+  function reload() {
+    setData(null)
+    setEntries([])
+    setError('')
+    setSaveError('')
+    setRetry((value) => value + 1)
+  }
+
   async function save() {
-    if (!practice || !editable || !dirty) return
+    if (!editable) return
     setSaving(true)
+    setSaveError('')
     try {
-      const { previewSelection } = await import('./builder-preview')
-      const ids = optionalIds(entries)
-      const validated = previewSelection(ids)
-      const previous = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
-      if ((previous?.revision ?? 0) !== revision)
-        throw new Error(
-          'Another tab changed this practice draft. Discard your changes and reload it before saving.',
-        )
-      const savedAt = new Date().toISOString()
-      const next = revision + 1
-      localStorage.setItem(
-        storageKey,
-        JSON.stringify({ offeringIds: ids, revision: next, savedAt }),
-      )
-      setData((value) => ({
-        ...value,
-        schedule: { ...value.schedule, entries: validated, updatedAt: savedAt },
-      }))
-      setEntries(validated)
-      setRevision(next)
-      setStorageIssue('')
-      toast.success('Practice draft saved in this browser')
+      const { data: saved } = await api.put(`/schedule-builder/students/${studentId}/draft`, {
+        term: data.term._id,
+        revision: data.revision,
+        optionalOfferingIds: optionalIds(entries),
+      })
+      setData(saved)
+      setEntries(saved.schedule.entries)
+      toast.success('Draft schedule saved')
     } catch (failure) {
-      toast.error(failure.message || 'Could not save practice draft')
+      const message = getErrorMessage(failure, 'Could not save draft')
+      setSaveError(message)
+      toast.error(message)
     } finally {
       setSaving(false)
     }
@@ -183,7 +165,7 @@ function Builder({ studentId, term, practice, user }) {
     {
       id: 'kind',
       header: 'Selection',
-      accessorFn: (entry) => (entry.isMandatory ? 'Mandatory' : 'Optional'),
+      accessorFn: (entry) => (entry.isMandatory ? 'Mandatory' : 'Non-mandatory'),
     },
     { id: 'slots', header: 'Assigned slots', accessorFn: (entry) => entry.slots?.length ?? 0 },
     {
@@ -207,20 +189,17 @@ function Builder({ studentId, term, practice, user }) {
       header: 'Action',
       enableSorting: false,
       cell: ({ row }) => {
-        const exceeds =
-          credits.remaining != null && row.original.course.creditHours > credits.remaining
+        const reason = additionReason(row.original)
         return (
           <div className="flex flex-col gap-1">
             <Button
               variant="outline"
-              disabled={!editable || exceeds}
+              disabled={!editable || Boolean(reason)}
               onClick={() => add(row.original)}
             >
               Add course
             </Button>
-            {exceeds && (
-              <span className="text-xs text-muted-foreground">Exceeds remaining hours</span>
-            )}
+            {reason && <span className="text-xs text-muted-foreground">{reason}</span>}
           </div>
         )
       },
@@ -236,7 +215,8 @@ function Builder({ studentId, term, practice, user }) {
             label: user.role === ROLES.ADVISOR ? 'Advising students' : 'Students',
             to: user.role === ROLES.ADVISOR ? '/advising-students' : '/students',
           },
-          ...(!practice ? [{ label: 'Student workspace', to: `/students/${studentId}` }] : []),
+          { label: 'Schedule builder', to: '/schedule-builder' },
+          { label: 'Student workspace', to: `/students/${studentId}` },
         ]}
         meta={
           data && (
@@ -250,22 +230,6 @@ function Builder({ studentId, term, practice, user }) {
           )
         }
       />
-      {practice && (
-        <Button
-          className="self-start"
-          variant="outline"
-          disabled={saving}
-          onClick={() => setResetPractice(true)}
-        >
-          Reset practice draft
-        </Button>
-      )}
-      {practice && (
-        <p className="rounded-lg bg-warning p-4 text-sm text-warning-foreground">
-          Practice draft with sample courses. Saving uses this browser only. It does not change a
-          student’s schedule or reserve seats.
-        </p>
-      )}
       {error ? (
         <EmptyState
           title="Could not load schedule builder"
@@ -293,9 +257,14 @@ function Builder({ studentId, term, practice, user }) {
               {data.blockedReason}
             </p>
           )}
-          {storageIssue && (
+          {data.additionBlockedReason && (
+            <p role="status" className="rounded-lg bg-warning p-4 text-sm text-warning-foreground">
+              {data.additionBlockedReason}
+            </p>
+          )}
+          {saveError && (
             <p role="alert" className="text-sm text-danger-foreground">
-              {storageIssue}
+              {saveError}
             </p>
           )}
           {!data.schedule ? (
@@ -324,7 +293,14 @@ function Builder({ studentId, term, practice, user }) {
                   >
                     Discard changes
                   </Button>
-                  <Button disabled={!editable || !dirty} onClick={save}>
+                  <Button
+                    variant="outline"
+                    disabled={saving}
+                    onClick={() => (dirty ? setReloadDialog(true) : reload())}
+                  >
+                    Reload draft
+                  </Button>
+                  <Button disabled={!editable} onClick={save}>
                     {saving ? 'Saving…' : 'Save draft'}
                   </Button>
                 </div>
@@ -344,12 +320,13 @@ function Builder({ studentId, term, practice, user }) {
                   />
                 ))}
               </StatGroup>
-              {!practice && (
-                <p className="text-sm text-muted-foreground">
-                  Allowance and activated extra hours will be provided by the advising and
-                  settlement integrations.
-                </p>
+              {data.allowanceNote && (
+                <p className="text-sm text-muted-foreground">{data.allowanceNote}</p>
               )}
+              <p className="text-sm text-muted-foreground">
+                Only paid or confirmed deferred extra hours are active. Course additions are checked
+                again when you save. Slots may be assigned later.
+              </p>
               <Tabs defaultValue="selected">
                 <TabsList>
                   <TabsTrigger value="selected">Selected courses ({entries.length})</TabsTrigger>
@@ -375,19 +352,13 @@ function Builder({ studentId, term, practice, user }) {
                     searchPlaceholder="Search available courses"
                     emptyState={{
                       title: 'No available courses',
-                      description: practice
-                        ? 'All practice courses are already selected.'
-                        : 'Eligible courses will appear after the eligibility integration is connected.',
+                      description:
+                        'No additional published offerings meet this student’s prerequisites, season and semester progression.',
                     }}
                   />
                 </TabsContent>
               </Tabs>
             </>
-          )}
-          {import.meta.env.DEV && !practice && (
-            <Button variant="outline" asChild>
-              <Link to="/students/practice/schedule-builder">Open practice draft</Link>
-            </Button>
           )}
         </>
       )}
@@ -395,7 +366,7 @@ function Builder({ studentId, term, practice, user }) {
         open={Boolean(remove)}
         onOpenChange={(open) => !open && setRemove(null)}
         title={`Remove ${remove?.course.code ?? 'course'}?`}
-        description="The optional course will be removed from your unsaved selections. Save the draft to keep the change."
+        description="The non-mandatory course will be removed. Saving also releases its assigned lecture, tutorial and lab seats. Any extra-hours request or payment remains on record; removing a course does not issue a refund."
         confirmLabel="Remove course"
         destructive
         onConfirm={async () => {
@@ -416,21 +387,15 @@ function Builder({ studentId, term, practice, user }) {
         }}
       />
       <ConfirmDialog
-        open={resetPractice}
-        onOpenChange={setResetPractice}
-        title="Reset practice draft?"
-        description="Your saved practice selections and unsaved changes will be cleared in this browser. Real schedules are unaffected."
-        confirmLabel="Reset practice draft"
+        open={reloadDialog}
+        onOpenChange={setReloadDialog}
+        title="Reload and discard changes?"
+        description="Your unsaved selections will be replaced by the latest draft from the server."
+        confirmLabel="Reload draft"
         destructive
         onConfirm={async () => {
-          const { previewBuilder } = await import('./builder-preview')
-          localStorage.removeItem(storageKey)
-          const fresh = previewBuilder()
-          setData(fresh)
-          setEntries(fresh.schedule.entries)
-          setRevision(0)
-          setStorageIssue('')
-          toast('Practice draft reset')
+          reload()
+          toast('Draft reloaded')
         }}
       />
       <ConfirmDialog
