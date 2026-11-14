@@ -2,7 +2,7 @@
   "info": {
     "name": "Layal schedule processing \u2014 requirements 79\u201382",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Use an assigned Advisor or Coordinator cookie and only the dedicated Layal schedule processing example (student number 79-82001) in a personal development database. Set studentId to its Mongo ID. Starts from a complete Draft, validates, marks ready, processes, then reopens with a reason. The reopened Draft retains seat reservations. Do not target another student or the evaluation database. This changes lifecycle, audit history and notifications; it does not seed/reset the database."
+    "description": "Run in order against your personal development database. Automatically logs in as the development Coordinator and discovers the dedicated processing example by student number 79-82001; no cookie or Mongo ID setup is needed. Requires the existing complete processing seed fixture. If that example is already Ready, setup processes and reopens it; if already Processed, setup reopens it. Only normal lifecycle APIs are used, and these setup actions create history and notifications. The example must pass validation; missing/incomplete fixtures stop safely. Then verifies validation, Ready, Process and reasoned Reopen, finishing in Draft with seat reservations retained. Do not use the evaluation database. Does not seed/reset the database. Development login is unavailable in production. fixtureStudentNumber defaults to the seeded example number; it can select a separately seeded processing example in an isolated test environment. Both its number and example name are verified before any action."
   },
   "variable": [
     {
@@ -10,11 +10,151 @@
       "value": "http://localhost:5001/api"
     },
     {
-      "key": "studentId",
-      "value": ""
+      "key": "fixtureStudentNumber",
+      "value": "79-82001"
     }
   ],
   "item": [
+    {
+      "name": "Log in as development Coordinator",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/coordinator"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "for (const key of [\"studentId\", \"termId\", \"revision\", \"versionBeforeProcess\"]) pm.collectionVariables.unset(key);",
+              "pm.test(\"Coordinator login returns 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); throw new Error(\"Start the development server with a seeded Coordinator account\"); }",
+              "pm.test(\"Coordinator session established\", () => pm.expect(pm.response.json().data.role).to.eql(\"coordinator\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Find the dedicated processing example student",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/schedule-builder/students"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Student discovery returns 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); throw new Error(\"Could not discover the processing example\"); }",
+              "const fixture = pm.response.json().data.students.find(student => student.studentId === pm.variables.get(\"fixtureStudentNumber\") && student.fullName === \"Layal schedule processing example\");",
+              "pm.test(\"Dedicated processing example exists\", () => pm.expect(fixture).to.exist);",
+              "if (!fixture) { pm.execution.setNextRequest(null); throw new Error(\"The dedicated Layal processing seed fixture (79-82001) is missing. No schedule was modified\"); }",
+              "pm.collectionVariables.set(\"studentId\", fixture._id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Inspect the dedicated example before verification",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/schedule-builder/students/{{studentId}}/processing"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Setup returns 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); throw new Error(\"Could not prepare the dedicated example; verification stopped\"); }",
+              "const d = pm.response.json().data;",
+              "pm.collectionVariables.set(\"revision\", d.revision);",
+              "pm.collectionVariables.set(\"termId\", d.term._id);",
+              "const safe = d.student.studentId === pm.variables.get(\"fixtureStudentNumber\") && d.student.fullName === \"Layal schedule processing example\" && d.schedule && [\"draft\", \"readyForStudentReview\", \"processed\"].includes(d.schedule.status) && d.validation.validForReview && d.validation.validForProcessing;",
+              "pm.test(\"Dedicated complete example is safe to prepare\", () => pm.expect(Boolean(safe)).to.eql(true));",
+              "if (!safe) { pm.execution.setNextRequest(null); throw new Error(\"The dedicated example needs attention: \" + d.validation.issues.map(issue => issue.message).join(\"; \") + \". No setup action was taken\"); }",
+              "if (d.schedule.status === \"draft\") pm.execution.setNextRequest(\"Req 79 \u2014 validate the complete example draft\");",
+              "else if (d.schedule.status === \"processed\") pm.execution.setNextRequest(\"Prepare Draft example from Processed\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Prepare Processed example from Ready",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/schedule-builder/students/{{studentId}}/processing/process",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"term\": \"{{termId}}\", \"revision\": \"{{revision}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Setup returns 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); throw new Error(\"Could not prepare the dedicated example; verification stopped\"); }",
+              "const d = pm.response.json().data;",
+              "pm.collectionVariables.set(\"revision\", d.revision);",
+              "pm.collectionVariables.set(\"termId\", d.term._id);",
+              "pm.test(\"Setup processed the example\", () => pm.expect(d.schedule.status).to.eql(\"processed\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Prepare Draft example from Processed",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/schedule-builder/students/{{studentId}}/processing/reopen",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"term\": \"{{termId}}\", \"revision\": \"{{revision}}\", \"reason\": \"Prepare dedicated example for Postman verification\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Setup returns 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); throw new Error(\"Could not prepare the dedicated example; verification stopped\"); }",
+              "const d = pm.response.json().data;",
+              "pm.collectionVariables.set(\"revision\", d.revision);",
+              "pm.collectionVariables.set(\"termId\", d.term._id);",
+              "pm.test(\"Setup reopened the example as Draft\", () => pm.expect(d.schedule.status).to.eql(\"draft\"));"
+            ]
+          }
+        }
+      ]
+    },
     {
       "name": "Req 79 \u2014 validate the complete example draft",
       "request": {
@@ -29,10 +169,11 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); throw new Error(\"Could not load the processing example; no action was taken\"); }",
               "const d = pm.response.json().data;",
               "pm.collectionVariables.set(\"revision\", d.revision);",
               "pm.collectionVariables.set(\"termId\", d.term._id);",
-              "const safe = d.student.studentId === \"79-82001\" && d.schedule?.status === \"draft\" && d.validation.validForReview;",
+              "const safe = d.student.studentId === pm.variables.get(\"fixtureStudentNumber\") && d.student.fullName === \"Layal schedule processing example\" && d.schedule?.status === \"draft\" && d.validation.validForReview;",
               "pm.test(\"Dedicated complete example draft\", () => pm.expect(safe).to.eql(true));",
               "if (!safe) { pm.execution.setNextRequest(null); throw new Error(\"Use the dedicated complete example draft only\"); }",
               "pm.test(\"No validation issues\", () => pm.expect(d.validation.issues).to.eql([]));"
@@ -64,6 +205,7 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); throw new Error(\"Processing verification stopped after a failed response\"); }",
               "const d = pm.response.json().data;",
               "pm.collectionVariables.set(\"revision\", d.revision);",
               "pm.collectionVariables.set(\"termId\", d.term._id);",
@@ -97,6 +239,7 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); throw new Error(\"Processing verification stopped after a failed response\"); }",
               "const d = pm.response.json().data;",
               "pm.collectionVariables.set(\"revision\", d.revision);",
               "pm.collectionVariables.set(\"termId\", d.term._id);",
@@ -130,6 +273,7 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); throw new Error(\"Processing verification stopped after a failed response\"); }",
               "const d = pm.response.json().data;",
               "pm.collectionVariables.set(\"revision\", d.revision);",
               "pm.collectionVariables.set(\"termId\", d.term._id);",
@@ -154,6 +298,7 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); throw new Error(\"Processing verification stopped after a failed response\"); }",
               "const d = pm.response.json().data;",
               "pm.collectionVariables.set(\"revision\", d.revision);",
               "pm.collectionVariables.set(\"termId\", d.term._id);",
