@@ -31,6 +31,7 @@ import OfferingsPage from '@/pages/offerings/OfferingsPage'
 import PaymentsPage from '@/pages/extra-hours-payments/PaymentsPage'
 import ProfilePage from '@/pages/profile/ProfilePage'
 import MySchedulePage from '@/pages/schedules/MySchedulePage'
+import MySlotChangeRequestsPage from '@/pages/my-slot-change-requests/MySlotChangeRequestsPage'
 import ScheduleSwapPage from '@/pages/schedules/ScheduleSwapPage'
 import PreferencesPage from '@/pages/student-self/PreferencesPage'
 import WalletPage from '@/pages/student-self/WalletPage'
@@ -67,6 +68,13 @@ export const PAGES = [
     icon: Repeat,
     roles: [NORMAL_STUDENT],
     element: ScheduleSwapPage,
+  },
+  {
+    path: '/my-slot-change-requests',
+    title: 'My slot-change requests',
+    icon: Repeat,
+    roles: [ADVISING_STUDENT],
+    element: MySlotChangeRequestsPage,
   },
   {
     path: '/electives',
