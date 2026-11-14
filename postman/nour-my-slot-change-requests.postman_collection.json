@@ -1,0 +1,219 @@
+{
+  "info": {
+    "name": "Nour - My slot-change requests (reqs 40-42)",
+    "description": "Run with the API on port 5001 after `npm run seed`. Uses Ali Samy's review-ready schedule and withdraws the request at the end.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "courseId",
+      "value": ""
+    },
+    {
+      "key": "slotType",
+      "value": ""
+    },
+    {
+      "key": "currentSlotId",
+      "value": ""
+    },
+    {
+      "key": "requestId",
+      "value": ""
+    },
+    {
+      "key": "pendingSlots",
+      "value": "[]"
+    }
+  ],
+  "item": [
+    {
+      "name": "Log in as Ali Samy",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"ali.samy@student.guc.edu.eg\",\"password\":\"Password123\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('Logged in as the advising student with a review-ready schedule', () => {",
+              "    pm.response.to.have.status(200)",
+              "    pm.expect(pm.response.json().data.email).to.eql('ali.samy@student.guc.edu.eg')",
+              "  })",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get my requests",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/my-slot-change-requests"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  const { data } = pm.response.json()",
+              "  pm.test(\"Returns this student's request history\", () => {",
+              "    pm.response.to.have.status(200)",
+              "    pm.expect(data.requests).to.be.an('array')",
+              "  })",
+              "  pm.collectionVariables.set('pendingSlots', JSON.stringify(data.requests.filter((item) => item.status === 'pending').map((item) => String(item.currentSlot._id))))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get my review-ready schedule",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/schedules/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  const { data } = pm.response.json()",
+              "  pm.test('Schedule is ready for student review', () => {",
+              "    pm.response.to.have.status(200)",
+              "    pm.expect(data.schedule).to.be.an('object')",
+              "  })",
+              "  const pendingSlots = new Set(JSON.parse(pm.collectionVariables.get('pendingSlots') || '[]'))",
+              "  const entry = data.schedule?.entries.find((item) => item.slots.some((slot) => !pendingSlots.has(String(slot._id))))",
+              "  const slot = entry?.slots.find((item) => !pendingSlots.has(String(item._id)))",
+              "  pm.test('Schedule has an assigned slot without a pending request', () => pm.expect(slot).to.be.an('object'))",
+              "  if (entry && slot) {",
+              "    pm.collectionVariables.set('courseId', entry.course._id)",
+              "    pm.collectionVariables.set('slotType', slot.slotType)",
+              "    pm.collectionVariables.set('currentSlotId', slot._id)",
+              "  }",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Submit a slot-change request (req 40)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/my-slot-change-requests",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"courseId\":\"{{courseId}}\",\"slotType\":\"{{slotType}}\",\"currentSlotId\":\"{{currentSlotId}}\",\"preferenceNote\":\"Prefer a different group, if available.\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  const { data } = pm.response.json()",
+              "  pm.test('Creates a pending request', () => {",
+              "    pm.response.to.have.status(201)",
+              "    pm.expect(data.status).to.eql('pending')",
+              "    pm.expect(data.preferenceNote).to.eql('Prefer a different group, if available.')",
+              "  })",
+              "  pm.collectionVariables.set('requestId', data._id)",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "View the submitted request (req 41)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/my-slot-change-requests"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  const { data } = pm.response.json()",
+              "  pm.test('Own history includes the submitted pending request', () => {",
+              "    pm.response.to.have.status(200)",
+              "    pm.expect(data.requests.some((item) => item._id === pm.collectionVariables.get('requestId') && item.status === 'pending')).to.eql(true)",
+              "  })",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Withdraw the pending request (req 42)",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/my-slot-change-requests/{{requestId}}/withdraw"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('Request is withdrawn', () => {",
+              "    pm.response.to.have.status(200)",
+              "    pm.expect(pm.response.json().data.status).to.eql('withdrawn')",
+              "  })",
+              "}"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
