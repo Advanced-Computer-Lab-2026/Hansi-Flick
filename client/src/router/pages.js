@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import { ELECTIVE_SEMESTERS, ROLES } from '@/constants'
 import GraduationPlansPage from '@/pages/graduation-plans/GraduationPlansPage'
+import MandatoryRemovalRequestsPage from '@/pages/mandatory-removal/MandatoryRemovalRequestsPage'
 import ExitExamsPage from '@/pages/exit-exams/ExitExamsPage'
 import AdvisorsPage from '@/pages/advisors/AdvisorsPage'
 import CataloguePage from '@/pages/catalogue/CataloguePage'
@@ -163,6 +164,13 @@ export const PAGES = [
     icon: ListChecks,
     roles: [COORDINATOR],
     element: PendingWorkPage,
+  },
+  {
+    path: '/mandatory-removal-requests',
+    title: 'Mandatory-course removals',
+    icon: ClipboardList,
+    roles: [COORDINATOR],
+    element: MandatoryRemovalRequestsPage,
   },
   {
     path: '/graduation-plans',
