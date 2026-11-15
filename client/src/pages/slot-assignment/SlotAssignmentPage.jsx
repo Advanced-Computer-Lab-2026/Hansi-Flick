@@ -115,7 +115,12 @@ export default function SlotAssignmentPage() {
     user.role === ROLES.ADVISOR
       ? [{ label: 'Advising students', to: '/advising-students' }]
       : [{ label: 'Students', to: '/students' }]
-  if (student) breadcrumbs.push({ label: student.fullName, to: `/students/${id}` })
+  if (student) {
+    breadcrumbs.push(
+      { label: student.fullName, to: `/students/${id}` },
+      { label: 'Schedule builder', to: `/students/${id}/schedule-builder` },
+    )
+  }
 
   if (failed && !overview) {
     return (
