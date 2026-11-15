@@ -1,0 +1,390 @@
+{
+  "info": {
+    "name": "Mohy · Req 69 · Approve or reject a removal request",
+    "description": "Run after a fresh `npm run seed`. It decides the two Req 69 requests, so a second run needs a re-seed. IDs are looked up at runtime.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Log in as Coordinator (Tarek Nabil)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"tarek.nabil@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      }
+    },
+    {
+      "name": "Find the two pending Req 69 requests",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list?status=pending&search=69-69001"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json().data.requests;",
+              "const approve = r.find((x) => x.course.code === 'CSEN 701'); const reject = r.find((x) => x.course.code === 'CSEN 702');",
+              "pm.test('CSEN 701 and CSEN 702 are pending for 69-69001', () => { pm.expect(approve).to.be.an('object'); pm.expect(reject).to.be.an('object'); });",
+              "pm.collectionVariables.set('approveId', approve._id); pm.collectionVariables.set('rejectId', reject._id); pm.collectionVariables.set('studentId', approve.student._id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject without a note → 400",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/{{rejectId}}/decision",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"decision\": \"rejected\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().message).to.include(\"response note\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unknown decision → 400",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/{{rejectId}}/decision",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"decision\": \"withdrawn\", \"note\": \"x\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().message).to.include(\"Decision must be one of\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Approve CSEN 701 (note optional) → 200, removed from the draft",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/{{approveId}}/decision",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"decision\": \"approved\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const d = pm.response.json().data;",
+              "pm.test('200, approved, decided by Tarek, history pending → approved', () => { pm.response.to.have.status(200); pm.expect(d.request.status).to.eql('approved'); pm.expect(d.request.decidedBy.fullName).to.eql('Tarek Nabil'); pm.expect(d.request.decidedAt).to.be.a('string'); pm.expect(d.request.history.map((h) => h.status)).to.eql(['pending', 'approved']); });",
+              "pm.test('The unprocessed draft lost CSEN 701 and kept CSEN 702', () => { pm.expect(d.effects.removedFromDraft).to.eql(true); pm.expect(d.effects.draft.status).to.eql('draft'); pm.expect(d.effects.draftEntries).to.eql(['CSEN 702']); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject CSEN 702 with a note → 200",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/{{rejectId}}/decision",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"decision\": \"rejected\", \"note\": \"Req 69 Postman: makeup already used.\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const d = pm.response.json().data;",
+              "pm.test('200, rejected, response note saved, draft untouched', () => { pm.response.to.have.status(200); pm.expect(d.request.status).to.eql('rejected'); pm.expect(d.request.responseNote).to.eql('Req 69 Postman: makeup already used.'); pm.expect(d.effects.removedFromDraft).to.eql(false); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Deciding again → 409",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/{{approveId}}/decision",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"decision\": \"rejected\", \"note\": \"again\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409', () => { pm.response.to.have.status(409); pm.expect(pm.response.json().message).to.include(\"already approved\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Malformed request ID → 400",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/not-an-id/decision",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"decision\": \"approved\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().message).to.include(\"Invalid request ID\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Nonexistent request → 404",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/000000000000000000000000/decision",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"decision\": \"approved\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => { pm.response.to.have.status(404); pm.expect(pm.response.json().message).to.include(\"not found\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as Advisor (Rania Fathy)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"rania.fathy@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      }
+    },
+    {
+      "name": "Mandatory list: CSEN 701 no longer mandatory, CSEN 702 still is",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{studentId}}/mandatory-removal-requests"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const c = pm.response.json().data.candidates; const c701 = c.find((x) => x.course.code === 'CSEN 701'); const c702 = c.find((x) => x.course.code === 'CSEN 702');",
+              "pm.test('CSEN 701 approved (can\\'t be requested again); CSEN 702 rejected and still mandatory', () => { pm.response.to.have.status(200); pm.expect(c701.removalStatus).to.eql('approved'); pm.expect(c701.canRequest).to.eql(false); pm.expect(c702.removalStatus).to.eql('rejected'); pm.expect(c702.canRequest).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "The Advisor was notified of both decisions",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/notifications?limit=50"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const n = pm.response.json().data.notifications.filter((x) => x.message.includes('69-69001'));",
+              "pm.test('An approved and a rejected notification, linking to the student\\'s workspace', () => { pm.expect(n.some((x) => x.message.includes('CSEN 701') && x.message.includes('approved'))).to.eql(true); pm.expect(n.some((x) => x.message.includes('CSEN 702') && x.message.includes('rejected'))).to.eql(true); n.forEach((x) => pm.expect(x.link).to.eql('/students/' + pm.collectionVariables.get('studentId'))); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Advisor → 403",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/{{rejectId}}/decision",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"decision\": \"approved\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => { pm.response.to.have.status(403);  });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log out",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/auth/logout"
+      }
+    },
+    {
+      "name": "No token → 401",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/{{rejectId}}/decision",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"decision\": \"approved\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => { pm.response.to.have.status(401);  });"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "seedPassword",
+      "value": "Password123"
+    },
+    {
+      "key": "approveId",
+      "value": ""
+    },
+    {
+      "key": "rejectId",
+      "value": ""
+    },
+    {
+      "key": "studentId",
+      "value": ""
+    }
+  ]
+}

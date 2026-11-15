@@ -28,6 +28,9 @@ import BachelorProject from './BachelorProject'
 // Req 62 (Mohy)
 import DraftSchedule from './DraftSchedule'
 // End Req 62 (Mohy)
+// Req 64 (Mohy)
+import MandatoryRemovalRequests from './MandatoryRemovalRequests'
+// End Req 64 (Mohy)
 import SchedulingPreferences from './SchedulingPreferences'
 import StudentDetailsCard from './StudentDetailsCard'
 import Transcript from './Transcript'
@@ -188,6 +191,11 @@ function StudentWorkspace({ id, role }) {
                   {/* Req 60 (Mohy): start */}
                   <TabsTrigger value="bachelor-project">Bachelor project</TabsTrigger>
                   {/* Req 60 (Mohy): end */}
+                  {/* Req 64 (Mohy): only Advisors request removals */}
+                  {role === ROLES.ADVISOR && (
+                    <TabsTrigger value="removal-requests">Removal requests</TabsTrigger>
+                  )}
+                  {/* End Req 64 (Mohy) */}
                 </>
               )}
               {canViewTranscript && <TabsTrigger value="transcript">Transcript</TabsTrigger>}
@@ -223,6 +231,13 @@ function StudentWorkspace({ id, role }) {
                   <BachelorProject studentId={id} />
                 </TabsContent>
                 {/* Req 60 (Mohy): end */}
+                {/* Req 64 (Mohy) */}
+                {role === ROLES.ADVISOR && (
+                  <TabsContent value="removal-requests" className="pt-5">
+                    <MandatoryRemovalRequests studentId={id} />
+                  </TabsContent>
+                )}
+                {/* End Req 64 (Mohy) */}
               </>
             )}
             {canViewTranscript && (
@@ -284,17 +299,14 @@ function MandatoryCourses({ id }) {
         <p className="text-sm text-muted-foreground">
           Failed and unattended courses are mandatory unless an approved removal applies. Courses
           with a passing academic record are excluded.
+          {/* Req 69 (Mohy) */} Courses with an approved removal for the current term are excluded
+          too.{/* End Req 69 (Mohy) */}
         </p>
         <Button variant="outline" disabled={loading} onClick={refresh}>
           Refresh
         </Button>
       </div>
-      {result && !result.approvedRemovalsChecked && (
-        <p className="rounded-lg bg-warning p-3 text-sm text-warning-foreground">
-          Approved removals have not been checked. Verify any approved removals before using these
-          candidates to prepare a schedule.
-        </p>
-      )}
+      {/* Req 69 (Mohy): the server now excludes approved removals, so no warning. */}
       {error ? (
         <div role="alert">
           <EmptyState

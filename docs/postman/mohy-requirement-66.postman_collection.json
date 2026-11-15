@@ -1,0 +1,303 @@
+{
+  "info": {
+    "name": "Mohy · Req 66 · Search mandatory-course removal requests",
+    "description": "Run after a fresh `npm run seed`. Read-only, so it can be re-run (also after the req 64 collection). No IDs in the URL, so there are no malformed/nonexistent ID cases.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Log in as Coordinator (Tarek Nabil)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"tarek.nabil@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      }
+    },
+    {
+      "name": "Full list (baseline count)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json().data.requests;",
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('fullCount', r.length);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student ID, partial: 64-6400",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list?search=64-6400"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json().data.requests;",
+              "pm.test(\"Every row's student ID contains 64-6400; 64-64001 is listed\", () => { pm.response.to.have.status(200); pm.expect(r.length).to.be.above(0); r.forEach((x) => pm.expect(x.student.studentId.includes('64-6400')).to.eql(true)); pm.expect(r.some((x) => x.student.studentId === '64-64001')).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Course code, lowercase partial: math 10",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list?search=math%2010"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json().data.requests;",
+              "pm.test(\"Every row's course code contains MATH 10 (case-insensitive)\", () => { pm.response.to.have.status(200); pm.expect(r.length).to.be.above(0); r.forEach((x) => pm.expect(/math 10/i.test(x.course.code)).to.eql(true));  });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Advisor name, lowercase partial: omar kh",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list?search=omar%20kh"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json().data.requests;",
+              "pm.test(\"Every row was submitted by Omar Khaled; both 65-65001 requests are listed\", () => { pm.response.to.have.status(200); pm.expect(r.length).to.be.above(0); r.forEach((x) => pm.expect(x.advisor.fullName === 'Omar Khaled').to.eql(true)); pm.expect(r.filter((x) => x.student.studentId === '65-65001').length).to.eql(2); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Advisor GUC email, uppercase partial: RANIA.FATHY@GUC",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list?search=RANIA.FATHY%40GUC"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json().data.requests;",
+              "pm.test(\"Every row was submitted by rania.fathy@guc.edu.eg\", () => { pm.response.to.have.status(200); pm.expect(r.length).to.be.above(0); r.forEach((x) => pm.expect(x.advisor.email === 'rania.fathy@guc.edu.eg').to.eql(true));  });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Empty search → full list",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list?search="
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json().data.requests;",
+              "pm.test('200 and the full list', () => { pm.response.to.have.status(200); pm.expect(r.length).to.eql(Number(pm.collectionVariables.get('fullCount'))); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Blank search (spaces) → full list",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list?search=%20%20%20"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json().data.requests;",
+              "pm.test('200 and the full list', () => { pm.response.to.have.status(200); pm.expect(r.length).to.eql(Number(pm.collectionVariables.get('fullCount'))); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Regex is escaped: CSEN.70 matches nothing (an unescaped dot would match CSEN 701)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list?search=CSEN.70"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json().data.requests;",
+              "pm.test('200 and no rows', () => { pm.response.to.have.status(200); pm.expect(r.length).to.eql(0); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Regex is escaped: an unbalanced ( → 200, no rows",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list?search=("
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json().data.requests;",
+              "pm.test('200 and no rows', () => { pm.response.to.have.status(200); pm.expect(r.length).to.eql(0); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Search over 100 characters → 400",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list?search=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as Advisor (Rania Fathy)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"rania.fathy@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      }
+    },
+    {
+      "name": "Advisor → 403",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list?search=64"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log out",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/auth/logout"
+      }
+    },
+    {
+      "name": "No token → 401",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list?search=64"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "seedPassword",
+      "value": "Password123"
+    },
+    {
+      "key": "fullCount",
+      "value": ""
+    }
+  ]
+}

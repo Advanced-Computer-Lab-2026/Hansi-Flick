@@ -1,0 +1,231 @@
+{
+  "info": {
+    "name": "Mohy · Req 68 · Removal request details",
+    "description": "Run after a fresh `npm run seed`. Read-only, so it can be re-run. Request IDs are looked up from the list at runtime.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Log in as Coordinator (Tarek Nabil)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"tarek.nabil@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      }
+    },
+    {
+      "name": "Find a decided and a pending request in the list",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const r = pm.response.json().data.requests;",
+              "const approved = r.find((x) => x.student.studentId === '65-65001' && x.course.code === 'CSEN 701');",
+              "const pending = r.find((x) => x.student.studentId === '64-64001' && x.course.code === 'MATH 103');",
+              "pm.test('The seeded approved and pending requests are listed', () => { pm.expect(approved).to.be.an('object'); pm.expect(pending).to.be.an('object'); });",
+              "pm.collectionVariables.set('approvedId', approved._id); pm.collectionVariables.set('pendingId', pending._id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Decided request: every detail field",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/{{approvedId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const d = pm.response.json().data;",
+              "pm.test('HTTP 200', () => { pm.response.to.have.status(200);  });",
+              "pm.test('Student, course, Advisor, reason type and note', () => { pm.expect(d.student.fullName).to.eql('Req 65 Listing'); pm.expect(d.student.studentId).to.eql('65-65001'); pm.expect(d.course.code).to.eql('CSEN 701'); pm.expect(d.advisor.email).to.eql('omar.khaled@guc.edu.eg'); pm.expect(d.reason).to.eql('makeupEligibility'); pm.expect(d.reasonLabel).to.be.a('string'); pm.expect(d.explanation).to.include('Req 65 fixture'); });",
+              "pm.test('Status, submission and decision dates, decided by, response note', () => { pm.expect(d.status).to.eql('approved'); pm.expect(d.createdAt).to.include('2026-10-10'); pm.expect(d.decidedAt).to.include('2026-10-11'); pm.expect(d.decidedBy.fullName).to.eql('Tarek Nabil'); pm.expect(d.responseNote).to.include('approved'); });",
+              "pm.test('History: pending by Omar, then approved by Tarek', () => { pm.expect(d.history.map((h) => h.status)).to.eql(['pending', 'approved']); pm.expect(d.history[0].by.fullName).to.eql('Omar Khaled'); pm.expect(d.history[1].by.fullName).to.eql('Tarek Nabil'); });",
+              "pm.test('No password hashes or student emails', () => { const t = pm.response.text(); pm.expect(t).to.not.include('passwordHash'); pm.expect(t).to.not.include('@student.guc.edu.eg'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pending request: decision fields are empty",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/{{pendingId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const d = pm.response.json().data;",
+              "pm.test('200, pending, no decision yet, one history entry', () => { pm.response.to.have.status(200); pm.expect(d.status).to.eql('pending'); pm.expect(d.decidedAt).to.eql(null); pm.expect(d.decidedBy).to.eql(null); pm.expect(d.responseNote).to.eql(null); pm.expect(d.history.length).to.eql(1); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "\"list\" still returns the list (route order)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 with a requests array', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.requests).to.be.an('array'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Malformed request ID → 400",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/not-an-id"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().message).to.include(\"Invalid request ID\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Nonexistent request → 404",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/000000000000000000000000"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => { pm.response.to.have.status(404); pm.expect(pm.response.json().message).to.include(\"not found\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as Advisor (Rania Fathy)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"rania.fathy@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      }
+    },
+    {
+      "name": "Advisor → 403",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/{{approvedId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => { pm.response.to.have.status(403);  });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log out",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/auth/logout"
+      }
+    },
+    {
+      "name": "No token → 401",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/{{approvedId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => { pm.response.to.have.status(401);  });"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "seedPassword",
+      "value": "Password123"
+    },
+    {
+      "key": "approvedId",
+      "value": ""
+    },
+    {
+      "key": "pendingId",
+      "value": ""
+    }
+  ]
+}
