@@ -22,6 +22,12 @@ import AcademicHistory from './AcademicHistory'
 // Req 59 (Mohy): start
 import AdvisingDetails from './AdvisingDetails'
 // Req 59 (Mohy): end
+// Req 60 (Mohy): start
+import BachelorProject from './BachelorProject'
+// Req 60 (Mohy): end
+// Req 62 (Mohy)
+import DraftSchedule from './DraftSchedule'
+// End Req 62 (Mohy)
 // Req 64 (Mohy)
 import MandatoryRemovalRequests from './MandatoryRemovalRequests'
 // End Req 64 (Mohy)
@@ -95,6 +101,14 @@ function StudentWorkspace({ id, role }) {
   // Separate from canViewAdvisingTabs: Administrators get this tab and no other advising tab.
   const canViewAdvisingDetails = allowed && student?.role === ROLES.ADVISING_STUDENT
   // Req 59 (Mohy): end
+  // Req 62 (Mohy): only Advisor and Coordinator, even if canViewAdvisingTabs widens later,
+  // so the Administrator never opens a tab whose GET returns 403.
+  const canViewDraftSchedule =
+    canViewAdvisingTabs && [ROLES.ADVISOR, ROLES.COORDINATOR].includes(role)
+  // Bumped after a draft is created so the details card refetches its workflow status.
+  const [summaryVersion, setSummaryVersion] = useState(0)
+  const refreshSummary = () => setSummaryVersion((value) => value + 1)
+  // End Req 62 (Mohy)
 
   useEffect(() => {
     if (!allowed) return
@@ -155,7 +169,9 @@ function StudentWorkspace({ id, role }) {
         />
       ) : (
         <>
-          <StudentDetailsCard studentId={id} />
+          {/* Req 62 (Mohy): remount to refetch the workflow after a create */}
+          <StudentDetailsCard key={summaryVersion} studentId={id} />
+          {/* End Req 62 (Mohy) */}
           <Tabs defaultValue="schedule">
             <TabsList
               aria-label="Student workspace"
@@ -172,6 +188,9 @@ function StudentWorkspace({ id, role }) {
                   <TabsTrigger value="history">Academic history</TabsTrigger>
                   <TabsTrigger value="preferences">Preferences</TabsTrigger>
                   <TabsTrigger value="mandatory-courses">Mandatory-course candidates</TabsTrigger>
+                  {/* Req 60 (Mohy): start */}
+                  <TabsTrigger value="bachelor-project">Bachelor project</TabsTrigger>
+                  {/* Req 60 (Mohy): end */}
                   {/* Req 64 (Mohy): only Advisors request removals */}
                   {role === ROLES.ADVISOR && (
                     <TabsTrigger value="removal-requests">Removal requests</TabsTrigger>
@@ -180,6 +199,11 @@ function StudentWorkspace({ id, role }) {
                 </>
               )}
               {canViewTranscript && <TabsTrigger value="transcript">Transcript</TabsTrigger>}
+              {/* Req 62 (Mohy) */}
+              {canViewDraftSchedule && (
+                <TabsTrigger value="draft-schedule">Draft schedule</TabsTrigger>
+              )}
+              {/* End Req 62 (Mohy) */}
             </TabsList>
             <TabsContent value="schedule" className="pt-5">
               <StudentScheduleView studentId={id} />
@@ -202,6 +226,11 @@ function StudentWorkspace({ id, role }) {
                 <TabsContent value="mandatory-courses" className="pt-5">
                   <MandatoryCourses id={id} />
                 </TabsContent>
+                {/* Req 60 (Mohy): start */}
+                <TabsContent value="bachelor-project" className="pt-5">
+                  <BachelorProject studentId={id} />
+                </TabsContent>
+                {/* Req 60 (Mohy): end */}
                 {/* Req 64 (Mohy) */}
                 {role === ROLES.ADVISOR && (
                   <TabsContent value="removal-requests" className="pt-5">
@@ -216,6 +245,13 @@ function StudentWorkspace({ id, role }) {
                 <Transcript studentId={id} />
               </TabsContent>
             )}
+            {/* Req 62 (Mohy) */}
+            {canViewDraftSchedule && (
+              <TabsContent value="draft-schedule" className="pt-5">
+                <DraftSchedule studentId={id} onCreated={refreshSummary} />
+              </TabsContent>
+            )}
+            {/* End Req 62 (Mohy) */}
           </Tabs>
         </>
       )}

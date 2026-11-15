@@ -31,7 +31,10 @@ import OfferingDetailsPage from '@/pages/offerings/OfferingDetailsPage'
 import OfferingsPage from '@/pages/offerings/OfferingsPage'
 import PaymentsPage from '@/pages/extra-hours-payments/PaymentsPage'
 import ProfilePage from '@/pages/profile/ProfilePage'
+import ScheduleBuilderPage from '@/pages/schedule-builder/ScheduleBuilderPage'
+import ScheduleBuilderStudentsPage from '@/pages/schedule-builder/ScheduleBuilderStudentsPage'
 import MySchedulePage from '@/pages/schedules/MySchedulePage'
+import MySlotChangeRequestsPage from '@/pages/my-slot-change-requests/MySlotChangeRequestsPage'
 import ScheduleSwapPage from '@/pages/schedules/ScheduleSwapPage'
 import PreferencesPage from '@/pages/student-self/PreferencesPage'
 import WalletPage from '@/pages/student-self/WalletPage'
@@ -43,6 +46,10 @@ import SlotChangeRequestsPage from '@/pages/slot-change-requests/SlotChangeReque
 import PendingWorkPage from '@/pages/pending-work/PendingWorkPage'
 import ActivityHistoryPage from '@/pages/activity-history/ActivityHistoryPage'
 import ScheduleTemplatesPage from '@/pages/templates/ScheduleTemplatesPage'
+import FinancialRecordsPage from '@/pages/financials/FinancialRecordsPage'
+import FinancialRecordDetailsPage from '@/pages/financials/FinancialRecordDetailsPage'
+import SlotChangeReviewPage from '@/pages/slot-change-review/SlotChangeReviewPage'
+import SlotAssignmentPage from '@/pages/slot-assignment/SlotAssignmentPage'
 import TermsPage from '@/pages/terms/TermsPage'
 
 const { NORMAL_STUDENT, ADVISING_STUDENT, ADVISOR, COORDINATOR, ADMINISTRATOR } = ROLES
@@ -68,6 +75,13 @@ export const PAGES = [
     icon: Repeat,
     roles: [NORMAL_STUDENT],
     element: ScheduleSwapPage,
+  },
+  {
+    path: '/my-slot-change-requests',
+    title: 'My slot-change requests',
+    icon: Repeat,
+    roles: [ADVISING_STUDENT],
+    element: MySlotChangeRequestsPage,
   },
   {
     path: '/electives',
@@ -131,11 +145,32 @@ export const PAGES = [
   },
   { path: '/students', title: 'Students', icon: Users, roles: STAFF, element: StudentsPage },
   {
+    path: '/schedule-builder',
+    title: 'Schedule builder',
+    icon: CalendarDays,
+    roles: [ADVISOR, COORDINATOR],
+    element: ScheduleBuilderStudentsPage,
+  },
+  {
+    path: '/students/:id/schedule-builder',
+    title: 'Schedule builder',
+    roles: [ADVISOR, COORDINATOR],
+    nav: false,
+    element: ScheduleBuilderPage,
+  },
+  {
     path: '/students/:id',
     title: 'Student Workspace',
     roles: [ADVISOR, ...STAFF],
     nav: false,
     element: StudentWorkspacePage,
+  },
+  {
+    path: '/students/:id/slot-assignment',
+    title: 'Slot assignment',
+    roles: [ADVISOR, COORDINATOR],
+    nav: false,
+    element: SlotAssignmentPage,
   },
   {
     path: '/advisors',
@@ -157,6 +192,13 @@ export const PAGES = [
     icon: Repeat,
     roles: [ADVISOR, COORDINATOR],
     element: SlotChangeRequestsPage,
+  },
+  {
+    path: '/slot-change-requests/:id',
+    title: 'Slot-change request',
+    roles: [ADVISOR, COORDINATOR],
+    nav: false,
+    element: SlotChangeReviewPage,
   },
   {
     path: '/requests',
@@ -219,7 +261,14 @@ export const PAGES = [
     title: 'Financial records',
     icon: Receipt,
     roles: STAFF,
-    sprint: 2,
+    element: FinancialRecordsPage,
+  },
+  {
+    path: '/financial-records/:id',
+    title: 'Financial record details',
+    roles: STAFF,
+    nav: false,
+    element: FinancialRecordDetailsPage,
   },
   {
     path: '/activity-history',

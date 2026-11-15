@@ -1,0 +1,1225 @@
+{
+  "info": {
+    "name": "Mohy — Requirement 70 view other eligible courses",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Req 70: an Advisor or Coordinator views the courses an advising student can take in the selected term besides the mandatory ones (req 63). Read-only. Run on a freshly seeded database (npm run seed); the collection logs in by itself and finds the Req 70 fixtures (70-70001 … 70-70019) by student ID. Set baseUrl if the server is not on localhost:5001."
+  },
+  "item": [
+    {
+      "name": "Log in as Coordinator (Tarek Nabil)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"tarek.nabil@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Find the Req 70 students",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students?search=Req%2070"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
+              "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const students = body.data;",
+              "const map = {\"70-70001\": \"normal\", \"70-70002\": \"completed\", \"70-70003\": \"prereqUnmet\", \"70-70004\": \"prereqMet\", \"70-70005\": \"prereqInProgress\", \"70-70006\": \"seasonDraft\", \"70-70007\": \"mandatory\", \"70-70008\": \"extraHours\", \"70-70009\": \"inDraft\", \"70-70010\": \"allowanceFull\", \"70-70011\": \"semester2\", \"70-70012\": \"undeclared\", \"70-70013\": \"otherAdvisor\", \"70-70014\": \"noDraft\", \"70-70015\": \"semesterAhead\", \"70-70016\": \"electiveOdd\", \"70-70017\": \"electiveParity\", \"70-70018\": \"electiveSemester10\", \"70-70019\": \"electiveOrigin10\"};",
+              "pm.test(\"All 19 Req 70 students are seeded\", () => pm.expect(students.filter((s) => map[s.studentId]).length).to.eql(19));",
+              "students.forEach((s) => { if (map[s.studentId]) pm.collectionVariables.set(`${map[s.studentId]}Id`, s._id); });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Find the Req 62 normal student",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students?search=Req%2062"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
+              "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const normal = body.data.find((s) => s.studentId === \"62-62005\");",
+              "pm.test(\"The Req 62 normal student is seeded\", () => pm.expect(normal).to.be.an(\"object\"));",
+              "pm.collectionVariables.set(\"normalStudentId\", normal._id);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Coordinator views 001 → 200",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{normalId}}/eligible-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
+              "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Coordinator sees the eligible list\", () => pm.expect(data.courses.length).to.be.above(0));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log out",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/auth/logout"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "No token → 401",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{normalId}}/eligible-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
+              "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as assigned Advisor (Rania Fathy)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"rania.fathy@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Draft before (for the no-write check)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{normalId}}/draft-schedule"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
+              "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set(\"draftBefore\", JSON.stringify(data.schedule));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "001 normal: several eligible courses",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{normalId}}/eligible-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
+              "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Response shape\", () => pm.expect(data).to.include.all.keys(\"student\",\"term\",\"allowance\",\"usedMandatory\",\"usedOther\",\"remaining\",\"draft\",\"courses\",\"excluded\"));",
+              "pm.test(\"Student summary\", () => { pm.expect(data.student.studentId).to.eql(\"70-70001\"); pm.expect(data.student.semester).to.eql(7); pm.expect(data.student.major).to.eql(\"CSEN\"); });",
+              "pm.test(\"No private fields\", () => { const t = JSON.stringify(body); [\"email\",\"passwordHash\",\"gpa\"].forEach((f) => pm.expect(t).to.not.include(f)); });",
+              "pm.test(\"Allowance 28, nothing used\", () => { pm.expect(data.allowance).to.eql(28); pm.expect(data.usedMandatory).to.eql(0); pm.expect(data.usedOther).to.eql(0); pm.expect(data.remaining).to.eql(28); });",
+              "pm.test(\"Draft exists\", () => pm.expect(data.draft).to.eql({ exists: true, status: \"draft\", reopened: false }));",
+              "pm.test(\"CSEN 701 is eligible\", () => pm.expect(ok(\"CSEN 701\")).to.be.an(\"object\"));",
+              "pm.test(\"CSEN 702 is eligible\", () => pm.expect(ok(\"CSEN 702\")).to.be.an(\"object\"));",
+              "pm.test(\"CSEN 703 is eligible\", () => pm.expect(ok(\"CSEN 703\")).to.be.an(\"object\"));",
+              "pm.test(\"CSEN 704 is eligible\", () => pm.expect(ok(\"CSEN 704\")).to.be.an(\"object\"));",
+              "pm.test(\"DMET 502 is eligible\", () => pm.expect(ok(\"DMET 502\")).to.be.an(\"object\"));",
+              "pm.test(\"Each course has an offeringId, inDraft false, fitsRemaining true\", () => data.courses.forEach((c) => { pm.expect(c.offeringId).to.be.a(\"string\"); pm.expect(c.inDraft).to.eql(false); pm.expect(c.fitsRemaining).to.eql(true); }));",
+              "pm.test(\"Sorted by semester then code\", () => { const k = data.courses.map((c) => [c.curriculumSemester ?? 99, c.code]); const s = [...k].sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1])); pm.expect(k).to.eql(s); });",
+              "pm.test(\"DMET 706 → NOT_IN_PLAN\", () => pm.expect(ex(\"DMET 706\") && ex(\"DMET 706\").reasonCode).to.eql(\"NOT_IN_PLAN\"));",
+              "pm.test(\"CSEN 901 → SEMESTER_AHEAD\", () => pm.expect(ex(\"CSEN 901\") && ex(\"CSEN 901\").reasonCode).to.eql(\"SEMESTER_AHEAD\"));",
+              "pm.test(\"CSEN 602 → NOT_OFFERED_SEASON\", () => pm.expect(ex(\"CSEN 602\") && ex(\"CSEN 602\").reasonCode).to.eql(\"NOT_OFFERED_SEASON\"));",
+              "pm.test(\"CSEN 102 → NO_OFFERING_THIS_TERM\", () => pm.expect(ex(\"CSEN 102\") && ex(\"CSEN 102\").reasonCode).to.eql(\"NO_OFFERING_THIS_TERM\"));",
+              "pm.test(\"Passed but not offered: allReasons keeps COMPLETED\", () => pm.expect(ex(\"CSEN 102\").allReasons.map((r) => r.reasonCode)).to.include(\"COMPLETED\"));",
+              "pm.collectionVariables.set(\"termId\", data.term._id);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET does not write: the draft is unchanged",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{normalId}}/draft-schedule"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
+              "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Same draft document as before the GET\", () => pm.expect(JSON.stringify(data.schedule)).to.eql(pm.collectionVariables.get(\"draftBefore\")));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "002 completed course excluded",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{completedId}}/eligible-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
+              "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"CSEN 701 → COMPLETED\", () => pm.expect(ex(\"CSEN 701\") && ex(\"CSEN 701\").reasonCode).to.eql(\"COMPLETED\"));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "003 prerequisite not passed",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{prereqUnmetId}}/eligible-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
+              "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"CSEN 702 → PREREQ_UNMET\", () => pm.expect(ex(\"CSEN 702\") && ex(\"CSEN 702\").reasonCode).to.eql(\"PREREQ_UNMET\"));",
+              "pm.test(\"Lists the missing code\", () => pm.expect(ex(\"CSEN 702\").reason).to.include(\"CSEN 601\"));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "004 prerequisite met (failed then passed)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{prereqMetId}}/eligible-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
+              "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"CSEN 702 is eligible\", () => pm.expect(ok(\"CSEN 702\")).to.be.an(\"object\"));",
+              "pm.test(\"Prerequisite codes\", () => pm.expect(ok(\"CSEN 702\").prerequisites).to.eql([\"CSEN 601\"]));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "005 prerequisite in progress doesn't count (D1)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{prereqInProgressId}}/eligible-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
+              "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"CSEN 702 → PREREQ_UNMET\", () => pm.expect(ex(\"CSEN 702\") && ex(\"CSEN 702\").reasonCode).to.eql(\"PREREQ_UNMET\"));",
+              "pm.test(\"CSEN 601 is in progress\", () => pm.expect(ex(\"CSEN 601\").allReasons.map((r) => r.reasonCode)).to.include(\"IN_PROGRESS\"));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "006 other season and unpublished offering",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{seasonDraftId}}/eligible-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
+              "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"CSEN 602 → NOT_OFFERED_SEASON\", () => pm.expect(ex(\"CSEN 602\") && ex(\"CSEN 602\").reasonCode).to.eql(\"NOT_OFFERED_SEASON\"));",
+              "pm.test(\"CSEN 501 → NOT_PUBLISHED\", () => pm.expect(ex(\"CSEN 501\") && ex(\"CSEN 501\").reasonCode).to.eql(\"NOT_PUBLISHED\"));",
+              "pm.test(\"Season reason text\", () => pm.expect(ex(\"CSEN 602\").reason).to.eql(\"Not offered in Winter\"));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "007 mandatory, approved removal (D5), pending removal",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{mandatoryId}}/eligible-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
+              "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"CSEN 703 → MANDATORY\", () => pm.expect(ex(\"CSEN 703\") && ex(\"CSEN 703\").reasonCode).to.eql(\"MANDATORY\"));",
+              "pm.test(\"CSEN 701 → MANDATORY\", () => pm.expect(ex(\"CSEN 701\") && ex(\"CSEN 701\").reasonCode).to.eql(\"MANDATORY\"));",
+              "pm.test(\"CSEN 704 → REMOVAL_APPROVED\", () => pm.expect(ex(\"CSEN 704\") && ex(\"CSEN 704\").reasonCode).to.eql(\"REMOVAL_APPROVED\"));",
+              "pm.test(\"Mandatory wording\", () => pm.expect(ex(\"CSEN 703\").reason).to.eql(\"Handled in Mandatory courses\"));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "008 pending extra-hours course (D4)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{extraHoursId}}/eligible-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
+              "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"CSEN 704 → IN_EXTRA_HOURS\", () => pm.expect(ex(\"CSEN 704\") && ex(\"CSEN 704\").reasonCode).to.eql(\"IN_EXTRA_HOURS\"));",
+              "pm.test(\"Names the request\", () => pm.expect(ex(\"CSEN 704\").reason).to.match(/^In extra-hours request EH-\\d+ \\(pending\\)$/));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "009 non-mandatory draft entry → inDraft",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{inDraftId}}/eligible-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
+              "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"CSEN 704 is eligible\", () => pm.expect(ok(\"CSEN 704\")).to.be.an(\"object\"));",
+              "pm.test(\"inDraft true and fits\", () => { pm.expect(ok(\"CSEN 704\").inDraft).to.eql(true); pm.expect(ok(\"CSEN 704\").fitsRemaining).to.eql(true); });",
+              "pm.test(\"Other hours counted\", () => { pm.expect(data.usedOther).to.eql(4); pm.expect(data.remaining).to.eql(24); });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "010 mandatory fills the allowance (D6)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{allowanceFullId}}/eligible-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
+              "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"28 of 28 used by mandatory\", () => { pm.expect(data.allowance).to.eql(28); pm.expect(data.usedMandatory).to.eql(28); pm.expect(data.remaining).to.eql(0); });",
+              "pm.test(\"Still listed, all flagged\", () => { pm.expect(data.courses.length).to.be.above(0); data.courses.forEach((c) => pm.expect(c.fitsRemaining).to.eql(false)); });",
+              "pm.test(\"CSEN 701 → MANDATORY\", () => pm.expect(ex(\"CSEN 701\") && ex(\"CSEN 701\").reasonCode).to.eql(\"MANDATORY\"));",
+              "pm.test(\"Only electives are listed\", () => data.courses.forEach((c) => pm.expect(c.courseType).to.eql(\"elective\")));",
+              "pm.test(\"CSEN 911 is eligible\", () => pm.expect(ok(\"CSEN 911\")).to.be.an(\"object\"));",
+              "pm.test(\"CSEN 1090 → ELECTIVE_PARITY\", () => pm.expect(ex(\"CSEN 1090\") && ex(\"CSEN 1090\").reasonCode).to.eql(\"ELECTIVE_PARITY\"));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "011 semester 2: no allowance",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{semester2Id}}/eligible-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
+              "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Allowance and remaining null\", () => { pm.expect(data.allowance).to.eql(null); pm.expect(data.remaining).to.eql(null); pm.expect(data.allowanceNote).to.eql(\"Not defined for this semester\"); });",
+              "pm.test(\"fitsRemaining null\", () => data.courses.forEach((c) => pm.expect(c.fitsRemaining).to.eql(null)));",
+              "pm.test(\"CSEN 701 → SEMESTER_AHEAD\", () => pm.expect(ex(\"CSEN 701\") && ex(\"CSEN 701\").reasonCode).to.eql(\"SEMESTER_AHEAD\"));",
+              "pm.test(\"DMET 913 is eligible\", () => pm.expect(ok(\"DMET 913\")).to.be.an(\"object\"));",
+              "pm.test(\"CSEN 1090 is eligible\", () => pm.expect(ok(\"CSEN 1090\")).to.be.an(\"object\"));",
+              "pm.test(\"CSEN 911 → PREREQ_UNMET\", () => pm.expect(ex(\"CSEN 911\") && ex(\"CSEN 911\").reasonCode).to.eql(\"PREREQ_UNMET\"));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "012 undeclared major (D8)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{undeclaredId}}/eligible-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
+              "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Major not declared\", () => { pm.expect(data.message).to.eql(\"Major not declared\"); pm.expect(data.courses).to.eql([]); pm.expect(data.excluded).to.eql([]); });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "013 Omar's student: Rania can view → 200",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{otherAdvisorId}}/eligible-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
+              "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"CSEN 701 is eligible\", () => pm.expect(ok(\"CSEN 701\")).to.be.an(\"object\"));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "014 no draft: still lists",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{noDraftId}}/eligible-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
+              "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"No draft, courses listed\", () => { pm.expect(data.draft.exists).to.eql(false); pm.expect(data.courses.length).to.be.above(0); });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "015 semester ahead",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{semesterAheadId}}/eligible-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
+              "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"CSEN 701 → SEMESTER_AHEAD\", () => pm.expect(ex(\"CSEN 701\") && ex(\"CSEN 701\").reasonCode).to.eql(\"SEMESTER_AHEAD\"));",
+              "pm.test(\"Reason text\", () => pm.expect(ex(\"CSEN 701\").reason).to.eql(\"Curriculum semester 7 is after the student's semester 5\"));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "016 origin 9 in semester 7 → eligible",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{electiveOddId}}/eligible-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
+              "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"CSEN 911 is eligible\", () => pm.expect(ok(\"CSEN 911\")).to.be.an(\"object\"));",
+              "pm.test(\"Elective with origin 9\", () => { pm.expect(ok(\"CSEN 911\").courseType).to.eql(\"elective\"); pm.expect(ok(\"CSEN 911\").curriculumSemester).to.eql(9); });",
+              "pm.test(\"CSEN 1090 → ELECTIVE_PARITY\", () => pm.expect(ex(\"CSEN 1090\") && ex(\"CSEN 1090\").reasonCode).to.eql(\"ELECTIVE_PARITY\"));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "017 origin 9 in semester 8 → ELECTIVE_PARITY",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{electiveParityId}}/eligible-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
+              "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"CSEN 911 → ELECTIVE_PARITY\", () => pm.expect(ex(\"CSEN 911\") && ex(\"CSEN 911\").reasonCode).to.eql(\"ELECTIVE_PARITY\"));",
+              "pm.test(\"Parity reason text\", () => pm.expect(ex(\"CSEN 911\").reason).to.eql(\"Elective for odd semesters (origin 9); student is in semester 8\"));",
+              "pm.test(\"DMET 913 is eligible\", () => pm.expect(ok(\"DMET 913\")).to.be.an(\"object\"));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "018 semester 10: origin 9 blocked, no-origin elective eligible",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{electiveSemester10Id}}/eligible-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
+              "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"CSEN 911 → ELECTIVE_PARITY\", () => pm.expect(ex(\"CSEN 911\") && ex(\"CSEN 911\").reasonCode).to.eql(\"ELECTIVE_PARITY\"));",
+              "pm.test(\"DMET 913 is eligible\", () => pm.expect(ok(\"DMET 913\")).to.be.an(\"object\"));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "019 semester 10: origin 10 elective eligible",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{electiveOrigin10Id}}/eligible-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
+              "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"CSEN 1090 is eligible\", () => pm.expect(ok(\"CSEN 1090\")).to.be.an(\"object\"));",
+              "pm.test(\"Origin 10\", () => pm.expect(ok(\"CSEN 1090\").curriculumSemester).to.eql(10));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "?term= the current term → 200",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{normalId}}/eligible-courses?term={{termId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
+              "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Same term\", () => pm.expect(data.term._id).to.eql(pm.collectionVariables.get(\"termId\")));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "?term= malformed → 400",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{normalId}}/eligible-courses?term=not-a-term"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
+              "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "?term= nonexistent → 404",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{normalId}}/eligible-courses?term=000000000000000000000000"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
+              "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Malformed student ID → 400",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/not-an-id/eligible-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
+              "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Nonexistent student → 404",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/000000000000000000000000/eligible-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
+              "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Normal student → 404 (B2)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{normalStudentId}}/eligible-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
+              "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"Message\", () => pm.expect(body.message).to.eql(\"Advising student not found\"));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as another Advisor (Omar Khaled)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"omar.khaled@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Omar on Rania's student → 200 (viewing is open)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{normalId}}/eligible-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
+              "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as Administrator (Hoda Mansour)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"hoda.mansour@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Administrator → 403 (D7)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{normalId}}/eligible-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
+              "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as advising student (Req 70 Normal)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"req70.normal@student.guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student → 403",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{normalId}}/eligible-courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
+              "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log out",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/auth/logout"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "}"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "seedPassword",
+      "value": "Password123"
+    },
+    {
+      "key": "termId",
+      "value": ""
+    },
+    {
+      "key": "draftBefore",
+      "value": ""
+    },
+    {
+      "key": "normalStudentId",
+      "value": ""
+    },
+    {
+      "key": "normalId",
+      "value": ""
+    },
+    {
+      "key": "completedId",
+      "value": ""
+    },
+    {
+      "key": "prereqUnmetId",
+      "value": ""
+    },
+    {
+      "key": "prereqMetId",
+      "value": ""
+    },
+    {
+      "key": "prereqInProgressId",
+      "value": ""
+    },
+    {
+      "key": "seasonDraftId",
+      "value": ""
+    },
+    {
+      "key": "mandatoryId",
+      "value": ""
+    },
+    {
+      "key": "extraHoursId",
+      "value": ""
+    },
+    {
+      "key": "inDraftId",
+      "value": ""
+    },
+    {
+      "key": "allowanceFullId",
+      "value": ""
+    },
+    {
+      "key": "semester2Id",
+      "value": ""
+    },
+    {
+      "key": "undeclaredId",
+      "value": ""
+    },
+    {
+      "key": "otherAdvisorId",
+      "value": ""
+    },
+    {
+      "key": "noDraftId",
+      "value": ""
+    },
+    {
+      "key": "semesterAheadId",
+      "value": ""
+    },
+    {
+      "key": "electiveOddId",
+      "value": ""
+    },
+    {
+      "key": "electiveParityId",
+      "value": ""
+    },
+    {
+      "key": "electiveSemester10Id",
+      "value": ""
+    },
+    {
+      "key": "electiveOrigin10Id",
+      "value": ""
+    }
+  ]
+}

@@ -21,6 +21,18 @@ import {
   PROBATION_GPA_THRESHOLD,
 } from '../../constants/index.js'
 // Req 59 (Mohy): end
+// Req 60 (Mohy): start
+import seedBachelorProjectFixtures from './mohy-bachelor-project.js'
+// Req 60 (Mohy): end
+// Req 62 (Mohy)
+import seedDraftScheduleFixtures from './mohy-draft-schedule.js'
+// End Req 62 (Mohy)
+// Req 63 (Mohy)
+import seedMandatoryCourseFixtures from './mohy-mandatory-courses.js'
+// End Req 63 (Mohy)
+// Req 70 (Mohy)
+import seedEligibleCourseFixtures from './mohy-eligible-courses.js'
+// End Req 70 (Mohy)
 // Req 64 (Mohy)
 import seedMandatoryRemovalFixtures from './mohy-mandatory-removal.js'
 // End Req 64 (Mohy)
@@ -39,6 +51,18 @@ export default async function seed(base) {
     // Req 59 (Mohy): start
     await seedAdvisingDetailsFixtures(base)
     // Req 59 (Mohy): end
+    // Req 60 (Mohy): start
+    await seedBachelorProjectFixtures()
+    // Req 60 (Mohy): end
+    // Req 62 (Mohy)
+    await seedDraftScheduleFixtures()
+    // End Req 62 (Mohy)
+    // Req 63 (Mohy)
+    await seedMandatoryCourseFixtures()
+    // End Req 63 (Mohy)
+    // Req 70 (Mohy)
+    await seedEligibleCourseFixtures()
+    // End Req 70 (Mohy)
     // Req 64 (Mohy)
     await seedMandatoryRemovalFixtures()
     // End Req 64 (Mohy)
@@ -183,7 +207,9 @@ async function seedTranscriptPdfFixtures(passwordHash, assignedAdvisor) {
         .repeat(3)
         .trim(),
       creditHours: 6,
-      courseType: COURSE_TYPES.CORE,
+      // An elective, so no student "owes" it: graduation plans count every core
+      // curriculum course, and this one is created after the graduation demo student.
+      courseType: COURSE_TYPES.ELECTIVE,
       curriculum: [{ major: MAJORS.CSEN, semester: null }],
     })
   if (course.code !== 'CSEN 956') throw new Error('Req 56 fixture course ID is already in use')

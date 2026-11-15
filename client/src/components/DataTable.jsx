@@ -58,6 +58,8 @@ function matchesSearch(row, columnId, search) {
 //   />
 //
 // Set `enableSorting: false` on a column to stop it sorting (e.g. an actions column).
+// `toolbar` can also be a function receiving { matchingRows, loading }.
+// The rows follow the current filters and sort order, before pagination.
 export default function DataTable({
   columns,
   data = [],
@@ -101,6 +103,13 @@ export default function DataTable({
   const { pageIndex } = table.getState().pagination
   const firstShown = filteredCount ? pageIndex * pageSize + 1 : 0
   const lastShown = Math.min((pageIndex + 1) * pageSize, filteredCount)
+  const toolbarContent =
+    typeof toolbar === 'function'
+      ? toolbar({
+          matchingRows: table.getPrePaginationRowModel().rows.map((row) => row.original),
+          loading,
+        })
+      : toolbar
 
   const clearFilters = () => {
     setGlobalFilter('')
@@ -149,7 +158,7 @@ export default function DataTable({
             Clear filters
           </Button>
         )}
-        {toolbar && <div className="ml-auto flex gap-2.5">{toolbar}</div>}
+        {toolbarContent && <div className="ml-auto flex gap-2.5">{toolbarContent}</div>}
       </div>
 
       <div className="overflow-x-auto">
