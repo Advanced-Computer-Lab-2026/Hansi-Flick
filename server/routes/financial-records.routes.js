@@ -5,6 +5,7 @@ import requireRole from '../middleware/require-role.js'
 import {
   getFinancialRecord,
   getFinancialRecords,
+  reverseFinancialRecordController,
 } from '../controllers/financial-records.controller.js'
 
 const router = Router()
@@ -22,6 +23,13 @@ router.get(
   authenticate,
   requireRole(ROLES.COORDINATOR, ROLES.ADMINISTRATOR),
   getFinancialRecord,
+)
+
+router.post(
+  '/:id/reverse',
+  authenticate,
+  requireRole(ROLES.COORDINATOR, ROLES.ADMINISTRATOR),
+  reverseFinancialRecordController,
 )
 
 export default router
