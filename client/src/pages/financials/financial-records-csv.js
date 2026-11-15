@@ -1,3 +1,6 @@
+import { PAYMENT_STATUS_LABELS, SETTLEMENT_OPTION_LABELS } from '@/constants'
+import { formatRecordDate } from './financial-records-format'
+
 const HEADERS = [
   'Student ID',
   'Student',
@@ -22,12 +25,6 @@ function csvCell(value) {
   return `"${safeText.replaceAll('"', '""')}"`
 }
 
-function formatDate(value) {
-  if (value == null || value === '') return ''
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('en-GB')
-}
-
 export function buildFinancialRecordsCsv(records) {
   const rows = records.map((record) => [
     record.studentId,
@@ -35,11 +32,11 @@ export function buildFinancialRecordsCsv(records) {
     record.request,
     record.requestId,
     record.amount,
-    record.settlementOption,
+    SETTLEMENT_OPTION_LABELS[record.settlementOption] ?? record.settlementOption,
     record.transactionReference,
     record.deferredReference,
-    formatDate(record.date),
-    record.status,
+    formatRecordDate(record.date),
+    PAYMENT_STATUS_LABELS[record.status] ?? record.status,
   ])
 
   const lines = [HEADERS, ...rows].map((row) => row.map(csvCell).join(','))
