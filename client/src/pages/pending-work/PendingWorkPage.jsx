@@ -4,6 +4,7 @@ import EmptyState from '@/components/EmptyState'
 import PageHeader from '@/components/PageHeader'
 import StatCard, { StatGroup } from '@/components/StatCard'
 import StatusBadge from '@/components/StatusBadge'
+import { Button } from '@/components/ui/button'
 import api, { getErrorMessage } from '@/lib/api'
 import { toast } from 'sonner'
 
@@ -126,12 +127,12 @@ export default function PendingWorkPage() {
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
-        title="Pending work"
+        title="Requests"
         meta="Coordinator workflow dashboard"
-        action={
-          <button className="rounded-md border px-3 py-2 text-sm" onClick={load}>
+        actions={
+          <Button variant="outline" onClick={load}>
             Refresh
-          </button>
+          </Button>
         }
       />
       <StatGroup>
