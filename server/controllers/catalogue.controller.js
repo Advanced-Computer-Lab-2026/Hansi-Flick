@@ -1,6 +1,8 @@
 import {
   AcademicRecord,
   CourseOffering,
+  GraduationPlan,
+  ExitExamRequest,
   ScheduleTemplate,
   StudentSchedule,
 } from '../models/index.js'
@@ -54,6 +56,8 @@ export async function deleteCourse(req, res) {
   const course = await findCourse(req.params.id)
   const checks = [
     [CourseOffering, { course: course._id }, 'course offerings'],
+    [GraduationPlan, { 'placements.course': course._id }, 'graduation plans'],
+    [ExitExamRequest, { course: course._id }, 'exit-exam requests'],
     [AcademicRecord, { course: course._id }, 'academic records'],
     [ScheduleTemplate, { 'entries.course': course._id }, 'schedule templates'],
     [StudentSchedule, { 'entries.course': course._id }, 'student schedules'],

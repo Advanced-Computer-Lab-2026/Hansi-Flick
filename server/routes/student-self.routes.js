@@ -29,7 +29,6 @@ function currentTermOrFail() {
     return term
   })
 }
-
 function normalizePreferencePayload(body = {}) {
   const arrayFields = [
     'preferredDays',

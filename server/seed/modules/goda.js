@@ -5,7 +5,7 @@ import {
   ROLES,
   SLOT_TYPES,
 } from '../../constants/index.js'
-import { ScheduleTemplate, User } from '../../models/index.js'
+import { ScheduleTemplate, Slot, User } from '../../models/index.js'
 
 // Owner: Goda. Extra seed data for schedule templates and schedules (reqs 28–34, 49).
 // Runs after seed/base.js; `base` holds everything base created (see the end of
@@ -15,7 +15,8 @@ import { ScheduleTemplate, User } from '../../models/index.js'
 // Base already seeds the Winter 2026 semester 7 templates and assigns every normal
 // student to one. This adds:
 // - a published Spring 2026 template, so the templates page has a second term;
-// - two CSEN semester 7 normal students with no group yet, to assign (req 30).
+// - two CSEN semester 7 normal students with no group yet, to assign (req 30);
+// - a full DMET 703 tutorial, for slot assignment (reqs 75-78, below).
 export default async function seed(base) {
   const { spring } = base.offerings
   const entry = (code, slotTypes) => {
@@ -59,4 +60,15 @@ export default async function seed(base) {
       completedHours: 170,
     })),
   )
+
+  // Slot assignment (reqs 75-78) uses Yasmin's draft from base: DMET 703 still needs
+  // a tutorial. Tutorial 5 is made full by lowering its capacity to the students
+  // already in it, so "no seats left" can be shown without changing anyone's
+  // schedule. Tutorials 6-8 keep their seats.
+  const dmet703Tutorial5 = base.offerings.winter['DMET 703'].slots.find(
+    (slot) => slot.slotType === SLOT_TYPES.TUTORIAL && slot.groupNumber === 5,
+  )
+  const tutorial = await Slot.findById(dmet703Tutorial5._id)
+  tutorial.maxCapacity = Math.max(1, tutorial.assignedCount)
+  await tutorial.save()
 }
