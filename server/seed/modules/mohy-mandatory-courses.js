@@ -34,8 +34,8 @@ import { nextReference } from '../../utils/next-reference.js'
 //
 // Current-term offerings from base.js: published CSEN 701 (5h), CSEN 702 (5h),
 // CSEN 703 (4h), DMET 502 (6h), CSEN 901, CSEN 903, DMET 901 (4h each); unpublished
-// CSEN 501; layal.js adds an unpublished MATH 103. PHYS 1063 is a fixture-only winter
-// course created here with no offering, so "no offering this term" stays true whatever
+// CSEN 501; layal.js adds an unpublished MATH 103. PHYS 1063 is a fixture-only elective
+// (no fixed semester) created here with no offering, so "no offering this term" stays true whatever
 // other modules offer (graduation-plans.js, which runs before this module, creates an
 // offering for the first introductory course without one, e.g. PHYS 101). Catalogue
 // seasons: odd semesters winter, even spring, so CSEN 602 (semester 6) is not offered
@@ -53,10 +53,12 @@ export const REQ63_NO_OFFERING_COURSE = Object.freeze({
   lectureHours: 3,
   tutorialHours: 2,
   labHours: 0,
-  courseType: COURSE_TYPES.CORE,
+  // An elective with no fixed semester, so no student "owes" it: graduation plans
+  // and bachelor-project eligibility only count core courses in semesters 1-6.
+  courseType: COURSE_TYPES.ELECTIVE,
   curriculum: [
-    { major: MAJORS.CSEN, semester: 1 },
-    { major: MAJORS.DMET, semester: 1 },
+    { major: MAJORS.CSEN, semester: null },
+    { major: MAJORS.DMET, semester: null },
   ],
   offeringSeasons: [SEASONS.WINTER, SEASONS.SPRING],
   prerequisites: [],
