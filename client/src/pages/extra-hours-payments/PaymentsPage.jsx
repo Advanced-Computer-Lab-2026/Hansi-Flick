@@ -394,7 +394,7 @@ export default function PaymentsPage() {
   return (
     <>
       <PageHeader
-        title="Extra-Hours Payments"
+        title="Extra-hours payments"
         meta={
           <>
             <span>Advising student</span>
