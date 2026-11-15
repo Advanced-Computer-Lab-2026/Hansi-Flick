@@ -168,7 +168,7 @@ function FinancialRecordDetails({ id }) {
             if (!open) setConfirmation(null)
           }}
           title={confirmationAction.title}
-          description={`${confirmationAction.describe(amount)} The extra hours will be revoked and linked courses will be removed from the student's schedule.`}
+          description={`${confirmationAction.describe(amount)} The extra hours will be revoked and linked courses will be removed from the student's schedule if it hasn't been processed yet.`}
           confirmLabel={confirmationAction.label}
           destructive
           onConfirm={confirmReversal}

@@ -3,6 +3,7 @@ import {
   EXTRA_HOURS_DECISION,
   PAYMENT_STATUS,
   ROLES,
+  SCHEDULE_STATUS,
   SETTLEMENT_OPTIONS,
   SETTLEMENT_STATUS,
   TRANSACTION_TYPES,
@@ -62,6 +63,8 @@ export async function removeReversedRequestCourses(request, session) {
     term: request.term,
   }).session(session)
   if (!schedule) return 0
+  // Req 102 revokes only unapplied additions: a processed schedule keeps its courses.
+  if (schedule.status === SCHEDULE_STATUS.PROCESSED) return 0
 
   const requestId = String(request._id)
   const isLinked = (entry) => String(entry.extraHoursRequest) === requestId
