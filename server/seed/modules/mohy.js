@@ -201,7 +201,9 @@ async function seedTranscriptPdfFixtures(passwordHash, assignedAdvisor) {
         .repeat(3)
         .trim(),
       creditHours: 6,
-      courseType: COURSE_TYPES.CORE,
+      // An elective, so no student "owes" it: graduation plans count every core
+      // curriculum course, and this one is created after the graduation demo student.
+      courseType: COURSE_TYPES.ELECTIVE,
       curriculum: [{ major: MAJORS.CSEN, semester: null }],
     })
   if (course.code !== 'CSEN 956') throw new Error('Req 56 fixture course ID is already in use')
