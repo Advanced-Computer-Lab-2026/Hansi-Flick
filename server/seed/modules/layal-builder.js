@@ -13,7 +13,11 @@ import {
 // and confined to a dedicated example student. No slots or seats are assigned.
 export default async function seedBuilder(
   base,
-  { email = 'layal.builder@student.guc.edu.eg', studentId = '71-74001' } = {},
+  {
+    email = 'layal.builder@student.guc.edu.eg',
+    studentId = '71-74001',
+    fullName = 'Layal schedule builder example',
+  } = {},
 ) {
   const existing = await User.findOne({ email })
   if (existing) return { studentId: existing._id, created: false }
@@ -54,7 +58,7 @@ export default async function seedBuilder(
   if (!first || !second)
     throw new Error('The builder example needs two independent published CSEN offerings')
   const student = await User.create({
-    fullName: 'Layal schedule builder example',
+    fullName,
     email,
     studentId,
     passwordHash: await bcrypt.hash('Password123', 10),

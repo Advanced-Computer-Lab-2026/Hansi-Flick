@@ -14,6 +14,7 @@ import { ROLES, SEASON_LABELS } from '@/constants'
 import { useAuth } from '@/context/auth-context'
 import api, { getErrorMessage } from '@/lib/api'
 import { displayedCredits, optionalIds, sameSelection } from './builder-helpers'
+import ScheduleProcessingPanel from '@/pages/schedule-processing/ScheduleProcessingPanel'
 
 const courseColumns = [
   {
@@ -368,6 +369,15 @@ function Builder({ studentId, term, user }) {
             </>
           )}
         </>
+      )}
+      {data?.schedule && (
+        <ScheduleProcessingPanel
+          key={data.revision}
+          studentId={studentId}
+          termId={data.term._id}
+          hasUnsavedChanges={dirty || saving}
+          onChanged={reload}
+        />
       )}
       <ConfirmDialog
         open={Boolean(remove)}
