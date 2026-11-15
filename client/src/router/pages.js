@@ -45,6 +45,8 @@ import SlotChangeRequestsPage from '@/pages/slot-change-requests/SlotChangeReque
 import PendingWorkPage from '@/pages/pending-work/PendingWorkPage'
 import ActivityHistoryPage from '@/pages/activity-history/ActivityHistoryPage'
 import ScheduleTemplatesPage from '@/pages/templates/ScheduleTemplatesPage'
+import FinancialRecordsPage from '@/pages/financials/FinancialRecordsPage'
+import FinancialRecordDetailsPage from '@/pages/financials/FinancialRecordDetailsPage'
 import SlotChangeReviewPage from '@/pages/slot-change-review/SlotChangeReviewPage'
 import SlotAssignmentPage from '@/pages/slot-assignment/SlotAssignmentPage'
 import TermsPage from '@/pages/terms/TermsPage'
@@ -251,7 +253,14 @@ export const PAGES = [
     title: 'Financial records',
     icon: Receipt,
     roles: STAFF,
-    sprint: 2,
+    element: FinancialRecordsPage,
+  },
+  {
+    path: '/financial-records/:id',
+    title: 'Financial record details',
+    roles: STAFF,
+    nav: false,
+    element: FinancialRecordDetailsPage,
   },
   {
     path: '/activity-history',

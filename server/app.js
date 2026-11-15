@@ -7,6 +7,7 @@ import advisorsRoutes from './routes/advisors.routes.js'
 import authRoutes from './routes/auth.routes.js'
 import catalogueRoutes from './routes/catalogue.routes.js'
 import devRoutes from './routes/dev.routes.js'
+import financialRecordsRoutes from './routes/financial-records.routes.js'
 import extraHoursPaymentsRoutes from './routes/extra-hours-payments.routes.js'
 import notificationsRoutes from './routes/notifications.routes.js'
 import mySlotChangeRequestsRoutes from './routes/my-slot-change-requests.routes.js'
@@ -55,6 +56,7 @@ app.use('/api/students', studentsRoutes)
 app.use('/api/students', studentWorkspaceRoutes)
 app.use('/api/advisors', advisorsRoutes)
 app.use('/api/me', studentSelfRoutes)
+app.use('/api/financial-records', financialRecordsRoutes)
 app.use('/api/terms', termsRoutes)
 app.use('/api/courses', catalogueRoutes)
 app.use('/api/course-offerings', offeringsRoutes)

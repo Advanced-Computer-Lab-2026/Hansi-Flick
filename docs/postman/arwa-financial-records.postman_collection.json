@@ -1,0 +1,56 @@
+{
+  "info": {
+    "name": "Arwa - Financial records (Req 98-101)",
+    "description": "Run against the local development API with seeded data and Postman cookies enabled. Run the Coordinator login first, then the financial records list request.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Login as Coordinator",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/dev/login-as/coordinator"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Coordinator login succeeds', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. List financial records (Req 98)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/financial-records"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Financial records list succeeds', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Uses the standard success response', () => pm.expect(body.success).to.eql(true));",
+              "pm.test('Returns a list of records', () => pm.expect(body.data).to.be.an('array').and.not.empty);",
+              "const record = body.data[0];",
+              "pm.test('Includes the required financial record fields', () => pm.expect(record).to.include.keys('student', 'studentId', 'request', 'requestId', 'amount', 'settlementOption', 'date', 'status'));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
