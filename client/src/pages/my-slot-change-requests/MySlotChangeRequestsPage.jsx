@@ -27,6 +27,8 @@ import {
 import api, { getErrorMessage } from '@/lib/api'
 import { toast } from 'sonner'
 
+const MAX_TIMER_DELAY = 2 ** 31 - 1
+
 const requestSchema = z.object({
   slotId: z.string().min(1, 'Choose a slot'),
   preferenceNote: z.string().max(500, 'Keep the note under 500 characters'),
@@ -110,6 +112,9 @@ export default function MySlotChangeRequestsPage() {
   useEffect(() => {
     if (!data?.term?.advisingDeadline || deadlinePassed) return
     const delay = new Date(data.term.advisingDeadline).getTime() - Date.now()
+    // Browsers run a timer longer than 2^31 - 1 ms (about 24.8 days) immediately,
+    // so a far-away deadline would show as passed. Reloading the page re-checks it.
+    if (delay > MAX_TIMER_DELAY) return
     const timeout = setTimeout(() => setDeadlinePassed(true), Math.max(0, delay))
     return () => clearTimeout(timeout)
   }, [data?.term?.advisingDeadline, deadlinePassed])
