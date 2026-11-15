@@ -4,6 +4,7 @@ import {
   ACCOUNT_STATUS,
   ADVISING_REASONS,
   COURSE_RECORD_STATUS,
+  COURSE_TYPES,
   EXTRA_HOURS_DECISION,
   MAJORS,
   MANDATORY_REMOVAL_REASONS,
@@ -12,6 +13,7 @@ import {
   REQUEST_DECISION,
   ROLES,
   SCHEDULE_STATUS,
+  SEASONS,
 } from '../../constants/index.js'
 import {
   AcademicRecord,
@@ -32,13 +34,34 @@ import { nextReference } from '../../utils/next-reference.js'
 //
 // Current-term offerings from base.js: published CSEN 701 (5h), CSEN 702 (5h),
 // CSEN 703 (4h), DMET 502 (6h), CSEN 901, CSEN 903, DMET 901 (4h each); unpublished
-// CSEN 501; layal.js adds an unpublished MATH 103. PHYS 101 (semester 1, winter) has no
-// offering this term in any seed module. Catalogue seasons: odd semesters
-// winter, even spring, so CSEN 602 (semester 6) is not offered in the winter term.
+// CSEN 501; layal.js adds an unpublished MATH 103. PHYS 1063 is a fixture-only winter
+// course created here with no offering, so "no offering this term" stays true whatever
+// other modules offer (graduation-plans.js, which runs before this module, creates an
+// offering for the first introductory course without one, e.g. PHYS 101). Catalogue
+// seasons: odd semesters winter, even spring, so CSEN 602 (semester 6) is not offered
+// in the winter term.
 
 export const REQ63_ADVISOR_EMAIL = 'rania.fathy@guc.edu.eg'
 export const REQ63_OTHER_ADVISOR_EMAIL = 'omar.khaled@guc.edu.eg'
 export const REQ63_COORDINATOR_EMAIL = 'tarek.nabil@guc.edu.eg'
+
+// Fixture-only course that never gets an offering (C3 "No offering this term").
+export const REQ63_NO_OFFERING_COURSE = Object.freeze({
+  code: 'PHYS 1063',
+  name: 'Req 63 fixture course (no offering)',
+  creditHours: 5,
+  lectureHours: 3,
+  tutorialHours: 2,
+  labHours: 0,
+  courseType: COURSE_TYPES.CORE,
+  curriculum: [
+    { major: MAJORS.CSEN, semester: 1 },
+    { major: MAJORS.DMET, semester: 1 },
+  ],
+  offeringSeasons: [SEASONS.WINTER, SEASONS.SPRING],
+  prerequisites: [],
+})
+const NO_OFFERING = REQ63_NO_OFFERING_COURSE.code
 
 const RANIA = 'rania'
 const OMAR = 'omar'
@@ -55,7 +78,7 @@ export const REQ63_COURSE_CODES = Object.freeze([
   'CSEN 501',
   'MATH 103',
   'CSEN 602',
-  'PHYS 101',
+  NO_OFFERING,
 ])
 
 const failed = (...codes) => codes.map((code) => [code, FAILED])
@@ -109,10 +132,10 @@ export const REQ63_STUDENTS = Object.freeze([
     studentId: '63-63004',
     advisor: RANIA,
     semester: 7,
-    // C3 reasons: CSEN 602 not offered in Winter (spring only), PHYS 101 no offering
-    // this term (a winter course no seed module offers), CSEN 501 not published yet.
+    // C3 reasons: CSEN 602 not offered in Winter (spring only), PHYS 1063 no offering
+    // this term (a fixture-only winter course), CSEN 501 not published yet.
     // CSEN 701 is offered.
-    records: failed('PHYS 101', 'CSEN 501', 'CSEN 701', 'CSEN 602'),
+    records: failed(NO_OFFERING, 'CSEN 501', 'CSEN 701', 'CSEN 602'),
     schedule: 'draft',
   },
   {
@@ -278,6 +301,12 @@ async function findStaff(email, role) {
   return user
 }
 
+async function ensureNoOfferingCourse() {
+  if (!(await Course.exists({ code: NO_OFFERING }))) {
+    await Course.create({ ...REQ63_NO_OFFERING_COURSE })
+  }
+}
+
 async function loadCatalogue(term) {
   const list = await Course.find({ code: { $in: REQ63_COURSE_CODES } })
   const courses = Object.fromEntries(list.map((course) => [course.code, course]))
@@ -308,6 +337,7 @@ export default async function seedMandatoryCourseFixtures() {
     [OMAR]: await findStaff(REQ63_OTHER_ADVISOR_EMAIL, ROLES.ADVISOR),
   }
   const coordinator = await findStaff(REQ63_COORDINATOR_EMAIL, ROLES.COORDINATOR)
+  await ensureNoOfferingCourse()
   const catalogue = await loadCatalogue(term)
   const { courses } = catalogue
   const passwordHash = await bcrypt.hash('Password123', 10)

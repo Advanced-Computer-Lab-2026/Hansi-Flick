@@ -29,6 +29,7 @@ import {
 import seedMandatoryCourseFixtures, {
   REQ63_ADVISOR_EMAIL,
   REQ63_COORDINATOR_EMAIL,
+  REQ63_NO_OFFERING_COURSE,
   REQ63_OTHER_ADVISOR_EMAIL,
   REQ63_STUDENTS,
   req63Email,
@@ -49,13 +50,13 @@ const HOURS = {
   'DMET 901': 4,
   'CSEN 501': 6,
   'MATH 103': 8,
-  'PHYS 101': 5,
+  'PHYS 1063': 5,
   'CSEN 602': 4,
 }
 // layal.js seeds an unpublished MATH 103 offering in the current term.
 const UNPUBLISHED = ['CSEN 501', 'MATH 103']
 // No offering in the (winter) term; CSEN 602 is also spring-only in the catalogue.
-const NOT_OFFERED = ['PHYS 101', 'CSEN 602']
+const NOT_OFFERED = ['PHYS 1063', 'CSEN 602']
 const SPRING_ONLY = ['CSEN 602']
 
 function stubDatabase() {
@@ -105,6 +106,13 @@ function stubDatabase() {
     return user
   })
   mock.method(Course, 'find', async () => courses)
+  // The fixture-only no-offering course already exists, unless a test says otherwise.
+  mock.method(Course, 'exists', async ({ code }) => courses.some((course) => course.code === code))
+  mock.method(Course, 'create', async (doc) => {
+    const course = new Course(doc)
+    await course.validate()
+    return course
+  })
   mock.method(
     CourseOffering,
     'findOne',
@@ -224,7 +232,7 @@ test('each fixture shows the case its name promises', async () => {
   const notOffered = view('not-offered')
   assert.equal(notOffered.by['CSEN 602'].notOfferedReason, 'season')
   assert.equal(notOffered.by['CSEN 602'].unavailableReason, 'Not offered in Winter')
-  assert.equal(notOffered.by['PHYS 101'].notOfferedReason, 'noOffering')
+  assert.equal(notOffered.by['PHYS 1063'].notOfferedReason, 'noOffering')
   assert.equal(notOffered.by['CSEN 501'].notOfferedReason, 'unpublished')
   assert.equal(notOffered.by['CSEN 701'].selectable, true)
 
@@ -263,6 +271,23 @@ test('each fixture shows the case its name promises', async () => {
   assert.equal(over.allowance, 24)
   assert.equal(overSummary.usedOther, 14)
   assert.equal(over.by['DMET 502'].selectable, true) // but already in the draft (C10)
+})
+
+test('creates the no-offering fixture course when it is missing', async () => {
+  stubDatabase()
+  mock.method(Course, 'exists', async () => false)
+  const created = []
+  mock.method(Course, 'create', async (doc) => {
+    const course = new Course(doc)
+    await course.validate()
+    created.push(course)
+    return course
+  })
+  await seedMandatoryCourseFixtures()
+  assert.deepEqual(
+    created.map((course) => course.code),
+    [REQ63_NO_OFFERING_COURSE.code],
+  )
 })
 
 test('fails loudly when base data is missing', async () => {
