@@ -22,7 +22,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { EXTRA_HOURS_DECISION, ROLES } from '@/constants'
+import { Textarea } from '@/components/ui/textarea'
+import {
+  EXTRA_HOURS_DECISION,
+  ROLES,
+  SETTLEMENT_OPTION_LABELS,
+  SETTLEMENT_STATUS_LABELS,
+} from '@/constants'
 import { useAuth } from '@/context/auth-context'
 import api, { getErrorMessage } from '@/lib/api'
 
@@ -30,6 +36,28 @@ const requestSchema = z.object({
   studentId: z.string().min(1, 'Select a student'),
   courseIds: z.array(z.string()).min(1, 'Select at least one course'),
 })
+
+const NOT_SELECTED = 'notSelected'
+const NOT_STARTED = 'notStarted'
+const optionLabel = (value) =>
+  value === NOT_SELECTED ? 'Not selected' : (SETTLEMENT_OPTION_LABELS[value] ?? value)
+const settlementLabel = (value) =>
+  value === NOT_STARTED ? 'Not started' : (SETTLEMENT_STATUS_LABELS[value] ?? value)
+const formatDateTime = (value) =>
+  value
+    ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(
+        new Date(value),
+      )
+    : '—'
+
+// Req 87: a response note, required to reject and optional to approve (as in req 69).
+const decisionSchema = (type) =>
+  z.object({
+    note:
+      type === 'reject'
+        ? z.string().trim().min(1, 'Give a response note when rejecting').max(1000)
+        : z.string().trim().max(1000),
+  })
 
 const labels = {
   [EXTRA_HOURS_DECISION.PENDING]: 'Pending coordinator decision',
@@ -78,7 +106,8 @@ export default function ExtraHoursRequestsPage() {
       },
       {
         id: 'student',
-        accessorFn: (row) => row.student?.fullName ?? '',
+        // Name and student ID, so the search finds either (req 85).
+        accessorFn: (row) => `${row.student?.fullName ?? ''} ${row.student?.studentId ?? ''}`,
         header: 'Student',
         cell: ({ row }) => (
           <div>
@@ -117,13 +146,15 @@ export default function ExtraHoursRequestsPage() {
       },
       {
         id: 'settlementOption',
-        accessorFn: (row) => row.settlementOption ?? 'not selected',
+        accessorFn: (row) => row.settlementOption ?? NOT_SELECTED,
         header: 'Settlement option',
+        cell: ({ getValue }) => optionLabel(getValue()),
       },
       {
         id: 'settlementStatus',
-        accessorFn: (row) => row.settlementStatus ?? 'not started',
+        accessorFn: (row) => row.settlementStatus ?? NOT_STARTED,
         header: 'Settlement status',
+        cell: ({ getValue }) => settlementLabel(getValue()),
       },
       {
         id: 'actions',
@@ -135,7 +166,11 @@ export default function ExtraHoursRequestsPage() {
             <Button
               size="sm"
               variant="outline"
-              onClick={() => setAction({ type: 'withdraw', request: row.original })}
+              onClick={(event) => {
+                // Don't also open the row's details.
+                event.stopPropagation()
+                setAction({ type: 'withdraw', request: row.original })
+              }}
             >
               Withdraw
             </Button>
@@ -143,14 +178,22 @@ export default function ExtraHoursRequestsPage() {
             <div className="flex gap-2">
               <Button
                 size="sm"
-                onClick={() => setAction({ type: 'approve', request: row.original })}
+                onClick={(event) => {
+                  // Don't also open the row's details.
+                  event.stopPropagation()
+                  setAction({ type: 'approve', request: row.original })
+                }}
               >
                 Approve
               </Button>
               <Button
                 size="sm"
                 variant="destructive"
-                onClick={() => setAction({ type: 'reject', request: row.original })}
+                onClick={(event) => {
+                  // Don't also open the row's details.
+                  event.stopPropagation()
+                  setAction({ type: 'reject', request: row.original })
+                }}
               >
                 Reject
               </Button>
@@ -169,15 +212,21 @@ export default function ExtraHoursRequestsPage() {
     await load()
   }
 
-  const confirmAction = async () => {
-    if (action.type === 'withdraw')
-      await api.patch(`/extra-hours-requests/${action.request._id}/withdraw`, {})
-    else
-      await api.patch(`/extra-hours-requests/${action.request._id}/decision`, {
-        decision: action.type === 'approve' ? 'approved' : 'rejected',
-      })
+  const confirmWithdraw = async () => {
+    await api.patch(`/extra-hours-requests/${action.request._id}/withdraw`, {})
     await load()
   }
+
+  const submitDecision = async ({ note }) => {
+    await api.patch(`/extra-hours-requests/${action.request._id}/decision`, {
+      decision:
+        action.type === 'approve' ? EXTRA_HOURS_DECISION.APPROVED : EXTRA_HOURS_DECISION.REJECTED,
+      note,
+    })
+    await load()
+  }
+
+  const deciding = action?.type === 'approve' || action?.type === 'reject'
 
   return (
     <div className="flex flex-col gap-8">
@@ -196,7 +245,7 @@ export default function ExtraHoursRequestsPage() {
         columns={columns}
         data={requests}
         loading={loading}
-        searchPlaceholder="Search by reference or student"
+        searchPlaceholder="Search by student ID, name or reference"
         onRowClick={(request) => setSelectedRequest(request)}
         filters={[
           {
@@ -218,15 +267,15 @@ export default function ExtraHoursRequestsPage() {
           {
             column: 'settlementOption',
             label: 'Settlement option',
-            options: [...new Set(requests.map((r) => r.settlementOption ?? 'not selected'))].map(
-              (value) => ({ value, label: value }),
+            options: [...new Set(requests.map((r) => r.settlementOption ?? NOT_SELECTED))].map(
+              (value) => ({ value, label: optionLabel(value) }),
             ),
           },
           {
             column: 'settlementStatus',
             label: 'Settlement status',
-            options: [...new Set(requests.map((r) => r.settlementStatus ?? 'not started'))].map(
-              (value) => ({ value, label: value }),
+            options: [...new Set(requests.map((r) => r.settlementStatus ?? NOT_STARTED))].map(
+              (value) => ({ value, label: settlementLabel(value) }),
             ),
           },
         ]}
@@ -286,6 +335,12 @@ export default function ExtraHoursRequestsPage() {
                         {course.code} — {course.name} ({course.creditHours}h)
                       </label>
                     ))}
+                    <p className="pt-1 text-sm text-muted-foreground">
+                      Requested hours:{' '}
+                      {options.courses
+                        .filter((course) => field.value.includes(course._id))
+                        .reduce((sum, course) => sum + course.creditHours, 0)}
+                    </p>
                   </div>
                 )}
               </FormField>
@@ -294,21 +349,43 @@ export default function ExtraHoursRequestsPage() {
         </FormDialog>
       )}
       <ConfirmDialog
-        open={Boolean(action)}
+        open={action?.type === 'withdraw'}
         onOpenChange={(open) => !open && setAction(null)}
-        title={
-          action?.type === 'withdraw'
-            ? 'Withdraw request?'
-            : `${action?.type === 'approve' ? 'Approve' : 'Reject'} request?`
-        }
-        description={action?.request?.reference}
-        confirmLabel={
-          action?.type === 'approve' ? 'Approve' : action?.type === 'reject' ? 'Reject' : 'Withdraw'
-        }
-        destructive={action?.type !== 'approve'}
-        successMessage="Request updated"
-        onConfirm={confirmAction}
+        title={`Withdraw ${action?.request?.reference}?`}
+        description="The coordinator will no longer see it as pending. This can't be undone."
+        confirmLabel="Withdraw"
+        destructive
+        successMessage="Request withdrawn"
+        onConfirm={confirmWithdraw}
       />
+      {deciding && (
+        <FormDialog
+          key={`${action.type}-${action.request._id}`}
+          open
+          onOpenChange={(open) => !open && setAction(null)}
+          title={`${action.type === 'approve' ? 'Approve' : 'Reject'} ${action.request.reference}?`}
+          description={
+            action.type === 'approve'
+              ? `${action.request.student?.fullName} can then pay EGP ${action.request.totalAmount} now or defer it to the next installment. The hours become usable only after settlement.`
+              : `The advisor sees your note. ${action.request.student?.fullName} gets no extra hours from this request.`
+          }
+          schema={decisionSchema(action.type)}
+          defaultValues={{ note: '' }}
+          submitLabel={action.type === 'approve' ? 'Approve' : 'Reject'}
+          successMessage={action.type === 'approve' ? 'Request approved' : 'Request rejected'}
+          onSubmit={submitDecision}
+        >
+          {(form) => (
+            <FormField
+              form={form}
+              name="note"
+              label={action.type === 'reject' ? 'Response note' : 'Response note (optional)'}
+            >
+              {(field) => <Textarea rows={3} maxLength={1000} {...field} />}
+            </FormField>
+          )}
+        </FormDialog>
+      )}
       <Dialog
         open={Boolean(selectedRequest)}
         onOpenChange={(open) => !open && setSelectedRequest(null)}
@@ -318,9 +395,7 @@ export default function ExtraHoursRequestsPage() {
             <DialogTitle>Request {selectedRequest?.reference}</DialogTitle>
             <DialogDescription>
               Submitted{' '}
-              {selectedRequest?.createdAt
-                ? new Date(selectedRequest.createdAt).toLocaleString()
-                : '—'}
+              {selectedRequest?.createdAt ? formatDateTime(selectedRequest.createdAt) : '—'}
             </DialogDescription>
           </DialogHeader>
           {selectedRequest && (
@@ -339,11 +414,11 @@ export default function ExtraHoursRequestsPage() {
               />
               <Detail
                 label="Settlement status"
-                value={selectedRequest.settlementStatus ?? 'Not started'}
+                value={settlementLabel(selectedRequest.settlementStatus ?? NOT_STARTED)}
               />
               <Detail
                 label="Settlement option"
-                value={selectedRequest.settlementOption ?? 'Not selected'}
+                value={optionLabel(selectedRequest.settlementOption ?? NOT_SELECTED)}
               />
               <Detail
                 label="Eligibility"
