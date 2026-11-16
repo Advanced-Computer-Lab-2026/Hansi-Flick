@@ -63,8 +63,14 @@ export async function removeReversedRequestCourses(request, session) {
     term: request.term,
   }).session(session)
   if (!schedule) return 0
-  // Req 102 revokes only unapplied additions: a processed schedule keeps its courses.
-  if (schedule.status === SCHEDULE_STATUS.PROCESSED) return 0
+  // Req 102 (PM, 2026-11-16): a processed schedule is final, so the reversal fails
+  // until the schedule is reopened (back to draft); then its added courses are removed.
+  if (schedule.status === SCHEDULE_STATUS.PROCESSED) {
+    throw new AppError(
+      409,
+      "The student's schedule is processed. Reopen it first, then refund or cancel the charge",
+    )
+  }
 
   const requestId = String(request._id)
   const isLinked = (entry) => String(entry.extraHoursRequest) === requestId
