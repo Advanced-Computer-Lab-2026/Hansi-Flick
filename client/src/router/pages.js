@@ -6,7 +6,6 @@ import {
   ClipboardList,
   GraduationCap,
   History,
-  LayoutDashboard,
   Layers,
   ListChecks,
   ListOrdered,
@@ -129,13 +128,6 @@ export const PAGES = [
   },
 
   // Staff
-  {
-    path: '/dashboard',
-    title: 'Dashboard',
-    icon: LayoutDashboard,
-    roles: [COORDINATOR],
-    sprint: 2,
-  },
   {
     path: '/advising-students',
     title: 'Advising students',
