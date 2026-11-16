@@ -10,7 +10,7 @@ import respond from '../utils/respond.js'
 
 export async function getRequests(req, res) {
   respond.success(res, {
-    data: await listRequests(req.user, req.query.decision),
+    data: await listRequests(req.user, req.query),
     message: 'Extra-hours requests loaded',
   })
 }

@@ -71,10 +71,16 @@ async function findStudentForAdvisor(advisor, studentId) {
   return student
 }
 
-export async function listRequests(user, decision) {
+export async function listRequests(user, filters = {}) {
   const filter = {}
   if (user.role === ROLES.ADVISOR) filter.requestedBy = user._id
-  if (decision && Object.values(EXTRA_HOURS_DECISION).includes(decision)) filter.decision = decision
+  if (filters.decision && Object.values(EXTRA_HOURS_DECISION).includes(filters.decision)) {
+    filter.decision = filters.decision
+  }
+  if (filters.requestedBy && user.role === ROLES.COORDINATOR)
+    filter.requestedBy = filters.requestedBy
+  if (filters.settlementOption) filter.settlementOption = filters.settlementOption
+  if (filters.settlementStatus) filter.settlementStatus = filters.settlementStatus
   const requests = await populate(
     ExtraHoursRequest.find(filter).sort({ createdAt: -1, _id: -1 }),
   ).lean()
