@@ -16,6 +16,7 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import { REQUEST_DECISION, REQUEST_DECISION_LABELS } from '@/constants'
 import api, { getErrorMessage } from '@/lib/api'
+import { formatDate } from '@/pages/mandatory-removal/removal-format'
 import { toast } from 'sonner'
 
 // Owner: Mohy (req 64). The assigned Advisor requests the removal of a mandatory
@@ -55,7 +56,7 @@ const requestColumns = [
   {
     accessorKey: 'createdAt',
     header: 'Submitted',
-    cell: ({ getValue }) => new Date(getValue()).toLocaleDateString(),
+    cell: ({ getValue }) => formatDate(getValue()),
   },
 ]
 
