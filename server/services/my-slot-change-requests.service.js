@@ -100,7 +100,7 @@ export async function submitSlotChangeRequest(student, input = {}) {
       request.advisor,
       NOTIFICATION_TYPES.SLOT_CHANGE_SUBMITTED,
       `${student.fullName} submitted a slot-change request for ${entry.course.code}.`,
-      { link: `/students/${student._id}` },
+      { link: `/slot-change-requests/${request._id}` },
     )
   }
 
@@ -130,7 +130,7 @@ export async function withdrawSlotChangeRequest(student, requestId) {
       request.advisor,
       NOTIFICATION_TYPES.SLOT_CHANGE_WITHDRAWN,
       `${student.fullName} withdrew a slot-change request.`,
-      { link: `/students/${student._id}` },
+      { link: `/slot-change-requests/${request._id}` },
     )
   }
 
