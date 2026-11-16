@@ -53,7 +53,23 @@ export default async function seedGraduationPlans(base) {
       c.creditHours > 0 &&
       c.creditHours <= 10,
   )
-  const first = candidates.find(
+  // Prefer courses that already have a published offering in the term, in code order,
+  // so the demo rarely has to create one and always picks the same courses. Creating
+  // offerings for other courses broke fixtures that need them unoffered (req 70's
+  // CSEN 102, req 63's PHYS 101), depending on the database's return order.
+  const publishedIn = (course, term) =>
+    offerings.some(
+      (o) =>
+        o.course.equals(course._id) &&
+        o.term.equals(term._id) &&
+        o.publicationStatus === PUBLICATION_STATUS.PUBLISHED,
+    )
+  const preferOffered = (term) =>
+    [...candidates].sort(
+      (a, b) =>
+        Number(publishedIn(b, term)) - Number(publishedIn(a, term)) || a.code.localeCompare(b.code),
+    )
+  const first = preferOffered(terms[0]).find(
     (c) =>
       c.offeringSeasons.includes(terms[0].season) &&
       !offerings.some(
@@ -63,9 +79,10 @@ export default async function seedGraduationPlans(base) {
           o.publicationStatus !== PUBLICATION_STATUS.PUBLISHED,
       ),
   )
-  const second = candidates.find(
+  const second = preferOffered(terms[1]).find(
     (c) => !c.equals(first) && c.offeringSeasons.includes(terms[1].season),
   )
+  candidates.sort((a, b) => a.code.localeCompare(b.code))
   const failed = candidates.find(
     (c) => !c.equals(first) && !c.equals(second) && !offerings.some((o) => o.course.equals(c._id)),
   )
