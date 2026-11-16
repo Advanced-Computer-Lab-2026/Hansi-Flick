@@ -174,6 +174,14 @@ export const MEETING_FREQUENCIES = Object.freeze({
   BIWEEKLY: 'biweekly',
 })
 
+// Calendars a student can sync their processed schedule to (req 116).
+export const CALENDAR_PROVIDERS = Object.freeze({
+  GOOGLE: 'google',
+})
+
+// The university's time zone: calendar events and term dates use Cairo time.
+export const UNIVERSITY_TIME_ZONE = 'Africa/Cairo'
+
 // Which weeks an every-other-week meeting falls in, as on the GUC timetable: the
 // first week of the academic calendar is odd.
 export const MEETING_WEEKS = Object.freeze({
