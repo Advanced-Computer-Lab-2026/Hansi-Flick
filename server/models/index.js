@@ -7,6 +7,7 @@
 // The one exception is Slot.assignedCount: see slot.model.js.
 
 export { default as AcademicRecord } from './academic-record.model.js'
+export { default as CalendarConnection } from './calendar-connection.model.js'
 export { default as Counter } from './counter.model.js'
 export { default as Course } from './course.model.js'
 export { default as CourseOffering } from './course-offering.model.js'

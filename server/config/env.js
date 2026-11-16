@@ -21,6 +21,15 @@ const env = {
     pass: process.env.SMTP_PASS,
   },
   emailFrom: process.env.EMAIL_FROM,
+  // Req 116: Google Calendar OAuth client. Optional; without it the page says sync is
+  // not set up. The redirect URI must be registered on the Google OAuth client.
+  google: {
+    clientId: process.env.GOOGLE_CLIENT_ID,
+    clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+    redirectUri:
+      process.env.GOOGLE_REDIRECT_URI ||
+      `http://localhost:${Number(process.env.PORT) || 5001}/api/calendar-sync/google/callback`,
+  },
   // Development only: send every email to this inbox instead (see email.service.js).
   emailRedirectTo: process.env.EMAIL_REDIRECT_TO,
   isDevelopment: (process.env.NODE_ENV || 'development') === 'development',
