@@ -5,6 +5,7 @@ import {
   MAX_TOTAL_CREDIT_HOURS,
   ROLES,
   REFERENCE_PREFIXES,
+  SETTLEMENT_STATUS,
   getCreditAllowance,
 } from '../constants/index.js'
 import {
@@ -141,7 +142,7 @@ export async function createRequest(advisor, body) {
   if (courseIds.some((id) => !mongoose.isObjectIdOrHexString(id))) {
     throw new AppError(400, 'Each course must have a valid ID')
   }
-  const courses = await Course.find({ _id: { $in: courseIds } }).select('creditHours')
+  const courses = await Course.find({ _id: { $in: courseIds } }).select('code creditHours')
   if (new Set(courseIds.map(String)).size !== courseIds.length) {
     throw new AppError(400, 'A course can only be included once per request')
   }
@@ -160,7 +161,7 @@ export async function createRequest(advisor, body) {
     if (!Number.isInteger(creditHours) || creditHours < 1 || creditHours > course.creditHours) {
       throw new AppError(
         400,
-        `Credit hours for ${course._id} must be between 1 and ${course.creditHours}`,
+        `Credit hours for ${course.code} must be between 1 and ${course.creditHours}`,
       )
     }
     return { course: course._id, creditHours, isRepeat: attempted.has(String(course._id)) }
@@ -210,15 +211,38 @@ export async function decideRequest(coordinator, id, body) {
   if (![EXTRA_HOURS_DECISION.APPROVED, EXTRA_HOURS_DECISION.REJECTED].includes(decision)) {
     throw new AppError(400, 'Decision must be approved or rejected')
   }
+  // Req 87: a response note; required to reject, optional to approve (as in req 69).
+  const note = typeof body?.note === 'string' ? body.note.trim() : ''
+  if (decision === EXTRA_HOURS_DECISION.REJECTED && !note) {
+    throw new AppError(400, 'Give a response note when rejecting')
+  }
   const request = await ExtraHoursRequest.findById(id)
   if (!request) throw new AppError(404, 'Extra-hours request not found')
   if (request.decision !== EXTRA_HOURS_DECISION.PENDING) {
     throw new AppError(409, 'Only pending requests can be decided')
   }
-  request.changeStatus(decision, coordinator, body.note, 'decision')
+  if (decision === EXTRA_HOURS_DECISION.APPROVED) {
+    // Approval confirms the eligibility rules (req 87): a student who has gone on
+    // probation since the request was submitted can no longer receive extra hours.
+    const student = await User.findById(request.student).select('academicStanding').lean()
+    if (student?.academicStanding === ACADEMIC_STANDING.PROBATION) {
+      throw new AppError(409, 'This student is now on probation and cannot receive extra hours')
+    }
+  }
+  request.changeStatus(decision, coordinator, note || undefined, 'decision')
   request.decidedBy = coordinator._id
   request.decidedAt = new Date()
-  request.responseNote = body.note?.trim()
+  request.responseNote = note || undefined
+  if (decision === EXTRA_HOURS_DECISION.APPROVED) {
+    // Req 87: approval makes the request available for the student to settle
+    // (Adham's pay-now/defer flow starts from awaitingPaymentChoice).
+    request.changeStatus(
+      SETTLEMENT_STATUS.AWAITING_PAYMENT_CHOICE,
+      coordinator,
+      'Awaiting the student’s payment choice',
+      'settlementStatus',
+    )
+  }
   await request.save()
   await notify(
     request.student,
