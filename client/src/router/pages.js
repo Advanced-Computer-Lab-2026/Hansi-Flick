@@ -30,6 +30,7 @@ import NotificationsPage from '@/pages/notifications/NotificationsPage'
 import OfferingDetailsPage from '@/pages/offerings/OfferingDetailsPage'
 import OfferingsPage from '@/pages/offerings/OfferingsPage'
 import PaymentsPage from '@/pages/extra-hours-payments/PaymentsPage'
+import ExtraHoursRequestsPage from '@/pages/extra-hours/ExtraHoursRequestsPage'
 import ProfilePage from '@/pages/profile/ProfilePage'
 import ScheduleBuilderPage from '@/pages/schedule-builder/ScheduleBuilderPage'
 import ScheduleBuilderStudentsPage from '@/pages/schedule-builder/ScheduleBuilderStudentsPage'
@@ -226,8 +227,8 @@ export const PAGES = [
     path: '/extra-hours-requests',
     title: 'Extra-hours requests',
     icon: ClipboardList,
-    roles: [ADVISOR],
-    sprint: 2,
+    roles: [ADVISOR, COORDINATOR],
+    element: ExtraHoursRequestsPage,
   },
   {
     path: '/terms',
