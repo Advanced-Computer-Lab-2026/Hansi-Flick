@@ -1,8 +1,8 @@
 {
   "info": {
-    "name": "Layal requirement 24 \u2014 offering duplication",
+    "name": "Layal requirement 24 — offering duplication",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Use an administrator cookie and your personal development database. Set sourceTerm and targetTerm to existing terms, source earlier than target. This collection creates drafts and does not delete them or reset the database. Run requests in order. An empty source is allowed but does not exercise copying; use a source with both published and draft offerings."
+    "description": "Use your personal development database. The setup requests log in as an administrator and fill sourceTerm (Winter 2026/2027, published and draft offerings) and targetTerm (Winter 2027/2028) from the seed; values you set yourself are kept. This collection creates drafts and does not delete them or reset the database. Run requests in order. An empty source is allowed but does not exercise copying; use a source with both published and draft offerings."
   },
   "variable": [
     {
@@ -19,6 +19,47 @@
     }
   ],
   "item": [
+    {
+      "name": "Setup: log in as administrator (development only)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/administrator"
+      }
+    },
+    {
+      "name": "Setup: look up seeded terms",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/terms"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "  const terms = pm.response.json().data;",
+              "  const find = (season, year) => terms.find((t) => t.season === season && t.academicYear === year);",
+              "  if (!pm.collectionVariables.get(\"sourceTerm\")) {",
+              "    const source = find(\"winter\", \"2026/2027\");",
+              "    pm.test(\"Seeded source term (Winter 2026/2027) exists\", () => pm.expect(source).to.be.an(\"object\"));",
+              "    if (source) pm.collectionVariables.set(\"sourceTerm\", source._id);",
+              "  }",
+              "  if (!pm.collectionVariables.get(\"targetTerm\")) {",
+              "    const target = find(\"winter\", \"2027/2028\");",
+              "    pm.test(\"Seeded target term (Winter 2027/2028) exists\", () => pm.expect(target).to.be.an(\"object\"));",
+              "    if (target) pm.collectionVariables.set(\"targetTerm\", target._id);",
+              "  }",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
     {
       "name": "Duplicate all offerings",
       "request": {

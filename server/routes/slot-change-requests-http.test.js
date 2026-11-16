@@ -284,7 +284,7 @@ test('advising student can submit a slot-change request', async () => {
   const notification = createdNotifications.at(-1)
   assert.equal(String(notification.user), String(advisor._id))
   assert.equal(notification.type, NOTIFICATION_TYPES.SLOT_CHANGE_SUBMITTED)
-  assert.equal(notification.link, `/students/${student._id}`)
+  assert.equal(notification.link, `/slot-change-requests/${created._id}`)
 })
 test('rejects a slot-change request with an invalid slot type', async () => {
   const result = await request('/', student, {
@@ -326,7 +326,7 @@ test('advising student can withdraw their own pending request', async () => {
   const notification = createdNotifications.at(-1)
   assert.equal(String(notification.user), String(advisor._id))
   assert.equal(notification.type, NOTIFICATION_TYPES.SLOT_CHANGE_WITHDRAWN)
-  assert.equal(notification.link, `/students/${student._id}`)
+  assert.equal(notification.link, `/slot-change-requests/${ownRequest._id}`)
 })
 test('student cannot withdraw another student’s request', async () => {
   const result = await request(`/${ownRequest._id}/withdraw`, otherStudent, {
