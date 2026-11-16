@@ -58,6 +58,7 @@ function matchesSearch(row, columnId, search) {
 //   />
 //
 // Set `enableSorting: false` on a column to stop it sorting (e.g. an actions column).
+// `searchable={false}` hides the search box, for pages that search on the server.
 // `toolbar` can also be a function receiving { matchingRows, loading }.
 // The rows follow the current filters and sort order, before pagination.
 export default function DataTable({
@@ -65,6 +66,7 @@ export default function DataTable({
   data = [],
   loading = false,
   searchPlaceholder = 'Search',
+  searchable = true,
   filters = [],
   onRowClick,
   emptyState = { title: 'Nothing here yet' },
@@ -119,19 +121,21 @@ export default function DataTable({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2.5">
-        <div className="relative w-full sm:w-72">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            value={globalFilter}
-            onChange={(event) => setGlobalFilter(event.target.value)}
-            placeholder={searchPlaceholder}
-            aria-label={searchPlaceholder}
-            className="pl-9"
-          />
-        </div>
+        {searchable && (
+          <div className="relative w-full sm:w-72">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              value={globalFilter}
+              onChange={(event) => setGlobalFilter(event.target.value)}
+              placeholder={searchPlaceholder}
+              aria-label={searchPlaceholder}
+              className="pl-9"
+            />
+          </div>
+        )}
         {filters.map((filter) => (
           <Select
             key={filter.column}
