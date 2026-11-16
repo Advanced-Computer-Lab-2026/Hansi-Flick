@@ -9,7 +9,7 @@ import {
   SETTLEMENT_STATUS,
   getCreditAllowance,
 } from '../../constants/index.js'
-import { ExtraHoursRequest, Preference, Wallet } from '../../models/index.js'
+import { ExtraHoursRequest, Preference, StudentSchedule, Wallet } from '../../models/index.js'
 import { nextReference } from '../../utils/next-reference.js'
 
 // Owner: Galaby. Extra seed data for my advisor, preferences and wallet (reqs 15, 57, 89).
@@ -70,6 +70,14 @@ async function seedExtraHoursRequests(base) {
   for (const [index, example] of examples.entries()) {
     const allowance =
       getCreditAllowance(example.student.currentSemester, example.student.academicStanding) ?? 24
+    const schedule = await StudentSchedule.findOne({
+      student: example.student._id,
+      term: base.terms.current._id,
+    }).populate('entries.course', 'creditHours')
+    const hoursBefore = (schedule?.entries ?? []).reduce(
+      (total, entry) => total + (entry.course?.creditHours ?? 0),
+      0,
+    )
     const isRepeat = index === 1
     const request = await ExtraHoursRequest.create({
       reference: await nextReference(REFERENCE_PREFIXES.EXTRA_HOURS_REQUEST),
@@ -79,8 +87,8 @@ async function seedExtraHoursRequests(base) {
       items: [{ course: courses[index]._id, creditHours: 1, isRepeat }],
       eligibility: {
         standardAllowance: allowance,
-        hoursBefore: example.student.completedHours ?? 0,
-        hoursAfter: allowance + 1,
+        hoursBefore,
+        hoursAfter: hoursBefore + 1,
         graduatingWithinYear: example.student.currentSemester >= 9,
         probation: false,
       },

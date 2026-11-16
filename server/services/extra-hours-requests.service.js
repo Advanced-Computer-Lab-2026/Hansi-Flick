@@ -7,7 +7,14 @@ import {
   REFERENCE_PREFIXES,
   getCreditAllowance,
 } from '../constants/index.js'
-import { AcademicRecord, Course, ExtraHoursRequest, Term, User } from '../models/index.js'
+import {
+  AcademicRecord,
+  Course,
+  ExtraHoursRequest,
+  StudentSchedule,
+  Term,
+  User,
+} from '../models/index.js'
 import { notify } from './notification.service.js'
 import { NOTIFICATION_TYPES } from '../constants/index.js'
 import AppError from '../utils/app-error.js'
@@ -51,12 +58,12 @@ function view(request) {
   }
 }
 
-function eligibility(student, hours) {
+function eligibility(student, hoursBefore, hours) {
   const standardAllowance = getCreditAllowance(student.currentSemester, student.academicStanding)
   return {
     standardAllowance,
-    hoursBefore: student.completedHours ?? 0,
-    hoursAfter: (standardAllowance ?? 0) + hours,
+    hoursBefore,
+    hoursAfter: hoursBefore + hours,
     graduatingWithinYear: student.currentSemester >= 9,
     probation: student.academicStanding === ACADEMIC_STANDING.PROBATION,
   }
@@ -123,6 +130,13 @@ export async function createRequest(advisor, body) {
   }
   const term = termId ? await Term.findById(termId) : await Term.findCurrent()
   if (!term) throw new AppError(400, 'No academic term is available')
+  const schedule = await StudentSchedule.findOne({ student: student._id, term: term._id })
+    .populate('entries.course', 'creditHours')
+    .lean()
+  const hoursBefore = (schedule?.entries ?? []).reduce(
+    (total, entry) => total + (entry.course?.creditHours ?? 0),
+    0,
+  )
   const courseIds = items.map((item) => item.courseId)
   if (courseIds.some((id) => !mongoose.isObjectIdOrHexString(id))) {
     throw new AppError(400, 'Each course must have a valid ID')
@@ -184,7 +198,7 @@ export async function createRequest(advisor, body) {
     requestedBy: advisor._id,
     items: normalized,
     withBachelorProject: Boolean(withBachelorProject),
-    eligibility: eligibility(student, requestedHours),
+    eligibility: eligibility(student, hoursBefore, requestedHours),
     history: [{ status: EXTRA_HOURS_DECISION.PENDING, by: advisor._id, note: 'Request submitted' }],
   })
   return getRequest(advisor, request._id)
