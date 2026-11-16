@@ -3,6 +3,7 @@ import {
   BookOpen,
   CalendarDays,
   CalendarRange,
+  CalendarSync,
   ClipboardList,
   GraduationCap,
   History,
@@ -49,6 +50,7 @@ import FinancialRecordsPage from '@/pages/financials/FinancialRecordsPage'
 import FinancialRecordDetailsPage from '@/pages/financials/FinancialRecordDetailsPage'
 import SlotChangeReviewPage from '@/pages/slot-change-review/SlotChangeReviewPage'
 import SlotAssignmentPage from '@/pages/slot-assignment/SlotAssignmentPage'
+import CalendarSyncPage from '@/pages/calendar-sync/CalendarSyncPage'
 import TermsPage from '@/pages/terms/TermsPage'
 
 const { NORMAL_STUDENT, ADVISING_STUDENT, ADVISOR, COORDINATOR, ADMINISTRATOR } = ROLES
@@ -67,6 +69,13 @@ export const PAGES = [
     icon: CalendarDays,
     roles: [NORMAL_STUDENT, ADVISING_STUDENT],
     element: MySchedulePage,
+  },
+  {
+    path: '/calendar-sync',
+    title: 'Calendar sync',
+    icon: CalendarSync,
+    roles: [NORMAL_STUDENT, ADVISING_STUDENT],
+    element: CalendarSyncPage,
   },
   {
     path: '/schedule-swap',

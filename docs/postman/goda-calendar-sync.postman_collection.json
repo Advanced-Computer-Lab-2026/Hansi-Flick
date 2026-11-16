@@ -1,0 +1,269 @@
+{
+  "info": {
+    "name": "Goda - Req 116 calendar sync",
+    "description": "Run with the API on port 5001 after `npm run seed`, cookies enabled. Covers everything that does not need a real Google sign-in: the classes that would be synced, the Google OAuth address, refused actions, the callback's error redirects and roles. Connecting, syncing and disconnecting a real Google Calendar are tested by hand in the browser with a Google test user. Read-only, so it can be re-run.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Log in as normalStudent (development only)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/normalStudent"
+      }
+    },
+    {
+      "name": "Status lists the processed schedule's weekly classes",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/calendar-sync"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "  const data = pm.response.json().data;",
+              "  pm.test(\"Google, not connected yet\", () => {",
+              "    pm.expect(data.provider).to.eql(\"google\");",
+              "    pm.expect(data.connection).to.eql(null);",
+              "    pm.expect(data.canSync).to.eql(false);",
+              "    pm.expect(data.blockedReason).to.eql(\"Connect your Google Calendar first\");",
+              "  });",
+              "  pm.test(\"Term with teaching dates\", () => {",
+              "    pm.expect(data.term.label).to.be.a(\"string\");",
+              "    pm.expect(data.term.teachingStart).to.be.a(\"string\");",
+              "    pm.expect(data.term.teachingEnd).to.be.a(\"string\");",
+              "  });",
+              "  pm.test(\"Each class has course, slot, time, room and instructors\", () => {",
+              "    pm.expect(data.events.length).to.be.above(0);",
+              "    for (const event of data.events) {",
+              "      pm.expect(event.courseCode).to.be.a(\"string\");",
+              "      pm.expect(event.courseName).to.be.a(\"string\");",
+              "      pm.expect(event.slot).to.match(/^(Lecture|Tutorial|Lab) \\d+$/);",
+              "      pm.expect(event.time).to.match(/(every week|every other week)/);",
+              "      pm.expect(event.room).to.be.a(\"string\");",
+              "      pm.expect(event.instructors).to.be.an(\"array\");",
+              "      pm.expect(event.firstDate).to.match(/^\\d{4}-\\d{2}-\\d{2}$/);",
+              "    }",
+              "  });",
+              "  pm.collectionVariables.set(\"configured\", String(data.configured));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Connect gives Google's sign-in address (no password asked here)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/calendar-sync/google/connect"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  if (pm.collectionVariables.get(\"configured\") !== \"true\") {",
+              "    pm.test(\"Not set up on this server: 503\", () => pm.response.to.have.status(503));",
+              "  } else {",
+              "    pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "    const [base, query] = pm.response.json().data.url.split(\"?\");",
+              "    const q = { get: (key) => decodeURIComponent((query.split(\"&\").find((part) => part.startsWith(`${key}=`)) || \"\").slice(key.length + 1).replace(/\\+/g, \" \")) || null };",
+              "    pm.test(\"Google OAuth with calendar-events access and a signed state\", () => {",
+              "      pm.expect(base).to.eql(\"https://accounts.google.com/o/oauth2/v2/auth\");",
+              "      pm.expect(q.get(\"response_type\")).to.eql(\"code\");",
+              "      pm.expect(q.get(\"scope\")).to.include(\"https://www.googleapis.com/auth/calendar.events\");",
+              "      pm.expect(q.get(\"access_type\")).to.eql(\"offline\");",
+              "      pm.expect(q.get(\"redirect_uri\")).to.match(/\\/api\\/calendar-sync\\/google\\/callback$/);",
+              "      pm.expect(q.get(\"state\")).to.match(/^[\\w-]+\\.[\\w-]+\\.[\\w-]+$/);",
+              "    });",
+              "  }",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sync before connecting is refused",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/calendar-sync/sync"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  if (pm.collectionVariables.get(\"configured\") !== \"true\") {",
+              "    pm.test(\"Not set up on this server: 503\", () => pm.response.to.have.status(503));",
+              "  } else {",
+              "    pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "    pm.test(\"Asks to connect first\", () => pm.expect(pm.response.json().message).to.eql(\"Connect your Google Calendar first\"));",
+              "  }",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Disconnect with nothing connected",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/calendar-sync"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+              "  const body = pm.response.json();",
+              "  pm.test(\"Standard error\", () => { pm.expect(body.success).to.eql(false); pm.expect(body.message).to.include(\"No calendar is connected\"); });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Google callback with a forged state is rejected",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/calendar-sync/google/callback?code=abc&state=forged"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test(\"Redirects back to the page\", () => pm.response.to.have.status(302));",
+              "  pm.test(\"With the session error\", () => pm.expect(pm.response.headers.get(\"Location\")).to.match(/\\/calendar-sync\\?error=session$/));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Google callback when the student says no",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/calendar-sync/google/callback?error=access_denied&state=x"
+      },
+      "protocolProfileBehavior": {
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test(\"Redirects back to the page\", () => pm.response.to.have.status(302));",
+              "  pm.test(\"With the denied error\", () => pm.expect(pm.response.headers.get(\"Location\")).to.match(/\\/calendar-sync\\?error=denied$/));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as advisor (development only)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/advisor"
+      }
+    },
+    {
+      "name": "Advisors cannot use calendar sync",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/calendar-sync"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "  const body = pm.response.json();",
+              "  pm.test(\"Standard error\", () => { pm.expect(body.success).to.eql(false); pm.expect(body.message).to.include(\"access\"); });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as coordinator (development only)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/coordinator"
+      }
+    },
+    {
+      "name": "Coordinators cannot start a connection",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/calendar-sync/google/connect"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "  const body = pm.response.json();",
+              "  pm.test(\"Standard error\", () => { pm.expect(body.success).to.eql(false); pm.expect(body.message).to.include(\"access\"); });",
+              "}"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "configured",
+      "value": ""
+    }
+  ]
+}

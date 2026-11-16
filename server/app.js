@@ -29,6 +29,7 @@ import templatesRoutes from './routes/templates.routes.js'
 import termsRoutes from './routes/terms.routes.js'
 import graduationPlansRoutes from './routes/graduation-plans.routes.js'
 import exitExamsRoutes from './routes/exit-exams.routes.js'
+import calendarSyncRoutes from './routes/calendar-sync.routes.js'
 import respond from './utils/respond.js'
 
 const app = express()
@@ -65,6 +66,7 @@ app.use('/api/schedules', schedulesRoutes)
 app.use('/api/schedule-builder', scheduleBuilderRoutes)
 app.use('/api/swap-requests', swapRequestsRoutes)
 app.use('/api/slot-assignments', slotAssignmentRoutes)
+app.use('/api/calendar-sync', calendarSyncRoutes)
 app.use('/api/slot-change-requests', slotChangeReviewRoutes)
 app.use('/api/electives', electivesRoutes)
 app.use('/api/extra-hours-payments', extraHoursPaymentsRoutes)
