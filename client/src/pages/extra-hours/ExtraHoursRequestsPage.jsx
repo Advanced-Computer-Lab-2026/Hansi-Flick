@@ -8,7 +8,13 @@ import FormField from '@/components/form/FormField'
 import PageHeader from '@/components/PageHeader'
 import StatusBadge from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import {
   Select,
   SelectContent,
@@ -22,9 +28,7 @@ import api, { getErrorMessage } from '@/lib/api'
 
 const requestSchema = z.object({
   studentId: z.string().min(1, 'Select a student'),
-  courseId: z.string().min(1, 'Select a course'),
-  creditHours: z.coerce.number().int().min(1, 'Enter at least one hour'),
-  isRepeat: z.boolean(),
+  courseIds: z.array(z.string()).min(1, 'Select at least one course'),
 })
 
 const labels = {
@@ -42,6 +46,7 @@ export default function ExtraHoursRequestsPage() {
   const [loading, setLoading] = useState(true)
   const [createOpen, setCreateOpen] = useState(false)
   const [action, setAction] = useState(null)
+  const [selectedRequest, setSelectedRequest] = useState(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -106,6 +111,21 @@ export default function ExtraHoursRequestsPage() {
         ),
       },
       {
+        id: 'advisor',
+        accessorFn: (row) => row.requestedBy?.fullName ?? '',
+        header: 'Requesting advisor',
+      },
+      {
+        id: 'settlementOption',
+        accessorFn: (row) => row.settlementOption ?? 'not selected',
+        header: 'Settlement option',
+      },
+      {
+        id: 'settlementStatus',
+        accessorFn: (row) => row.settlementStatus ?? 'not started',
+        header: 'Settlement status',
+      },
+      {
         id: 'actions',
         header: 'Actions',
         enableSorting: false,
@@ -144,9 +164,7 @@ export default function ExtraHoursRequestsPage() {
   const submit = async (values) => {
     await api.post('/extra-hours-requests', {
       studentId: values.studentId,
-      items: [
-        { courseId: values.courseId, creditHours: values.creditHours, isRepeat: values.isRepeat },
-      ],
+      items: values.courseIds.map((courseId) => ({ courseId })),
     })
     await load()
   }
@@ -179,11 +197,37 @@ export default function ExtraHoursRequestsPage() {
         data={requests}
         loading={loading}
         searchPlaceholder="Search by reference or student"
+        onRowClick={(request) => setSelectedRequest(request)}
         filters={[
           {
             column: 'decision',
             label: 'Status',
             options: Object.entries(labels).map(([value, label]) => ({ value, label })),
+          },
+          {
+            column: 'advisor',
+            label: 'Requesting advisor',
+            options: [
+              ...new Map(
+                requests
+                  .map((r) => [r.requestedBy?._id, r.requestedBy?.fullName])
+                  .filter(([id, name]) => id && name),
+              ).entries(),
+            ].map(([, label]) => ({ value: label, label })),
+          },
+          {
+            column: 'settlementOption',
+            label: 'Settlement option',
+            options: [...new Set(requests.map((r) => r.settlementOption ?? 'not selected'))].map(
+              (value) => ({ value, label: value }),
+            ),
+          },
+          {
+            column: 'settlementStatus',
+            label: 'Settlement status',
+            options: [...new Set(requests.map((r) => r.settlementStatus ?? 'not started'))].map(
+              (value) => ({ value, label: value }),
+            ),
           },
         ]}
         emptyState={{
@@ -200,7 +244,7 @@ export default function ExtraHoursRequestsPage() {
           title="Submit extra-hours request"
           description="The request is sent to the coordinator for review."
           schema={requestSchema}
-          defaultValues={{ studentId: '', courseId: '', creditHours: 1, isRepeat: false }}
+          defaultValues={{ studentId: '', courseIds: [] }}
           submitLabel="Submit request"
           successMessage="Extra-hours request submitted"
           onSubmit={submit}
@@ -223,39 +267,26 @@ export default function ExtraHoursRequestsPage() {
                   </Select>
                 )}
               </FormField>
-              <FormField form={form} name="courseId" label="Course">
+              <FormField form={form} name="courseIds" label="Courses">
                 {(field) => (
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select a course" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {options.courses.map((course) => (
-                        <SelectItem key={course._id} value={course._id}>
-                          {course.code} — {course.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              </FormField>
-              <FormField form={form} name="creditHours" label="Credit hours">
-                {(field) => <Input type="number" min="1" {...field} />}
-              </FormField>
-              <FormField form={form} name="isRepeat" label="Course type">
-                {(field) => (
-                  <Select
-                    value={field.value ? 'repeat' : 'new'}
-                    onValueChange={(value) => field.onChange(value === 'repeat')}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="new">New course</SelectItem>
-                      <SelectItem value="repeat">Repeated course</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <div className="max-h-56 space-y-2 overflow-y-auto rounded-md border p-3">
+                    {options.courses.map((course) => (
+                      <label key={course._id} className="flex items-center gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={field.value.includes(course._id)}
+                          onChange={(event) =>
+                            field.onChange(
+                              event.target.checked
+                                ? [...field.value, course._id]
+                                : field.value.filter((id) => id !== course._id),
+                            )
+                          }
+                        />
+                        {course.code} — {course.name} ({course.creditHours}h)
+                      </label>
+                    ))}
+                  </div>
                 )}
               </FormField>
             </>
@@ -278,6 +309,78 @@ export default function ExtraHoursRequestsPage() {
         successMessage="Request updated"
         onConfirm={confirmAction}
       />
+      <Dialog
+        open={Boolean(selectedRequest)}
+        onOpenChange={(open) => !open && setSelectedRequest(null)}
+      >
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Request {selectedRequest?.reference}</DialogTitle>
+            <DialogDescription>
+              Submitted{' '}
+              {selectedRequest?.createdAt
+                ? new Date(selectedRequest.createdAt).toLocaleString()
+                : '—'}
+            </DialogDescription>
+          </DialogHeader>
+          {selectedRequest && (
+            <div className="grid gap-5 text-sm sm:grid-cols-2">
+              <Detail
+                label="Student"
+                value={`${selectedRequest.student?.fullName ?? '—'} (${selectedRequest.student?.studentId ?? '—'})`}
+              />
+              <Detail
+                label="Requesting Advisor"
+                value={selectedRequest.requestedBy?.fullName ?? '—'}
+              />
+              <Detail
+                label="Decision"
+                value={labels[selectedRequest.decision] ?? selectedRequest.decision}
+              />
+              <Detail
+                label="Settlement status"
+                value={selectedRequest.settlementStatus ?? 'Not started'}
+              />
+              <Detail
+                label="Settlement option"
+                value={selectedRequest.settlementOption ?? 'Not selected'}
+              />
+              <Detail
+                label="Eligibility"
+                value={`Allowance ${selectedRequest.eligibility?.standardAllowance ?? '—'}h; before ${selectedRequest.eligibility?.hoursBefore ?? '—'}h; after ${selectedRequest.eligibility?.hoursAfter ?? '—'}h; graduating within a year: ${selectedRequest.eligibility?.graduatingWithinYear ? 'yes' : 'no'}; probation: ${selectedRequest.eligibility?.probation ? 'yes' : 'no'}`}
+              />
+              <div className="sm:col-span-2">
+                <h3 className="mb-2 font-medium">Courses and itemized cost</h3>
+                <div className="divide-y rounded-md border">
+                  {selectedRequest.items?.map((item) => (
+                    <div key={item.course?._id} className="flex justify-between gap-4 p-3">
+                      <span>
+                        {item.course?.code} — {item.course?.name} · {item.creditHours}h ·{' '}
+                        {item.isRepeat ? 'Repeat' : 'New'}
+                      </span>
+                      <span>{item.subtotal} EGP</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-2 flex justify-between font-semibold">
+                  <span>Total · {selectedRequest.totalHours} hours</span>
+                  <span>{selectedRequest.totalAmount} EGP</span>
+                </div>
+              </div>
+              <Detail label="Decision note" value={selectedRequest.responseNote ?? '—'} />
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
+
+function Detail({ label, value }) {
+  return (
+    <div>
+      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className="mt-1 font-medium">{value}</div>
     </div>
   )
 }
