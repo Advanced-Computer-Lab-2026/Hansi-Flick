@@ -298,7 +298,7 @@ export default function MandatoryRemovalRequestsPage() {
           data={requests}
           loading={loading}
           initialSorting={[{ id: 'createdAt', desc: true }]}
-          searchPlaceholder="Filter these results"
+          searchable={false}
           onRowClick={(request) => selectRequest(request._id)}
           emptyState={{
             title: 'No removal requests',
