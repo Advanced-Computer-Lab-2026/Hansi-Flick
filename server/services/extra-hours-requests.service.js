@@ -2,11 +2,12 @@ import mongoose from 'mongoose'
 import {
   ACADEMIC_STANDING,
   EXTRA_HOURS_DECISION,
+  MAX_TOTAL_CREDIT_HOURS,
   ROLES,
   REFERENCE_PREFIXES,
   getCreditAllowance,
 } from '../constants/index.js'
-import { Course, ExtraHoursRequest, Term, User } from '../models/index.js'
+import { AcademicRecord, Course, ExtraHoursRequest, Term, User } from '../models/index.js'
 import { notify } from './notification.service.js'
 import { NOTIFICATION_TYPES } from '../constants/index.js'
 import AppError from '../utils/app-error.js'
@@ -54,8 +55,8 @@ function eligibility(student, hours) {
   const standardAllowance = getCreditAllowance(student.currentSemester, student.academicStanding)
   return {
     standardAllowance,
-    hoursBefore: Math.max(0, (standardAllowance ?? 0) - 1),
-    hoursAfter: Math.max(0, (standardAllowance ?? 0) - 1) + hours,
+    hoursBefore: student.completedHours ?? 0,
+    hoursAfter: (standardAllowance ?? 0) + hours,
     graduatingWithinYear: student.currentSemester >= 9,
     probation: student.academicStanding === ACADEMIC_STANDING.PROBATION,
   }
@@ -111,6 +112,9 @@ export async function createRequest(advisor, body) {
     throw new AppError(400, 'Student and at least one course are required')
   }
   const student = await findStudentForAdvisor(advisor, studentId)
+  if (student.academicStanding === ACADEMIC_STANDING.PROBATION) {
+    throw new AppError(400, 'Students on probation cannot request extra hours')
+  }
   const term = termId ? await Term.findById(termId) : await Term.findCurrent()
   if (!term) throw new AppError(400, 'No academic term is available')
   const courseIds = items.map((item) => item.courseId)
@@ -118,7 +122,17 @@ export async function createRequest(advisor, body) {
     throw new AppError(400, 'Each course must have a valid ID')
   }
   const courses = await Course.find({ _id: { $in: courseIds } }).select('creditHours')
+  if (new Set(courseIds.map(String)).size !== courseIds.length) {
+    throw new AppError(400, 'A course can only be included once per request')
+  }
   const byId = new Map(courses.map((course) => [String(course._id), course]))
+  const previousAttempts = await AcademicRecord.find({
+    student: student._id,
+    course: { $in: courseIds },
+  })
+    .select('course status')
+    .lean()
+  const attempted = new Set(previousAttempts.map((record) => String(record.course)))
   const normalized = items.map((item) => {
     const course = byId.get(String(item.courseId))
     if (!course) throw new AppError(404, 'One or more courses were not found')
@@ -129,8 +143,28 @@ export async function createRequest(advisor, body) {
         `Credit hours for ${course._id} must be between 1 and ${course.creditHours}`,
       )
     }
-    return { course: course._id, creditHours, isRepeat: Boolean(item.isRepeat) }
+    return { course: course._id, creditHours, isRepeat: attempted.has(String(course._id)) }
   })
+  const requestedHours = normalized.reduce((sum, item) => sum + item.creditHours, 0)
+  const standardAllowance = getCreditAllowance(student.currentSemester, student.academicStanding)
+  if (standardAllowance == null)
+    throw new AppError(400, 'This student has no standard credit-hour allowance')
+  const graduatingWithinYear = student.currentSemester >= 9
+  const maximum = graduatingWithinYear ? MAX_TOTAL_CREDIT_HOURS : standardAllowance + 3
+  if (standardAllowance + requestedHours > MAX_TOTAL_CREDIT_HOURS) {
+    throw new AppError(
+      400,
+      `Standard allowance plus requested hours cannot exceed ${MAX_TOTAL_CREDIT_HOURS}`,
+    )
+  }
+  if (standardAllowance + requestedHours > maximum) {
+    throw new AppError(
+      400,
+      graduatingWithinYear
+        ? `Total hours cannot exceed ${MAX_TOTAL_CREDIT_HOURS}`
+        : 'Students not graduating within a year may request at most 3 hours above their standard allowance',
+    )
+  }
   const duplicate = await ExtraHoursRequest.exists({
     student: student._id,
     term: term._id,
@@ -144,10 +178,7 @@ export async function createRequest(advisor, body) {
     requestedBy: advisor._id,
     items: normalized,
     withBachelorProject: Boolean(withBachelorProject),
-    eligibility: eligibility(
-      student,
-      normalized.reduce((sum, item) => sum + item.creditHours, 0),
-    ),
+    eligibility: eligibility(student, requestedHours),
     history: [{ status: EXTRA_HOURS_DECISION.PENDING, by: advisor._id, note: 'Request submitted' }],
   })
   return getRequest(advisor, request._id)
