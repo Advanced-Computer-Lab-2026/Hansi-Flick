@@ -5,6 +5,7 @@ import PageHeader from '@/components/PageHeader'
 import StatCard, { StatGroup } from '@/components/StatCard'
 import StatusBadge from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
+import { WORKFLOW_STATUS_LABELS } from '@/constants'
 import api, { getErrorMessage } from '@/lib/api'
 import { toast } from 'sonner'
 
@@ -17,6 +18,7 @@ const REQUEST_TYPE_LABELS = {
   extraHours: 'Extra-hours requests',
   scheduleDraft: 'Advising schedule drafts',
   scheduleReview: 'Schedules awaiting review',
+  scheduleProcess: 'Schedules awaiting processing',
 }
 const formatDate = (value) =>
   value
@@ -107,7 +109,7 @@ export default function PendingWorkPage() {
       label: 'Workflow status',
       options: [...new Set(payload.rows.map((row) => row.workflowStatus))].map((value) => ({
         value,
-        label: value,
+        label: WORKFLOW_STATUS_LABELS[value] ?? value,
       })),
     },
     {
@@ -177,6 +179,11 @@ export default function PendingWorkPage() {
             {selected.blockingStep ?? 'No blocking step'} · {selected.pendingRequests.length}{' '}
             request(s) awaiting action
           </p>
+          {selected.completedSwaps?.length > 0 && (
+            <p className="mt-2 text-sm text-muted-foreground">
+              Completed group swaps: {selected.completedSwaps.length}
+            </p>
+          )}
           {selected.pendingRequests.length > 0 && (
             <ul className="mt-4 space-y-2 text-sm">
               {selected.pendingRequests.map((request) => (
