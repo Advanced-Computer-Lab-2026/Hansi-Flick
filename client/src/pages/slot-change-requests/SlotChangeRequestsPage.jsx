@@ -4,6 +4,7 @@ import EmptyState from '@/components/EmptyState'
 import PageHeader from '@/components/PageHeader'
 import StatusBadge from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { useAuth } from '@/context/auth-context'
 import {
   DAY_LABELS,
@@ -39,7 +40,21 @@ export default function SlotChangeRequestsPage() {
   const navigate = useNavigate()
   const [requests, setRequests] = useState([])
   const [loading, setLoading] = useState(true)
-  const [selected, setSelected] = useState(null)
+  const [selectedId, setSelectedId] = useState(null)
+  const [submittedFrom, setSubmittedFrom] = useState('')
+  const [submittedTo, setSubmittedTo] = useState('')
+
+  const visibleRequests = useMemo(() => {
+    if (!submittedFrom && !submittedTo) return requests
+    // Use the same local calendar days as the Submitted column.
+    const from = submittedFrom ? new Date(`${submittedFrom}T00:00:00`).getTime() : -Infinity
+    const to = submittedTo ? new Date(`${submittedTo}T23:59:59.999`).getTime() : Infinity
+    return requests.filter(({ submittedAt }) => {
+      const submitted = submittedAt ? new Date(submittedAt).getTime() : NaN
+      return submitted >= from && submitted <= to
+    })
+  }, [requests, submittedFrom, submittedTo])
+  const selected = visibleRequests.find((request) => request._id === selectedId)
 
   const loadRequests = useCallback(async () => {
     setLoading(true)
@@ -65,6 +80,11 @@ export default function SlotChangeRequestsPage() {
       if (request.advisor?._id) values.set(request.advisor._id, request.advisor.fullName)
     }
     return [...values].map(([value, label]) => ({ value, label }))
+  }, [requests])
+
+  const courseOptions = useMemo(() => {
+    const codes = new Set(requests.map((request) => request.course?.code).filter(Boolean))
+    return [...codes].sort().map((code) => ({ value: code, label: code }))
   }, [requests])
 
   const columns = useMemo(
@@ -117,6 +137,7 @@ export default function SlotChangeRequestsPage() {
       options: Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label })),
     },
     { column: 'advisor', label: 'Advisor', options: advisorOptions },
+    { column: 'course', label: 'Course', options: courseOptions },
   ]
 
   return (
@@ -124,23 +145,56 @@ export default function SlotChangeRequestsPage() {
       <PageHeader
         title="Slot-change requests"
         meta={`${requests.length} visible requests${user?.role === ROLES.ADVISOR ? ' from assigned students' : ''}`}
-        action={
+        actions={
           <Button variant="outline" onClick={loadRequests} disabled={loading}>
             Refresh
           </Button>
         }
       />
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="space-y-1 text-sm">
+          <span>Submitted from</span>
+          <Input
+            type="date"
+            value={submittedFrom}
+            max={submittedTo || undefined}
+            onChange={(event) => setSubmittedFrom(event.target.value)}
+          />
+        </label>
+        <label className="space-y-1 text-sm">
+          <span>Submitted to</span>
+          <Input
+            type="date"
+            value={submittedTo}
+            min={submittedFrom || undefined}
+            onChange={(event) => setSubmittedTo(event.target.value)}
+          />
+        </label>
+        {(submittedFrom || submittedTo) && (
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setSubmittedFrom('')
+              setSubmittedTo('')
+            }}
+          >
+            Clear dates
+          </Button>
+        )}
+      </div>
       <DataTable
         columns={columns}
-        data={requests}
+        data={visibleRequests}
         loading={loading}
         filters={filters}
         searchPlaceholder="Search by student ID, name or course code"
-        onRowClick={setSelected}
+        onRowClick={(request) => setSelectedId(request._id)}
         initialSorting={[{ id: 'submittedAt', desc: true }]}
         emptyState={{
-          title: 'No slot-change requests',
-          description: 'Requests submitted by advising students will appear here.',
+          title: requests.length ? 'No matching slot-change requests' : 'No slot-change requests',
+          description: requests.length
+            ? 'Try changing the date range or clearing the filters.'
+            : 'Requests submitted by advising students will appear here.',
         }}
       />
       {selected ? (
