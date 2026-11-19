@@ -275,6 +275,15 @@ test('saving an incomplete draft remains allowed; missing mandatory courses bloc
   assert.equal((await f.save(loaded.body.data, [])).status, 200)
 })
 
+test('a failed course without a term offering does not block adding other courses', async (t) => {
+  const f = fixture(t)
+  f.schedule.entries = []
+  f.offerings.shift()
+  const loaded = await f.call()
+  assert.equal(loaded.body.data.additionBlockedReason, null)
+  assert.equal((await f.save(loaded.body.data, [f.offerings[1]._id])).status, 200)
+})
+
 test('eligibility is rechecked on save, including publication, prerequisites and term', async (t) => {
   const f = fixture(t),
     loaded = await f.call()

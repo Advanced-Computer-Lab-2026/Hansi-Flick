@@ -60,6 +60,7 @@ function fixture() {
     schedule: {},
     entries: [{ course, offering, slots, isMandatory: true }],
     catalogue: [course],
+    termOfferings: [offering],
     records: [{ course, status: COURSE_RECORD_STATUS.FAILED }],
     slotUsage: new Map(slots.map((slot) => [slot._id, 1])),
   }
@@ -81,6 +82,7 @@ test('collect missing mandatory courses, required slots, prerequisites, publicat
     course: { _id: 'other', code: 'MATH 203' },
     status: COURSE_RECORD_STATUS.UNATTENDED,
   })
+  f.termOfferings.push({ course: 'other', publicationStatus: PUBLICATION_STATUS.PUBLISHED })
   f.entries[0].course.prerequisites = ['missing']
   f.entries[0].course.creditHours = 40
   f.entries[0].offering.publicationStatus = PUBLICATION_STATUS.DRAFT
@@ -96,12 +98,32 @@ test('collect missing mandatory courses, required slots, prerequisites, publicat
     assert.ok(codes(result).includes(code), code)
 })
 
+test('failed and unattended courses without a published term offering do not block processing', () => {
+  const f = fixture()
+  f.records.push(
+    {
+      course: { _id: 'spring', code: 'CSEN 602', offeringSeasons: ['spring'] },
+      status: COURSE_RECORD_STATUS.FAILED,
+    },
+    { course: { _id: 'unpublished', code: 'CSEN 604' }, status: COURSE_RECORD_STATUS.UNATTENDED },
+  )
+  const offering = { course: 'unpublished', publicationStatus: PUBLICATION_STATUS.DRAFT }
+  f.termOfferings.push(offering)
+  assert.equal(validateAdvisingSchedule(f).validForProcessing, true)
+  offering.publicationStatus = PUBLICATION_STATUS.PUBLISHED
+  assert.deepEqual(
+    validateAdvisingSchedule(f).issues.map(({ code, courseCode }) => [code, courseCode]),
+    [['missingMandatory', 'CSEN 604']],
+  )
+})
+
 test('approved removals and later passes resolve historical mandatory evidence', () => {
   const f = fixture()
   f.records.push({
     course: { _id: 'other', code: 'MATH 203' },
     status: COURSE_RECORD_STATUS.UNATTENDED,
   })
+  f.termOfferings.push({ course: 'other', publicationStatus: PUBLICATION_STATUS.PUBLISHED })
   f.removals = [{ course: 'other', status: REQUEST_DECISION.APPROVED }]
   assert.equal(codes(validateAdvisingSchedule(f)).includes('missingMandatory'), false)
   f.removals = []

@@ -53,7 +53,7 @@ async function load(user, studentId, termId, session = null) {
   const catalogue = await Course.find().session(session).lean()
   const courseMap = new Map(catalogue.map((course) => [idOf(course), course]))
   const offerings = await CourseOffering.find({
-    _id: { $in: schedule.entries.map((entry) => entry.offering) },
+    $or: [{ term: term._id }, { _id: { $in: schedule.entries.map((entry) => entry.offering) } }],
   })
     .session(session)
     .lean()
@@ -97,6 +97,7 @@ async function load(user, studentId, termId, session = null) {
     term,
     schedule,
     entries,
+    termOfferings: offerings.filter((offering) => idOf(offering.term) === idOf(term)),
     records,
     removals,
     extraRequests,

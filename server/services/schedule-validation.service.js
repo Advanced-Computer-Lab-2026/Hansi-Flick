@@ -21,6 +21,7 @@ import {
   getBachelorEligibility,
   getProbation,
 } from './advising-details.service.js'
+import { notOfferedReason } from './mandatory-courses.service.js'
 
 const idOf = (value) => String(value?._id ?? value)
 const requiredTypes = {
@@ -37,6 +38,7 @@ export function validateAdvisingSchedule({
   term,
   schedule,
   entries,
+  termOfferings,
   records,
   removals = [],
   extraRequests = [],
@@ -57,6 +59,9 @@ export function validateAdvisingSchedule({
       .filter((request) => request.status === REQUEST_DECISION.APPROVED)
       .map((request) => idOf(request.course)),
   )
+  const offeringByCourse = new Map(
+    termOfferings.map((offering) => [idOf(offering.course), offering]),
+  )
   const mandatory = new Map()
   for (const record of records) {
     if (!record.course) {
@@ -66,7 +71,12 @@ export function validateAdvisingSchedule({
     if (
       [COURSE_RECORD_STATUS.FAILED, COURSE_RECORD_STATUS.UNATTENDED].includes(record.status) &&
       !passed.has(idOf(record.course)) &&
-      !waived.has(idOf(record.course))
+      !waived.has(idOf(record.course)) &&
+      !notOfferedReason({
+        course: record.course,
+        offering: offeringByCourse.get(idOf(record.course)),
+        termSeason: term.season,
+      })
     )
       mandatory.set(idOf(record.course), record.course.code ?? 'Mandatory course')
   }
