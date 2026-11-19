@@ -76,7 +76,7 @@
               "const d = pm.response.json().data;",
               "pm.test(\"Probation allowance is 26 (34 less 25%, rounded up)\", () => { pm.expect(d.allowance.allowance).to.eql(26); pm.expect(d.allowance.standardAllowance).to.eql(34); pm.expect(d.allowance.reduced).to.eql(true); });",
               "pm.test(\"Seven offered candidates, 32 hours in all\", () => { pm.expect(d.candidates.length).to.eql(7); pm.expect(d.candidates.reduce((s, c) => s + c.course.creditHours, 0)).to.eql(32); });",
-              "const vars = {\"CSEN 701\":\"c701\",\"CSEN 702\":\"c702\",\"CSEN 703\":\"c703\",\"DMET 502\":\"d502\",\"CSEN 901\":\"c901\",\"CSEN 903\":\"c903\",\"DMET 901\":\"d901\",\"PHYS 1063\":\"p101\",\"CSEN 501\":\"c501\",\"CSEN 602\":\"c602\"};",
+              "const vars = {\"CSEN 701\":\"c701\",\"CSEN 702\":\"c702\",\"CSEN 703\":\"c703\",\"DMET 502\":\"d502\",\"CSEN 901\":\"c901\",\"CSEN 903\":\"c903\",\"DMET 901\":\"d901\",\"PHYS 1063\":\"p101\",\"DE 101\":\"de101\",\"CSEN 602\":\"c602\"};",
               "d.candidates.forEach((c) => pm.collectionVariables.set(vars[c.course.code], c.course._id));",
               "pm.collectionVariables.set(\"termId\", d.term._id);",
               "pm.test(\"This user may save\", () => pm.expect(pm.response.json().data.canEdit).to.eql({ allowed: true, reason: null }));",
@@ -104,11 +104,11 @@
               "const d = pm.response.json().data;",
               "const by = Object.fromEntries(d.candidates.map((c) => [c.course.code, c]));",
               "pm.collectionVariables.set(\"p101\", by[\"PHYS 1063\"].course._id);",
-              "pm.collectionVariables.set(\"c501\", by[\"CSEN 501\"].course._id);",
+              "pm.collectionVariables.set(\"de101\", by[\"DE 101\"].course._id);",
               "pm.collectionVariables.set(\"c602\", by[\"CSEN 602\"].course._id);",
               "pm.test(\"The term is Winter (the seed's current term)\", () => pm.expect(d.term.season).to.eql(\"winter\"));",
-              "const expected = { \"CSEN 602\": [\"season\", \"Not offered in Winter\"], \"PHYS 1063\": [\"noOffering\", \"No offering this term\"], \"CSEN 501\": [\"unpublished\", \"Not published yet for this term\"] };",
-              "pm.test(\"C3: spring-only CSEN 602, no offering for PHYS 1063, unpublished CSEN 501\", () => { Object.entries(expected).forEach(([code, [key, text]]) => { pm.expect(by[code].offered).to.eql(false); pm.expect(by[code].selectable).to.eql(false); pm.expect(by[code].notOfferedReason).to.eql(key); pm.expect(by[code].unavailableReason).to.eql(text); }); });",
+              "const expected = { \"CSEN 602\": [\"season\", \"Not offered in Winter\"], \"PHYS 1063\": [\"noOffering\", \"No offering this term\"], \"DE 101\": [\"unpublished\", \"Not published yet for this term\"] };",
+              "pm.test(\"C3: spring-only CSEN 602, no offering for PHYS 1063, unpublished DE 101\", () => { Object.entries(expected).forEach(([code, [key, text]]) => { pm.expect(by[code].offered).to.eql(false); pm.expect(by[code].selectable).to.eql(false); pm.expect(by[code].notOfferedReason).to.eql(key); pm.expect(by[code].unavailableReason).to.eql(text); }); });",
               "pm.test(\"Catalogue seasons are not sent\", () => pm.expect(pm.response.text()).to.not.include(\"offeringSeasons\"));",
               "pm.test(\"CSEN 701 is offered and selectable\", () => pm.expect(by[\"CSEN 701\"].selectable).to.eql(true));",
               "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
@@ -743,7 +743,7 @@
       ]
     },
     {
-      "name": "Not offered: CSEN 501 (unpublished) → 400 \"Not published yet for this term\"",
+      "name": "Not offered: DE 101 (unpublished) → 400 \"Not published yet for this term\"",
       "request": {
         "method": "PUT",
         "header": [
@@ -755,7 +755,7 @@
         "url": "{{baseUrl}}/students/{{notOfferedId}}/draft-schedule/mandatory-courses",
         "body": {
           "mode": "raw",
-          "raw": "{\"courses\":[\"{{c501}}\"]}"
+          "raw": "{\"courses\":[\"{{de101}}\"]}"
         }
       },
       "event": [
@@ -765,7 +765,7 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
-              "pm.test(\"Message explains why\", () => pm.expect(pm.response.json().message).to.match(/^CSEN 501: Not published yet for this term$/));",
+              "pm.test(\"Message explains why\", () => pm.expect(pm.response.json().message).to.match(/^DE 101: Not published yet for this term$/));",
               "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
             ]
           }
@@ -785,7 +785,7 @@
         "url": "{{baseUrl}}/students/{{notOfferedId}}/draft-schedule/mandatory-courses",
         "body": {
           "mode": "raw",
-          "raw": "{\"courses\":[\"{{c602}}\",\"{{p101}}\",\"{{c501}}\"]}"
+          "raw": "{\"courses\":[\"{{c602}}\",\"{{p101}}\",\"{{de101}}\"]}"
         }
       },
       "event": [
@@ -795,7 +795,7 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
-              "pm.test(\"Each reason is listed\", () => pm.expect(pm.response.json().errors.map((e) => e.message)).to.eql([\"CSEN 602: Not offered in Winter\", \"PHYS 1063: No offering this term\", \"CSEN 501: Not published yet for this term\"]));",
+              "pm.test(\"Each reason is listed\", () => pm.expect(pm.response.json().errors.map((e) => e.message)).to.eql([\"CSEN 602: Not offered in Winter\", \"PHYS 1063: No offering this term\", \"DE 101: Not published yet for this term\"]));",
               "pm.test(\"Only allow-listed fields: no email, password hash or GPA\", () => { const t = pm.response.text(); [\"email\", \"passwordHash\", \"\\\"gpa\\\"\"].forEach((f) => pm.expect(t).to.not.include(f)); });"
             ]
           }
@@ -2051,7 +2051,7 @@
       "value": ""
     },
     {
-      "key": "c501",
+      "key": "de101",
       "value": ""
     },
     {

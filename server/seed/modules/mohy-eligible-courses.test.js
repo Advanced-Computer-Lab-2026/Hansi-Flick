@@ -33,6 +33,19 @@ afterEach(() => mock.restoreAll())
 const id = () => new mongoose.Types.ObjectId()
 // Base.js current-term (winter) offerings.
 const PUBLISHED = [
+  'MATH 301',
+  'PHYSp 301',
+  'PHYSt 301',
+  'ELCT 301',
+  'CSEN 301',
+  'RPW 401',
+  'DE 303',
+  'MATH 501',
+  'DMET 501',
+  'CSEN 501',
+  'CSEN 503',
+  'CSEN 605',
+  'CSEN 502',
   'CSEN 701',
   'CSEN 702',
   'CSEN 703',
@@ -51,7 +64,7 @@ const PUBLISHED = [
   'DMET 913',
   'CSEN 1090',
 ]
-const UNPUBLISHED = ['CSEN 501', 'CSEN 503']
+const UNPUBLISHED = ['DE 101', 'PHYS 101']
 
 // The catalogue as base.js creates it: offeringSeasons from the semester parity.
 // Plus this module's elective changes: CSEN 911 origin 9 and the fixture elective.
@@ -197,7 +210,7 @@ test('005 prereq in progress does not count (D1)', () => {
 test('006 other season and draft offering', () => {
   const result = evaluate(fixture('season-and-draft-offering'))
   assert.equal(reasonOf(result, 'CSEN 602'), REASONS.NOT_OFFERED_SEASON)
-  assert.equal(reasonOf(result, 'CSEN 501'), REASONS.NOT_PUBLISHED)
+  assert.equal(reasonOf(result, 'DE 101'), REASONS.NOT_PUBLISHED)
 })
 
 test('007 mandatory, approved removal (D5), pending removal still mandatory', () => {

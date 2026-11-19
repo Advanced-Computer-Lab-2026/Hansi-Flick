@@ -1,15 +1,21 @@
 import {
   ACADEMIC_STANDING,
   DAYS,
+  COURSE_RECORD_STATUS,
   EXTRA_HOURS_DECISION,
   PREFERENCE_CATEGORIES,
   REFERENCE_PREFIXES,
   ROLES,
-  SETTLEMENT_OPTIONS,
   SETTLEMENT_STATUS,
   getCreditAllowance,
 } from '../../constants/index.js'
-import { ExtraHoursRequest, Preference, StudentSchedule, Wallet } from '../../models/index.js'
+import {
+  AcademicRecord,
+  ExtraHoursRequest,
+  Preference,
+  StudentSchedule,
+  Wallet,
+} from '../../models/index.js'
 import { nextReference } from '../../utils/next-reference.js'
 
 // Owner: Galaby. Extra seed data for my advisor, preferences and wallet (reqs 15, 57, 89).
@@ -48,48 +54,87 @@ export default async function seed(base) {
 }
 
 async function seedExtraHoursRequests(base) {
-  const students = base.users.advisingStudents.filter(
-    (candidate) =>
-      candidate.academicStanding !== ACADEMIC_STANDING.PROBATION && candidate.assignedAdvisor,
-  )
-  const courses = Object.values(base.courses).slice(0, 3)
-  if (students.length < 3 || courses.length < 3)
-    throw new Error('Extra-hours fixtures need three eligible students and courses')
-  const [pendingStudent, approvedStudent, withdrawnStudent] = students
+  const term = base.terms.current
   const examples = [
-    { student: pendingStudent, decision: EXTRA_HOURS_DECISION.PENDING },
+    { studentId: '58-13390', decision: EXTRA_HOURS_DECISION.PENDING },
     {
-      student: approvedStudent,
+      studentId: '55-10492',
       decision: EXTRA_HOURS_DECISION.APPROVED,
-      settlementOption: SETTLEMENT_OPTIONS.PAY_NOW,
       settlementStatus: SETTLEMENT_STATUS.AWAITING_PAYMENT_CHOICE,
     },
-    { student: withdrawnStudent, decision: EXTRA_HOURS_DECISION.WITHDRAWN },
+    { studentId: '64-10318', decision: EXTRA_HOURS_DECISION.WITHDRAWN },
   ]
   const coordinator = base.users.coordinator
-  for (const [index, example] of examples.entries()) {
-    const allowance =
-      getCreditAllowance(example.student.currentSemester, example.student.academicStanding) ?? 24
-    const schedule = await StudentSchedule.findOne({
-      student: example.student._id,
-      term: base.terms.current._id,
-    }).populate('entries.course', 'creditHours')
+  const offeredCodes = new Set([
+    ...Object.keys(base.offerings.winter),
+    ...Object.keys(base.offerings.winterElectives),
+  ])
+  for (const example of examples) {
+    const student = base.users.advisingStudents.find(
+      (candidate) => candidate.studentId === example.studentId,
+    )
+    if (!student?.assignedAdvisor || student.academicStanding === ACADEMIC_STANDING.PROBATION) {
+      throw new Error(`Extra-hours fixture requires an eligible student ${example.studentId}`)
+    }
+    const allowance = getCreditAllowance(student.currentSemester, student.academicStanding)
+    if (allowance == null)
+      throw new Error(`No credit allowance for extra-hours fixture ${student.studentId}`)
+    const [schedule, records, requests] = await Promise.all([
+      StudentSchedule.findOne({ student: student._id, term: term._id }).populate(
+        'entries.course',
+        'creditHours',
+      ),
+      AcademicRecord.find({ student: student._id }).select('course status').lean(),
+      ExtraHoursRequest.find({ student: student._id, term: term._id })
+        .select('items.course decision')
+        .lean(),
+    ])
     const hoursBefore = (schedule?.entries ?? []).reduce(
       (total, entry) => total + (entry.course?.creditHours ?? 0),
       0,
     )
-    const isRepeat = index === 1
+    const passed = new Set(
+      records
+        .filter((record) => record.status === COURSE_RECORD_STATUS.PASSED)
+        .map((record) => String(record.course)),
+    )
+    const attempted = new Set(records.map((record) => String(record.course)))
+    const unavailable = new Set([
+      ...(schedule?.entries ?? []).map((entry) => String(entry.course?._id)),
+      ...requests.flatMap((request) => request.items.map((item) => String(item.course))),
+    ])
+    if (
+      example.decision === EXTRA_HOURS_DECISION.PENDING &&
+      requests.some((request) => request.decision === EXTRA_HOURS_DECISION.PENDING)
+    ) {
+      throw new Error(
+        `Extra-hours fixture student ${student.studentId} already has a pending request`,
+      )
+    }
+    const courses = Object.values(base.courses).filter(
+      (course) =>
+        offeredCodes.has(course.code) &&
+        course.creditHours > 0 &&
+        !passed.has(String(course._id)) &&
+        !unavailable.has(String(course._id)),
+    )
+    const course =
+      example.decision === EXTRA_HOURS_DECISION.APPROVED
+        ? (courses.find((candidate) => attempted.has(String(candidate._id))) ?? courses[0])
+        : (courses.find((candidate) => !attempted.has(String(candidate._id))) ?? courses[0])
+    if (!course) throw new Error(`No eligible course for extra-hours fixture ${student.studentId}`)
+    const isRepeat = attempted.has(String(course._id))
     const request = await ExtraHoursRequest.create({
       reference: await nextReference(REFERENCE_PREFIXES.EXTRA_HOURS_REQUEST),
-      student: example.student._id,
-      term: base.terms.current._id,
-      requestedBy: example.student.assignedAdvisor,
-      items: [{ course: courses[index]._id, creditHours: 1, isRepeat }],
+      student: student._id,
+      term: term._id,
+      requestedBy: student.assignedAdvisor,
+      items: [{ course: course._id, creditHours: 1, isRepeat }],
       eligibility: {
         standardAllowance: allowance,
         hoursBefore,
         hoursAfter: hoursBefore + 1,
-        graduatingWithinYear: example.student.currentSemester >= 9,
+        graduatingWithinYear: student.currentSemester >= 9,
         probation: false,
       },
       decision: example.decision,
@@ -99,10 +144,9 @@ async function seedExtraHoursRequests(base) {
         example.decision === EXTRA_HOURS_DECISION.APPROVED
           ? 'Eligible for additional hours.'
           : undefined,
-      settlementOption: example.settlementOption,
       settlementStatus: example.settlementStatus,
       history: [
-        { status: EXTRA_HOURS_DECISION.PENDING, by: example.student.assignedAdvisor },
+        { status: EXTRA_HOURS_DECISION.PENDING, by: student.assignedAdvisor },
         ...(example.decision === EXTRA_HOURS_DECISION.PENDING
           ? []
           : [
@@ -111,7 +155,7 @@ async function seedExtraHoursRequests(base) {
                 by:
                   example.decision === EXTRA_HOURS_DECISION.APPROVED
                     ? coordinator._id
-                    : example.student.assignedAdvisor,
+                    : student._id,
               },
             ]),
         ...(example.settlementStatus
