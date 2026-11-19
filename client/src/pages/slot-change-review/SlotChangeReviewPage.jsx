@@ -238,7 +238,11 @@ export default function SlotChangeReviewPage() {
                           </span>
                         </TableCell>
                         <TableCell>
-                          {slot.clashes.length === 0 ? (
+                          {slot.groupConflict ? (
+                            <span className="text-sm text-muted-foreground">
+                              {slot.groupConflict}
+                            </span>
+                          ) : slot.clashes.length === 0 ? (
                             <StatusBadge label="No clash" tone="success" />
                           ) : (
                             slot.clashes.map((clash, index) => (

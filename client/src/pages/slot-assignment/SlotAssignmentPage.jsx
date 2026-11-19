@@ -399,7 +399,7 @@ function SlotTypeTable({
                         ? 'No seats left'
                         : slot.clashes.length > 0
                           ? 'Clashes with the week'
-                          : null
+                          : slot.groupConflict
                 return (
                   <TableRow key={slot._id} className={cn(slot.assigned && 'bg-muted')}>
                     <TableCell className="font-medium">{slotName(slot)}</TableCell>
