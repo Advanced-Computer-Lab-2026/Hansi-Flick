@@ -5,7 +5,14 @@ import PageHeader from '@/components/PageHeader'
 import StatCard, { StatGroup } from '@/components/StatCard'
 import StatusBadge from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
-import { WORKFLOW_STATUS_LABELS } from '@/constants'
+import {
+  EXTRA_HOURS_DECISION_LABELS,
+  REQUEST_DECISION_LABELS,
+  SETTLEMENT_STATUS_LABELS,
+  SLOT_CHANGE_STATUS_LABELS,
+  SWAP_REQUEST_STATUS_LABELS,
+  WORKFLOW_STATUS_LABELS,
+} from '@/constants'
 import api, { getErrorMessage } from '@/lib/api'
 import { toast } from 'sonner'
 
@@ -20,6 +27,18 @@ const REQUEST_TYPE_LABELS = {
   scheduleReview: 'Schedules awaiting review',
   scheduleProcess: 'Schedules awaiting processing',
 }
+const REQUEST_STATUS_LABELS = {
+  ...REQUEST_DECISION_LABELS,
+  ...EXTRA_HOURS_DECISION_LABELS,
+  ...SLOT_CHANGE_STATUS_LABELS,
+  ...SWAP_REQUEST_STATUS_LABELS,
+  ...WORKFLOW_STATUS_LABELS,
+  ...SETTLEMENT_STATUS_LABELS,
+}
+const requestTypes = (row) => [
+  ...new Set([...row.pendingRequests, ...(row.completedSwaps ?? [])].map(({ type }) => type)),
+]
+
 const formatDate = (value) =>
   value
     ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(
@@ -30,7 +49,9 @@ const formatDate = (value) =>
 export default function PendingWorkPage() {
   const [payload, setPayload] = useState({ rows: [], grouped: {} })
   const [loading, setLoading] = useState(true)
-  const [selected, setSelected] = useState(null)
+  const [selectedId, setSelectedId] = useState(null)
+  const rows = payload.rows
+  const selected = rows.find((row) => row._id === selectedId)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -82,7 +103,22 @@ export default function PendingWorkPage() {
         header: 'Blocking step',
         cell: ({ getValue }) => getValue() ?? 'None',
       },
-      { accessorKey: 'pendingRequestCount', header: 'Requests awaiting action' },
+      {
+        accessorKey: 'pendingRequestCount',
+        header: 'Requests awaiting action',
+        filterFn: (row, columnId, value) =>
+          (row.getValue(columnId) > 0 ? 'hasPending' : 'none') === value,
+      },
+      {
+        id: 'requestType',
+        header: 'Request types',
+        accessorFn: requestTypes,
+        enableSorting: false,
+        cell: ({ getValue }) =>
+          getValue()
+            .map((type) => REQUEST_TYPE_LABELS[type] ?? type)
+            .join(', ') || 'None',
+      },
       {
         id: 'advisor',
         accessorFn: (row) => row.advisor?._id ?? 'unassigned',
@@ -116,16 +152,30 @@ export default function PendingWorkPage() {
       column: 'pendingRequestCount',
       label: 'Requests',
       options: [
-        { value: '0', label: 'No pending requests' },
-        { value: '1', label: 'At least one request' },
+        { value: 'none', label: 'No pending requests' },
+        { value: 'hasPending', label: 'At least one pending request' },
       ],
     },
+    {
+      column: 'requestType',
+      label: 'Request type',
+      options: Object.entries(REQUEST_TYPE_LABELS).map(([value, label]) => ({ value, label })),
+    },
+    {
+      column: 'advisor',
+      label: 'Advisor',
+      options: [
+        ...new Map(
+          rows.map(({ advisor }) => [
+            advisor?._id ?? 'unassigned',
+            advisor?.fullName ?? 'Unassigned',
+          ]),
+        ),
+      ]
+        .sort(([, first], [, second]) => first.localeCompare(second))
+        .map(([value, label]) => ({ value, label })),
+    },
   ]
-
-  const rows = payload.rows.map((row) => ({
-    ...row,
-    pendingRequestCount: row.pendingRequestCount > 0 ? '1' : '0',
-  }))
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
@@ -164,7 +214,7 @@ export default function PendingWorkPage() {
           loading={loading}
           filters={filters}
           searchPlaceholder="Search by student ID, name or email"
-          onRowClick={setSelected}
+          onRowClick={(row) => setSelectedId(row._id)}
           initialSorting={[{ id: 'pendingRequestCount', desc: true }]}
           emptyState={{
             title: 'No matching students',
@@ -175,9 +225,12 @@ export default function PendingWorkPage() {
       {selected && (
         <section className="rounded-xl border bg-card p-5">
           <h2 className="font-display text-xl font-semibold">{selected.fullName}</h2>
+          <div className="mt-2">
+            <StatusBadge status={selected.workflowStatus} />
+          </div>
           <p className="mt-1 text-sm text-muted-foreground">
-            {selected.blockingStep ?? 'No blocking step'} · {selected.pendingRequests.length}{' '}
-            request(s) awaiting action
+            {selected.blockingStep ?? 'No blocking step'} · {selected.pendingRequestCount}{' '}
+            {selected.pendingRequestCount === 1 ? 'request' : 'requests'} awaiting action
           </p>
           {selected.completedSwaps?.length > 0 && (
             <p className="mt-2 text-sm text-muted-foreground">
@@ -190,8 +243,14 @@ export default function PendingWorkPage() {
                 <li key={request._id} className="rounded-lg border p-3">
                   <span className="font-medium">
                     {REQUEST_TYPE_LABELS[request.type] ?? request.type}
-                  </span>{' '}
-                  · {request.courseCode ?? '—'} · {request.status}
+                  </span>
+                  {request.courseCode && <span> · {request.courseCode}</span>}
+                  <span className="ml-2">
+                    <StatusBadge
+                      status={request.status}
+                      label={REQUEST_STATUS_LABELS[request.status]}
+                    />
+                  </span>
                 </li>
               ))}
             </ul>
