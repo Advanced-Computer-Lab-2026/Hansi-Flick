@@ -13,7 +13,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { ADVISING_REASON_LABELS } from '@/constants'
+import { ADVISING_REASON_LABELS, ROLES } from '@/constants'
+import { useAuth } from '@/context/auth-context'
 import api, { getErrorMessage } from '@/lib/api'
 import {
   describeAllowance,
@@ -188,6 +189,8 @@ export default function AdvisingDetails({ studentId }) {
 }
 
 function Details({ studentId }) {
+  const { user } = useAuth()
+  const canViewActivity = [ROLES.COORDINATOR, ROLES.ADMINISTRATOR].includes(user?.role)
   const [details, setDetails] = useState(null)
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -231,9 +234,18 @@ function Details({ studentId }) {
             be set by hand.
           </p>
         </div>
-        <Button variant="outline" disabled={loading} onClick={refresh}>
-          Refresh
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {canViewActivity && (
+            <Button asChild variant="outline">
+              <Link to={`/activity-history?studentId=${encodeURIComponent(studentId)}`}>
+                Activity history
+              </Link>
+            </Button>
+          )}
+          <Button variant="outline" disabled={loading} onClick={refresh}>
+            Refresh
+          </Button>
+        </div>
       </div>
       {loading ? (
         <div role="status" aria-label="Loading advising details" className="space-y-3">

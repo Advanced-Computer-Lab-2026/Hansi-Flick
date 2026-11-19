@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import DataTable from '@/components/DataTable'
 import PageHeader from '@/components/PageHeader'
 import StatusBadge from '@/components/StatusBadge'
@@ -53,6 +54,12 @@ function exportHistory(records) {
 }
 
 export default function ActivityHistoryPage() {
+  const [searchParams] = useSearchParams()
+  const studentId = searchParams.get('studentId') ?? ''
+  return <ActivityHistory key={studentId} studentId={studentId} />
+}
+
+function ActivityHistory({ studentId }) {
   const [records, setRecords] = useState([])
   const [loading, setLoading] = useState(true)
   const [from, setFrom] = useState('')
@@ -63,6 +70,7 @@ export default function ActivityHistoryPage() {
     setLoading(true)
     try {
       const params = {}
+      if (studentId) params.studentId = studentId
       if (from) params.from = from
       if (to) params.to = to
       if (search) params.search = search
@@ -73,7 +81,7 @@ export default function ActivityHistoryPage() {
     } finally {
       setLoading(false)
     }
-  }, [from, search, to])
+  }, [from, search, studentId, to])
 
   useEffect(() => {
     // Filter changes reload the displayed history.
@@ -139,7 +147,18 @@ export default function ActivityHistoryPage() {
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
-        title="Schedule activity history"
+        title={studentId ? 'Student activity history' : 'Schedule activity history'}
+        breadcrumbs={
+          studentId
+            ? [
+                { label: 'Activity history', to: '/activity-history' },
+                {
+                  label: records[0]?.student?.fullName ?? 'Student workspace',
+                  to: `/students/${encodeURIComponent(studentId)}`,
+                },
+              ]
+            : []
+        }
         meta={`${records.length} recorded actions`}
         actions={
           <Button variant="outline" onClick={load} disabled={loading}>
