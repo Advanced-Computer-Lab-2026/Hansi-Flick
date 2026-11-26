@@ -23,6 +23,7 @@ import {
   User,
 } from '../models/index.js'
 import { getAllowance, getProbation } from './advising-details.service.js'
+import { notOfferedReason } from './mandatory-courses.service.js'
 import { getMandatoryCourseCandidates } from './student-workspace.service.js'
 import AppError from '../utils/app-error.js'
 
@@ -197,15 +198,24 @@ async function context(user, studentId, termId, session = null) {
     .session(session)
     .lean()
   const waived = new Set(removals.map((request) => idOf(request.course)))
-  const mandatoryIds = new Set(
-    getMandatoryCourseCandidates(records)
-      .filter((item) => !waived.has(idOf(item.course)))
-      .map((item) => idOf(item.course)),
-  )
   const offerings = await CourseOffering.find({ term: term._id })
     .session(session)
     .populate('course', COURSE_FIELDS)
     .lean()
+  const offeringByCourse = new Map(offerings.map((offering) => [idOf(offering.course), offering]))
+  const mandatoryIds = new Set(
+    getMandatoryCourseCandidates(records)
+      .filter(
+        ({ course }) =>
+          !waived.has(idOf(course)) &&
+          !notOfferedReason({
+            course,
+            offering: offeringByCourse.get(idOf(course)),
+            termSeason: term.season,
+          }),
+      )
+      .map(({ course }) => idOf(course)),
+  )
   // Entries may reference an unpublished/deleted offering. Populate courses
   // independently so the draft remains inspectable and incomplete saves work.
   if (schedule)

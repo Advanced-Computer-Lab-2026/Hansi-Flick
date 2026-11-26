@@ -10,6 +10,7 @@ import {
 import { Slot, SlotChangeRequest, StudentSchedule } from '../models/index.js'
 import AppError from '../utils/app-error.js'
 import { notify } from './notification.service.js'
+import { lectureGroupConflict } from './slot-lecture-group.js'
 
 // Owner: Goda. Comparing and deciding an advising student's slot-change request
 // (reqs 47, 48). Submitting is Nour's (40-42); the staff list is Abdelrahman's (43-46).
@@ -54,12 +55,15 @@ function loadRequest(requestId, session = null) {
 
 // Every meeting of the student's other slots (all courses, except the slot being
 // changed), labelled for the clash list.
-async function otherMeetings(schedule, currentSlotId, session = null) {
-  const populated = await StudentSchedule.populate(schedule, [
+function populateScheduleSlots(schedule, session = null) {
+  return StudentSchedule.populate(schedule, [
     { path: 'entries.course', select: 'code name', options: { session } },
     { path: 'entries.slots', select: SLOT_FIELDS, options: { session } },
   ])
-  return populated.entries.flatMap((entry) =>
+}
+
+function otherMeetings(schedule, currentSlotId) {
+  return schedule.entries.flatMap((entry) =>
     entry.slots
       .filter((slot) => !same(slot, currentSlotId))
       .flatMap((slot) =>
@@ -125,12 +129,23 @@ export async function getReview(user, requestId) {
     .select(SLOT_FIELDS)
     .sort({ groupNumber: 1 })
     .lean()
-  const others = await otherMeetings(schedule, request.currentSlot)
+  const populated = await populateScheduleSlots(schedule)
+  const entry = populated.entries.find((item) =>
+    item.slots.some((slot) => same(slot, request.currentSlot)),
+  )
+  const otherCourseSlots = entry?.slots.filter((slot) => !same(slot, request.currentSlot)) ?? []
+  const others = otherMeetings(populated, request.currentSlot)
 
   const alternatives = candidates.map((slot) => {
     const clashes = clashesOf(slot, others)
     const view = slotView(slot)
-    return { ...view, clashes, available: view.seatsLeft > 0 && clashes.length === 0 }
+    const groupConflict = lectureGroupConflict(slot, otherCourseSlots, currentSlot)
+    return {
+      ...view,
+      clashes,
+      groupConflict,
+      available: !groupConflict && view.seatsLeft > 0 && clashes.length === 0,
+    }
   })
 
   return {
@@ -229,11 +244,16 @@ export async function decide(user, requestId, body) {
         ])
       }
 
-      // Clashes, against the schedule as it is now.
-      const clashes = clashesOf(
-        replacement,
-        await otherMeetings(schedule.toObject(), request.currentSlot, session),
-      )
+      const populated = await populateScheduleSlots(schedule.toObject(), session)
+      const courseSlots =
+        populated.entries.find((item) => item.slots.some((slot) => same(slot, request.currentSlot)))
+          ?.slots ?? []
+      const current = courseSlots.find((slot) => same(slot, request.currentSlot))
+      const others = courseSlots.filter((slot) => !same(slot, request.currentSlot))
+      const conflict = lectureGroupConflict(replacement, others, current)
+      if (conflict) throw new AppError(409, conflict)
+
+      const clashes = clashesOf(replacement, otherMeetings(populated, request.currentSlot))
       if (clashes.length) {
         const first = clashes[0]
         throw new AppError(

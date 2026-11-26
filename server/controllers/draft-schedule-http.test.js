@@ -12,7 +12,15 @@ import {
   SCHEDULE_STATUS,
   SEASONS,
 } from '../constants/index.js'
-import { Preference, StudentSchedule, Term, User } from '../models/index.js'
+import {
+  ExtraHoursRequest,
+  MandatoryRemovalRequest,
+  Preference,
+  SlotChangeRequest,
+  StudentSchedule,
+  Term,
+  User,
+} from '../models/index.js'
 import { MESSAGES } from '../services/draft-schedule.service.js'
 
 // Req 62 (Mohy). Real Express app, routes, authenticate and requireRole; the Mongoose
@@ -122,6 +130,10 @@ let server
 let baseUrl
 before(async () => {
   mock.method(User, 'findById', (userId) => query(users.get(String(userId)) ?? null))
+  for (const model of [ExtraHoursRequest, MandatoryRemovalRequest, SlotChangeRequest]) {
+    mock.method(model, 'find', () => query([]))
+  }
+  mock.method(Term, 'find', () => query([]))
   mock.method(Term, 'findById', (termId) => query(terms.get(String(termId)) ?? null))
   mock.method(Term, 'findCurrent', async () =>
     currentTermOverride === undefined ? currentTerm : currentTermOverride,

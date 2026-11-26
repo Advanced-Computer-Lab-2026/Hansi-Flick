@@ -34,7 +34,7 @@ import { nextReference } from '../../utils/next-reference.js'
 //
 // Current-term offerings from base.js: published CSEN 701 (5h), CSEN 702 (5h),
 // CSEN 703 (4h), DMET 502 (6h), CSEN 901, CSEN 903, DMET 901 (4h each); unpublished
-// CSEN 501; layal.js adds an unpublished MATH 103. PHYS 1063 is a fixture-only elective
+// DE 101; layal.js adds an unpublished MATH 103. PHYS 1063 is a fixture-only elective
 // (no fixed semester) created here with no offering, so "no offering this term" stays true whatever
 // other modules offer (graduation-plans.js, which runs before this module, creates an
 // offering for the first introductory course without one, e.g. PHYS 101). Catalogue
@@ -77,7 +77,7 @@ export const REQ63_COURSE_CODES = Object.freeze([
   'CSEN 901',
   'CSEN 903',
   'DMET 901',
-  'CSEN 501',
+  'DE 101',
   'MATH 103',
   'CSEN 602',
   NO_OFFERING,
@@ -135,9 +135,9 @@ export const REQ63_STUDENTS = Object.freeze([
     advisor: RANIA,
     semester: 7,
     // C3 reasons: CSEN 602 not offered in Winter (spring only), PHYS 1063 no offering
-    // this term (a fixture-only winter course), CSEN 501 not published yet.
+    // this term (a fixture-only winter course), DE 101 not published yet.
     // CSEN 701 is offered.
-    records: failed(NO_OFFERING, 'CSEN 501', 'CSEN 701', 'CSEN 602'),
+    records: failed(NO_OFFERING, 'DE 101', 'CSEN 701', 'CSEN 602'),
     schedule: 'draft',
   },
   {

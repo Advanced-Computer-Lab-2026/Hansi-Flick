@@ -24,10 +24,20 @@
   ],
   "item": [
     {
-      "name": "1. Log in as advising student (Ahmed Hossam)",
+      "name": "1. Log in as advising student (Laila Magdy)",
       "request": {
         "method": "POST",
-        "url": "{{baseUrl}}/dev/login-as/advisingStudent"
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"laila.magdy@student.guc.edu.eg\",\n  \"password\": \"Password123\"\n}"
+        }
       },
       "event": [
         {
@@ -38,7 +48,7 @@
               "  pm.response.to.have.status(200);",
               "  const body = pm.response.json();",
               "  pm.expect(body.success).to.be.true;",
-              "  pm.expect(body.data.role).to.eql('advisingStudent');",
+              "  pm.expect((body.data.user ?? body.data).role).to.eql('advisingStudent');",
               "});"
             ]
           }
@@ -114,9 +124,11 @@
               "  const body = pm.response.json();",
               "  pm.expect(body.success).to.be.true;",
               "  pm.expect(body.data).to.be.an('array');",
-              "  if (body.data.length > 0) {",
-              "    pm.collectionVariables.set('paymentId', body.data[0]._id);",
-              "  }",
+              "  // A receipt exists only for a paid payment or a confirmed deferred charge (req 94).",
+              "  const withReceipt = body.data.find(",
+              "    (payment) => payment.status === 'paid' || payment.settlementOption === 'nextInstallment',",
+              "  );",
+              "  pm.collectionVariables.set('paymentId', withReceipt ? withReceipt._id : '');",
               "});"
             ]
           }

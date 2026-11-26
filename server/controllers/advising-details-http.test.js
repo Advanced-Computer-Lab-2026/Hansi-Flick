@@ -13,7 +13,7 @@ import {
   ROLES,
   SCHEDULE_STATUS,
 } from '../constants/index.js'
-import { AcademicRecord, Course, StudentSchedule, User } from '../models/index.js'
+import { AcademicRecord, Course, StudentSchedule, Term, User } from '../models/index.js'
 import { BACHELOR_ELIGIBILITY } from '../services/advising-details.service.js'
 import { getWorkflowStatus } from '../services/workflow.service.js'
 
@@ -124,6 +124,7 @@ before(async () => {
   originalExec = mongoose.Query.prototype.exec
   mongoose.Query.prototype.exec = async function () {
     const filter = this.getFilter()
+    if (this.model === Term && this.op === 'findOne') return null
     if (this.model === User && this.op === 'findOne') {
       return users.get(String(filter._id)) ?? null
     }

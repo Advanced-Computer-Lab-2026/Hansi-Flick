@@ -1,11 +1,12 @@
 import {
   EXTRA_HOURS_DECISION,
   REFERENCE_PREFIXES,
-  ROLES,
+  ACADEMIC_STANDING,
   SEASONS,
   SETTLEMENT_STATUS,
+  getCreditAllowance,
 } from '../../constants/index.js'
-import { ExtraHoursRequest, Term, User } from '../../models/index.js'
+import { ExtraHoursRequest, StudentSchedule, Term } from '../../models/index.js'
 import { nextReference } from '../../utils/next-reference.js'
 
 // Owner: Adham. Extra seed data for advisor management and assignment (reqs 11–14)
@@ -42,20 +43,33 @@ async function seedNextTerm(current) {
   })
 }
 
-// Ahmed (the seeded login student) gets one approved request that is waiting for his
-// payment choice and costs exactly his wallet balance (800 EGP, 1 new-course hour),
+// Laila Magdy (semester 6, allowance 30, not on probation) gets one approved request
+// that is waiting for her payment choice and costs exactly her wallet balance
+// (800 EGP, 1 new-course hour, within the req 83 limits),
 // so paying from the wallet can be shown. Yasmin's request from the base seed costs
 // more than her wallet, which shows the "not enough balance" rule and the gateway.
 async function seedExtraHoursPayments(base) {
   await seedNextTerm(base.terms.current)
 
   const coordinator = base.users.coordinator
-  const ahmed = await User.findOne({ email: 'ahmed.hossam@student.guc.edu.eg' })
-  if (!ahmed || ahmed.role !== ROLES.ADVISING_STUDENT) {
-    throw new Error('Extra-hours payments seed requires the seeded advising student Ahmed Hossam')
+  const student = base.users.advisingStudents.find(
+    (candidate) => candidate.studentId === '61-12876',
+  )
+  if (!student?.assignedAdvisor || student.academicStanding === ACADEMIC_STANDING.PROBATION) {
+    throw new Error('Extra-hours payments seed requires an eligible Laila Magdy fixture')
   }
-  const course = Object.values(base.courses).find((candidate) => candidate.code === 'CSEN 602')
-  if (!course) throw new Error('Extra-hours payments seed requires course CSEN 602')
+  const course = Object.values(base.courses).find((candidate) => candidate.code === 'DMET 703')
+  if (!course) throw new Error('Extra-hours payments seed requires course DMET 703')
+
+  // The same eligibility summary a real request stores when it is submitted (req 84).
+  const schedule = await StudentSchedule.findOne({
+    student: student._id,
+    term: base.terms.current._id,
+  }).populate('entries.course', 'creditHours')
+  const hoursBefore = (schedule?.entries ?? []).reduce(
+    (total, entry) => total + (entry.course?.creditHours ?? 0),
+    0,
+  )
 
   const step = (status, by, minutesAfter, note) => ({
     status,
@@ -65,17 +79,24 @@ async function seedExtraHoursPayments(base) {
   })
   await ExtraHoursRequest.create({
     reference: await nextReference(REFERENCE_PREFIXES.EXTRA_HOURS_REQUEST),
-    student: ahmed._id,
+    student: student._id,
     term: base.terms.current._id,
-    requestedBy: ahmed.assignedAdvisor,
+    requestedBy: student.assignedAdvisor,
     items: [{ course: course._id, creditHours: 1, isRepeat: false }],
+    eligibility: {
+      standardAllowance: getCreditAllowance(student.currentSemester, student.academicStanding),
+      hoursBefore,
+      hoursAfter: hoursBefore + 1,
+      graduatingWithinYear: student.currentSemester >= 9,
+      probation: false,
+    },
     decision: EXTRA_HOURS_DECISION.APPROVED,
     decidedBy: coordinator._id,
     decidedAt: new Date(Date.UTC(2026, 9, 12, 12, 0)),
     responseNote: 'Eligible and within the allowed hours.',
     settlementStatus: SETTLEMENT_STATUS.AWAITING_PAYMENT_CHOICE,
     history: [
-      step(EXTRA_HOURS_DECISION.PENDING, ahmed.assignedAdvisor, 0),
+      step(EXTRA_HOURS_DECISION.PENDING, student.assignedAdvisor, 0),
       step(EXTRA_HOURS_DECISION.APPROVED, coordinator, 180),
       step(SETTLEMENT_STATUS.AWAITING_PAYMENT_CHOICE, coordinator, 180),
     ],

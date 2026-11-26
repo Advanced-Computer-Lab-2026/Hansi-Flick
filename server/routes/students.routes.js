@@ -3,7 +3,11 @@ import { ACCOUNT_STATUS, ROLES, STUDENT_ROLES, STUDENT_TYPES } from '../constant
 import { StudentSchedule, User } from '../models/index.js'
 import authenticate from '../middleware/authenticate.js'
 import requireRole from '../middleware/require-role.js'
-import { getWorkflowStatus } from '../services/workflow.service.js'
+import {
+  deriveWorkflowStatus,
+  getWorkflowStatus,
+  loadWorkflowActivity,
+} from '../services/workflow.service.js'
 import AppError from '../utils/app-error.js'
 import respond from '../utils/respond.js'
 
@@ -43,8 +47,7 @@ async function latestSchedulesFor(students) {
   return latest
 }
 
-async function toStudentSummary(student, schedules) {
-  const workflow = await getWorkflowStatus(student, schedules.get(String(student._id)) ?? null)
+function toStudentSummary(student, workflow) {
   return {
     _id: student._id,
     fullName: student.fullName,
@@ -115,9 +118,15 @@ async function findStudents({ role, query = {} } = {}) {
     .sort({ fullName: 1 })
     .lean()
   const schedules = await latestSchedulesFor(students)
-  const summaries = await Promise.all(
-    students.map((student) => toStudentSummary(student, schedules)),
-  )
+  const now = Date.now()
+  const activity = await loadWorkflowActivity(students, schedules, now)
+  const summaries = students.map((student) => {
+    const key = String(student._id)
+    return toStudentSummary(
+      student,
+      deriveWorkflowStatus(student, schedules.get(key), activity.get(key), now),
+    )
+  })
   return summaries.filter((student) => matchesFilters(student, query))
 }
 
@@ -128,7 +137,10 @@ async function findStudentById(id) {
     .lean()
   if (!student) throw new AppError(404, 'Student not found')
   const schedules = await latestSchedulesFor([student])
-  return toStudentSummary(student, schedules)
+  return toStudentSummary(
+    student,
+    await getWorkflowStatus(student, schedules.get(String(student._id)) ?? null),
+  )
 }
 
 // Req 50–52: Advisors can view and filter every advising student, not only their

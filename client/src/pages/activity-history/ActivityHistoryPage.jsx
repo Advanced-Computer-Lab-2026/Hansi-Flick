@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import DataTable from '@/components/DataTable'
-import EmptyState from '@/components/EmptyState'
 import PageHeader from '@/components/PageHeader'
 import StatusBadge from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
@@ -15,7 +15,51 @@ const formatDate = (value) =>
       )
     : '—'
 
+function csvCell(value) {
+  const text = String(value ?? '')
+  const safeText = /^[\s]*[=+@-]|^[\t\r\n]/.test(text) ? `'${text}` : text
+  return `"${safeText.replaceAll('"', '""')}"`
+}
+
+function exportHistory(records) {
+  const rows = [
+    [
+      'Student ID',
+      'Action',
+      'Schedule version',
+      'Staff name',
+      'Staff email',
+      'Staff role',
+      'Date',
+      'Reopening reason',
+    ],
+    ...records.map((record) => [
+      record.student?.studentId,
+      ACTION_LABELS[record.action] ?? record.action,
+      record.scheduleVersion,
+      record.staff?.fullName,
+      record.staff?.email,
+      record.staff?.role,
+      record.occurredAt,
+      record.reopeningReason,
+    ]),
+  ]
+  const csv = rows.map((row) => row.map(csvCell).join(',')).join('\r\n')
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'schedule-activity-history.csv'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 export default function ActivityHistoryPage() {
+  const [searchParams] = useSearchParams()
+  const studentId = searchParams.get('studentId') ?? ''
+  return <ActivityHistory key={studentId} studentId={studentId} />
+}
+
+function ActivityHistory({ studentId }) {
   const [records, setRecords] = useState([])
   const [loading, setLoading] = useState(true)
   const [from, setFrom] = useState('')
@@ -26,6 +70,7 @@ export default function ActivityHistoryPage() {
     setLoading(true)
     try {
       const params = {}
+      if (studentId) params.studentId = studentId
       if (from) params.from = from
       if (to) params.to = to
       if (search) params.search = search
@@ -36,7 +81,7 @@ export default function ActivityHistoryPage() {
     } finally {
       setLoading(false)
     }
-  }, [from, search, to])
+  }, [from, search, studentId, to])
 
   useEffect(() => {
     // Filter changes reload the displayed history.
@@ -99,30 +144,26 @@ export default function ActivityHistoryPage() {
     [],
   )
 
-  const exportHistory = () => {
-    const params = new URLSearchParams()
-    if (from) params.set('from', from)
-    if (to) params.set('to', to)
-    if (search) params.set('search', search)
-    window.open(
-      `/api/activity-history/export?${params.toString()}`,
-      '_blank',
-      'noopener,noreferrer',
-    )
-  }
-
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
-        title="Schedule activity history"
+        title={studentId ? 'Student activity history' : 'Schedule activity history'}
+        breadcrumbs={
+          studentId
+            ? [
+                { label: 'Activity history', to: '/activity-history' },
+                {
+                  label: records[0]?.student?.fullName ?? 'Student workspace',
+                  to: `/students/${encodeURIComponent(studentId)}`,
+                },
+              ]
+            : []
+        }
         meta={`${records.length} recorded actions`}
-        action={
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={load}>
-              Refresh
-            </Button>
-            <Button onClick={exportHistory}>Export CSV</Button>
-          </div>
+        actions={
+          <Button variant="outline" onClick={load} disabled={loading}>
+            Refresh
+          </Button>
         }
       />
       <div className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-3">
@@ -154,30 +195,32 @@ export default function ActivityHistoryPage() {
           />
         </label>
       </div>
-      {!loading && records.length === 0 ? (
-        <EmptyState
-          title="No schedule activity"
-          description="Processing and reopening actions will appear here automatically."
-        />
-      ) : (
-        <DataTable
-          columns={columns}
-          data={records}
-          loading={loading}
-          filters={[
-            {
-              column: 'action',
-              label: 'Action',
-              options: Object.entries(ACTION_LABELS).map(([value, label]) => ({ value, label })),
-            },
-          ]}
-          searchPlaceholder="Search displayed activity"
-          emptyState={{
-            title: 'No matching activity',
-            description: 'Try clearing the search or date filters.',
-          }}
-        />
-      )}
+      <DataTable
+        columns={columns}
+        data={records}
+        loading={loading}
+        filters={[
+          {
+            column: 'action',
+            label: 'Action',
+            options: Object.entries(ACTION_LABELS).map(([value, label]) => ({ value, label })),
+          },
+        ]}
+        searchPlaceholder="Search displayed activity"
+        toolbar={({ matchingRows, loading }) => (
+          <Button
+            onClick={() => exportHistory(matchingRows)}
+            disabled={loading || matchingRows.length === 0}
+          >
+            Export CSV
+          </Button>
+        )}
+        emptyState={{
+          title: 'No matching activity',
+          description:
+            'Schedule processing and reopening actions appear here. Try clearing your filters.',
+        }}
+      />
     </div>
   )
 }

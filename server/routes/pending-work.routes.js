@@ -1,26 +1,20 @@
 import { Router } from 'express'
 import {
+  ADVISING_WORKFLOW_STATUS,
   EXTRA_HOURS_DECISION,
   REQUEST_DECISION,
   ROLES,
   SCHEDULE_STATUS,
+  SETTLEMENT_STATUS,
   SLOT_CHANGE_STATUS,
   STUDENT_ROLES,
   STUDENT_TYPES,
   SWAP_REQUEST_STATUS,
 } from '../constants/index.js'
-import {
-  ExitExamRequest,
-  ExtraHoursRequest,
-  MandatoryRemovalRequest,
-  SlotChangeRequest,
-  StudentSchedule,
-  SwapRequest,
-  User,
-} from '../models/index.js'
+import { ExitExamRequest, StudentSchedule, User } from '../models/index.js'
 import authenticate from '../middleware/authenticate.js'
 import requireRole from '../middleware/require-role.js'
-import { getWorkflowStatus } from '../services/workflow.service.js'
+import { deriveWorkflowStatus, loadWorkflowActivity } from '../services/workflow.service.js'
 import respond from '../utils/respond.js'
 
 const router = Router()
@@ -32,6 +26,7 @@ const PENDING_REQUEST_TYPES = Object.freeze({
   EXTRA_HOURS: 'extraHours',
   SCHEDULE_DRAFT: 'scheduleDraft',
   SCHEDULE_REVIEW: 'scheduleReview',
+  SCHEDULE_PROCESS: 'scheduleProcess',
 })
 
 function studentType(role) {
@@ -42,7 +37,7 @@ function requestSummary(request, type) {
   return {
     _id: request._id,
     type,
-    status: request.status ?? request.decision,
+    status: request.status ?? request.settlementStatus ?? request.decision,
     submittedAt: request.submittedAt ?? request.createdAt,
     courseCode: request.course?.code,
     studentId: request.student?.studentId,
@@ -63,25 +58,13 @@ router.get('/', authenticate, requireRole(ROLES.COORDINATOR), async (req, res) =
     .sort({ fullName: 1 })
     .lean()
   const studentIds = students.map((student) => student._id)
-  const [schedules, slotChanges, swaps, removals, exitExams, extraHours] = await Promise.all([
+  const [schedules, exitExams] = await Promise.all([
     StudentSchedule.find({ student: { $in: studentIds } })
       .sort({ updatedAt: -1 })
       .lean(),
-    SlotChangeRequest.find({ status: SLOT_CHANGE_STATUS.PENDING })
+    ExitExamRequest.find({ student: { $in: studentIds }, status: REQUEST_DECISION.PENDING })
       .populate('student', 'studentId')
       .populate('course', 'code')
-      .lean(),
-    SwapRequest.find({ status: SWAP_REQUEST_STATUS.OPEN }).populate('student', 'studentId').lean(),
-    MandatoryRemovalRequest.find({ status: REQUEST_DECISION.PENDING })
-      .populate('student', 'studentId')
-      .populate('course', 'code')
-      .lean(),
-    ExitExamRequest.find({ status: REQUEST_DECISION.PENDING })
-      .populate('student', 'studentId')
-      .populate('course', 'code')
-      .lean(),
-    ExtraHoursRequest.find({ decision: EXTRA_HOURS_DECISION.PENDING })
-      .populate('student', 'studentId')
       .lean(),
   ])
 
@@ -91,17 +74,11 @@ router.get('/', authenticate, requireRole(ROLES.COORDINATOR), async (req, res) =
     if (!latest.has(key)) latest.set(key, schedule)
   }
 
+  const now = Date.now()
+  const activity = await loadWorkflowActivity(students, latest, now, true)
   const requestsByStudent = new Map()
-  for (const request of slotChanges)
-    addRequest(requestsByStudent, request, PENDING_REQUEST_TYPES.SLOT_CHANGE)
-  for (const request of swaps)
-    addRequest(requestsByStudent, request, PENDING_REQUEST_TYPES.GROUP_SWAP)
-  for (const request of removals)
-    addRequest(requestsByStudent, request, PENDING_REQUEST_TYPES.MANDATORY_REMOVAL)
   for (const request of exitExams)
     addRequest(requestsByStudent, request, PENDING_REQUEST_TYPES.EXIT_EXAM)
-  for (const request of extraHours)
-    addRequest(requestsByStudent, request, PENDING_REQUEST_TYPES.EXTRA_HOURS)
 
   const search = String(req.query.search ?? '')
     .trim()
@@ -113,12 +90,46 @@ router.get('/', authenticate, requireRole(ROLES.COORDINATOR), async (req, res) =
       : 'unassigned'
     const type = studentType(student.role)
     const schedule = latest.get(String(student._id)) ?? null
-    const workflow = await getWorkflowStatus(student, schedule)
-    const requests = [...(requestsByStudent.get(String(student._id)) ?? [])]
+    const key = String(student._id)
+    const studentActivity = activity.get(key)
+    const workflow = deriveWorkflowStatus(student, schedule, studentActivity, now)
+    const requests = [...(requestsByStudent.get(key) ?? [])]
+    function addPending(request, type) {
+      requests.push({ ...requestSummary(request, type), studentId: student.studentId })
+    }
+    for (const request of studentActivity.slotChanges) {
+      if (request.status === SLOT_CHANGE_STATUS.PENDING)
+        addPending(request, PENDING_REQUEST_TYPES.SLOT_CHANGE)
+    }
+    for (const request of studentActivity.removals) {
+      if (request.status === REQUEST_DECISION.PENDING)
+        addPending(request, PENDING_REQUEST_TYPES.MANDATORY_REMOVAL)
+    }
+    for (const request of studentActivity.extraHours) {
+      if (
+        request.decision === EXTRA_HOURS_DECISION.PENDING ||
+        (request.decision === EXTRA_HOURS_DECISION.APPROVED &&
+          [SETTLEMENT_STATUS.AWAITING_PAYMENT_CHOICE, SETTLEMENT_STATUS.FAILED].includes(
+            request.settlementStatus,
+          ))
+      )
+        addPending(request, PENDING_REQUEST_TYPES.EXTRA_HOURS)
+    }
+    const completedSwaps = []
+    for (const swap of studentActivity.swaps) {
+      const summary = {
+        ...requestSummary(swap, PENDING_REQUEST_TYPES.GROUP_SWAP),
+        studentId: student.studentId,
+      }
+      if (swap.status === SWAP_REQUEST_STATUS.OPEN) requests.push(summary)
+      if (swap.status === SWAP_REQUEST_STATUS.COMPLETED) completedSwaps.push(summary)
+    }
 
     // Draft and review schedules are pending coordinator/advisor work even though
     // they are represented by StudentSchedule rather than a separate request model.
-    if (student.role === ROLES.ADVISING_STUDENT && schedule?.status === SCHEDULE_STATUS.DRAFT) {
+    if (
+      [ADVISING_WORKFLOW_STATUS.DRAFT, ADVISING_WORKFLOW_STATUS.REOPENED].includes(workflow.status)
+    ) {
       requests.push({
         _id: `${schedule._id}:draft`,
         type: PENDING_REQUEST_TYPES.SCHEDULE_DRAFT,
@@ -127,10 +138,7 @@ router.get('/', authenticate, requireRole(ROLES.COORDINATOR), async (req, res) =
         studentId: student.studentId,
       })
     }
-    if (
-      student.role === ROLES.ADVISING_STUDENT &&
-      schedule?.status === SCHEDULE_STATUS.READY_FOR_STUDENT_REVIEW
-    ) {
+    if (workflow.status === ADVISING_WORKFLOW_STATUS.READY_FOR_STUDENT_REVIEW) {
       requests.push({
         _id: `${schedule._id}:review`,
         type: PENDING_REQUEST_TYPES.SCHEDULE_REVIEW,
@@ -140,11 +148,25 @@ router.get('/', authenticate, requireRole(ROLES.COORDINATOR), async (req, res) =
       })
     }
 
+    if (
+      workflow.status === ADVISING_WORKFLOW_STATUS.READY_TO_PROCESS ||
+      (workflow.status === ADVISING_WORKFLOW_STATUS.DEFERRED_TO_NEXT_INSTALLMENT &&
+        schedule?.status === SCHEDULE_STATUS.READY_FOR_STUDENT_REVIEW)
+    ) {
+      requests.push({
+        _id: `${schedule._id}:process`,
+        type: PENDING_REQUEST_TYPES.SCHEDULE_PROCESS,
+        status: workflow.status,
+        submittedAt: workflow.updatedAt,
+        studentId: student.studentId,
+      })
+    }
+
     if (req.query.studentType && req.query.studentType !== type) continue
     if (req.query.advisor && req.query.advisor !== advisorId) continue
     if (
       req.query.requestType &&
-      !requests.some((request) => request.type === req.query.requestType)
+      ![...requests, ...completedSwaps].some((request) => request.type === req.query.requestType)
     ) {
       continue
     }
@@ -167,6 +189,7 @@ router.get('/', authenticate, requireRole(ROLES.COORDINATOR), async (req, res) =
       blockingStep: workflow.blockingStep,
       updatedAt: workflow.updatedAt ?? student.updatedAt,
       pendingRequests: requests,
+      completedSwaps,
       pendingRequestCount: requests.length,
     })
   }

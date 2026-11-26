@@ -26,6 +26,7 @@ import {
   SCHEDULE_ACTIVITY_ACTIONS,
   SCHEDULE_STATUS,
   SEASONS,
+  SEASON_LABELS,
   SETTLEMENT_OPTIONS,
   SETTLEMENT_STATUS,
   SLOT_CHANGE_STATUS,
@@ -537,6 +538,24 @@ const WINTER_SLOTS = {
   ],
 }
 
+// One clash-free group for each early-semester Winter course. DMET 502
+// already uses Saturday slot 5, Monday slot 2 and Saturday slot 3 for group 1.
+const WINTER_EARLY_SEMESTER_SLOTS = {
+  'MATH 301': [L(1, [weekly(SAT, 1), weekly(SAT, 2)]), T(1, 1, [weekly(SUN, 1), weekly(SUN, 2)])],
+  'PHYSp 301': [P(1, 1, [weekly(SAT, 3)])],
+  'PHYSt 301': [L(1, [weekly(SAT, 4), oddWeeks(SAT, 5)]), T(1, 1, [weekly(SUN, 3)])],
+  'ELCT 301': [L(1, [weekly(SUN, 4)]), T(1, 1, [weekly(MON, 1)]), P(1, 1, [weekly(MON, 2)])],
+  'CSEN 301': [L(1, [weekly(MON, 3)]), T(1, 1, [weekly(TUE, 1)]), P(1, 1, [weekly(TUE, 2)])],
+  'RPW 401': [T(1, 1, [weekly(TUE, 3)])],
+  'DE 303': [T(1, 1, [weekly(WED, 1), weekly(WED, 2)])],
+  'MATH 501': [L(1, [weekly(SAT, 1)]), T(1, 1, [weekly(SAT, 2)])],
+  'DMET 501': [L(1, [weekly(SUN, 1)]), T(1, 1, [weekly(SUN, 2)])],
+  'CSEN 501': [L(1, [weekly(SUN, 3)]), T(1, 1, [weekly(SUN, 4)]), P(1, 1, [weekly(SUN, 5)])],
+  'CSEN 503': [L(1, [weekly(MON, 1)]), T(1, 1, [weekly(MON, 3)])],
+  'CSEN 605': [L(1, [weekly(TUE, 1)]), T(1, 1, [weekly(TUE, 2)])],
+  'CSEN 502': [L(1, [weekly(WED, 1), weekly(WED, 2)]), T(1, 1, [weekly(WED, 3)])],
+}
+
 // CSEN semester 9: lecture group 1 with groups 1-2 (DMET 901 is shared with DMET).
 // Thursday stays off, and Saturday 11:45 onwards is left free for electives.
 const WINTER_SEMESTER_9_SLOTS = {
@@ -560,8 +579,8 @@ const WINTER_ELECTIVES = {
 
 // Unpublished winter offerings, complete so they can be published (reqs 26, 27).
 const WINTER_DRAFT_SLOTS = {
-  'CSEN 501': [L(1, [weekly(THU, 1)]), T(1, 1, [weekly(THU, 2)]), P(1, 1, [weekly(THU, 5)])],
-  'CSEN 503': [L(1, [weekly(THU, 3)]), T(1, 1, [weekly(THU, 4)])],
+  'DE 101': [T(1, 1, [weekly(THU, 1), weekly(THU, 2)])],
+  'PHYS 101': [L(1, [weekly(THU, 3), oddWeeks(THU, 4)]), T(1, 1, [weekly(THU, 5)])],
 }
 
 // A previous term with offerings, for the term selector (req 23).
@@ -638,7 +657,7 @@ async function seedOfferings(terms, courses) {
 
   const winter = await createAll(
     terms.current,
-    { ...WINTER_SLOTS, ...WINTER_SEMESTER_9_SLOTS },
+    { ...WINTER_EARLY_SEMESTER_SLOTS, ...WINTER_SLOTS, ...WINTER_SEMESTER_9_SLOTS },
     PUBLICATION_STATUS.PUBLISHED,
   )
   const winterElectives = await createAll(
@@ -1260,7 +1279,17 @@ export async function seedBase() {
     advisingStudents.map((student) => ({ student: student._id, balance: 0 })),
   )
   const walletOf = (student) => wallets.find((w) => w.student.equals(student._id))
+  // Laila pays Adham's wallet-payment example (seed/modules/adham.js) from this refund.
+  const laila = advisingStudents.find((student) => student.studentId === '61-12876')
   const transactions = [
+    [
+      laila,
+      TRANSACTION_TYPES.REFUND_CREDIT,
+      800,
+      800,
+      'Refund for a cancelled extra-hours request (1 new-course hour)',
+      '2026-03-10',
+    ],
     [
       ahmed,
       TRANSACTION_TYPES.REFUND_CREDIT,
@@ -1301,7 +1330,8 @@ export async function seedBase() {
   )
   walletOf(ahmed).balance = 800
   walletOf(yasmin).balance = 1000
-  await Promise.all([walletOf(ahmed).save(), walletOf(yasmin).save()])
+  walletOf(laila).balance = 800
+  await Promise.all([walletOf(ahmed).save(), walletOf(yasmin).save(), walletOf(laila).save()])
 
   // A few notifications for every role (req 5).
   const note = (user, type, title, message, link, when, read = false) => ({
@@ -1315,13 +1345,22 @@ export async function seedBase() {
     createdAt: date(when),
     updatedAt: date(when),
   })
+  const term = terms.current
+  const termName = `${SEASON_LABELS[term.season]} ${term.academicYear}`
+  const formatDeadline = (value) =>
+    new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'Africa/Cairo' }).format(
+      value,
+    )
+  const advisingDeadline = formatDeadline(term.advisingDeadline)
+  const swapDeadline = formatDeadline(term.swapDeadline)
+  const draftCourses = Object.keys(offerings.winterDrafts)
   const notes = [
     ...normalStudents.flatMap((student) => [
       note(
         student,
         NOTIFICATION_TYPES.SCHEDULE_PROCESSED,
         'Your schedule is ready',
-        `Your Winter 2026 schedule for group ${student.studyGroup} is available.`,
+        `Your ${termName} schedule for group ${student.studyGroup} is available.`,
         '/my-schedule',
         '2026-09-15T09:00:00',
         true,
@@ -1329,7 +1368,7 @@ export async function seedBase() {
       note(
         student,
         NOTIFICATION_TYPES.GENERAL,
-        'Swap requests close on 15 December',
+        `Swap requests close on ${swapDeadline}`,
         'After the deadline you can no longer request a whole-schedule swap.',
         '/schedule-swap',
         '2026-09-28T09:00:00',
@@ -1339,7 +1378,7 @@ export async function seedBase() {
       ahmed,
       NOTIFICATION_TYPES.SCHEDULE_PROCESSED,
       'Your schedule was processed',
-      'Your Winter 2026 schedule is final. You can now view and download it.',
+      `Your ${termName} schedule is final. You can now view and download it.`,
       '/my-schedule',
       '2026-09-24T14:00:00',
     ),
@@ -1347,7 +1386,7 @@ export async function seedBase() {
       ali,
       NOTIFICATION_TYPES.SCHEDULE_READY_FOR_REVIEW,
       'Your schedule is ready for review',
-      'Your advisor finished your Winter 2026 schedule. Review it before the advising deadline.',
+      `Your advisor finished your ${termName} schedule. Review it before ${advisingDeadline}.`,
       '/my-schedule',
       '2026-09-26T11:00:00',
     ),
@@ -1355,7 +1394,7 @@ export async function seedBase() {
       karim,
       NOTIFICATION_TYPES.SCHEDULE_PROCESSED,
       'Your schedule was processed',
-      'Your Winter 2026 schedule is final.',
+      `Your ${termName} schedule is final.`,
       '/my-schedule',
       '2026-09-20T13:00:00',
       true,
@@ -1375,7 +1414,7 @@ export async function seedBase() {
           student,
           NOTIFICATION_TYPES.GENERAL,
           'Submit your scheduling preferences',
-          'Tell your advisor your preferred days and times before 31 October.',
+          `Tell your advisor your preferred days and times for ${termName} before ${advisingDeadline}.`,
           '/preferences',
           '2026-09-20T09:00:00',
         ),
@@ -1404,7 +1443,7 @@ export async function seedBase() {
     note(
       coordinator,
       NOTIFICATION_TYPES.DEADLINE_REMINDER,
-      'Advising deadline on 31 October',
+      `Advising deadline on ${advisingDeadline}`,
       '8 active advising students have no processed schedule yet.',
       '/students',
       '2026-09-28T09:00:00',
@@ -1412,16 +1451,16 @@ export async function seedBase() {
     note(
       administrator,
       NOTIFICATION_TYPES.ACTION_REQUIRED,
-      '2 draft course offerings',
-      'CSEN 501 and CSEN 503 are not published for Winter 2026.',
+      `${draftCourses.length} draft course offerings`,
+      `${draftCourses.join(' and ')} are not published for ${termName}.`,
       '/course-offerings',
       '2026-09-10T09:00:00',
     ),
     note(
       administrator,
       NOTIFICATION_TYPES.GENERAL,
-      'Winter 2026 is set up',
-      'Term dates and semester 7 offerings are published.',
+      `${termName} is set up`,
+      'Term dates and semester 3, 5, 7 and 9 offerings are published.',
       '/terms',
       '2026-09-05T09:00:00',
       true,

@@ -83,7 +83,9 @@
               "const body = pm.response.json();",
               "pm.test('Request list succeeds', () => pm.response.to.have.status(200));",
               "pm.expect(body.data).to.be.an('array');",
-              "if (body.data.length) pm.collectionVariables.set('requestId', body.data[0]._id);"
+              "// Other collections add fixture requests without an eligibility summary; use a submitted one.",
+              "const submitted = body.data.find((request) => request.eligibility) ?? body.data[0];",
+              "if (submitted) pm.collectionVariables.set('requestId', submitted._id);"
             ]
           }
         }

@@ -416,7 +416,7 @@
               "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
               "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
               "pm.test(\"CSEN 602 → NOT_OFFERED_SEASON\", () => pm.expect(ex(\"CSEN 602\") && ex(\"CSEN 602\").reasonCode).to.eql(\"NOT_OFFERED_SEASON\"));",
-              "pm.test(\"CSEN 501 → NOT_PUBLISHED\", () => pm.expect(ex(\"CSEN 501\") && ex(\"CSEN 501\").reasonCode).to.eql(\"NOT_PUBLISHED\"));",
+              "pm.test(\"DE 101 → NOT_PUBLISHED\", () => pm.expect(ex(\"DE 101\") && ex(\"DE 101\").reasonCode).to.eql(\"NOT_PUBLISHED\"));",
               "pm.test(\"Season reason text\", () => pm.expect(ex(\"CSEN 602\").reason).to.eql(\"Not offered in Winter\"));",
               "}"
             ]

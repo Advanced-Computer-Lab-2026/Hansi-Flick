@@ -38,7 +38,7 @@ import { nextReference } from '../../utils/next-reference.js'
 // Published winter offerings include CSEN 701 (5h), 702 (5h, needs CSEN 601), 703 (4h),
 // 704 (4h), DMET 502 (6h, CSEN semester 7), DMET 702/703/704/706 (DMET only),
 // CSEN 901/903 and DMET 901 (semester 9), electives CSEN 911/913/914 and DMET 913.
-// CSEN 501 and 503 have unpublished (draft) offerings; CSEN 602 runs in spring only.
+// DE 101 and PHYS 101 have unpublished (draft) offerings; CSEN 602 runs in spring only.
 //
 // Each student passed every CSEN course below their semester, except what `records`
 // overrides (a code listed there replaces the generated pass) or `notTaken` omits.
@@ -100,9 +100,9 @@ export const REQ70_STUDENTS = Object.freeze([
     studentId: '70-70006',
     advisor: RANIA,
     semester: 7,
-    // Never took CSEN 602 (spring only → NOT_OFFERED_SEASON) or CSEN 501 (draft
+    // Never took CSEN 602 (spring only → NOT_OFFERED_SEASON) or DE 101 (draft
     // offering → NOT_PUBLISHED).
-    notTaken: ['CSEN 602', 'CSEN 501'],
+    notTaken: ['CSEN 602', 'DE 101'],
     schedule: 'draft',
   },
   {

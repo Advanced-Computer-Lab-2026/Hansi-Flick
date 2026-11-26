@@ -9,6 +9,7 @@ import {
 } from '../constants/index.js'
 import { Slot, StudentSchedule, User } from '../models/index.js'
 import AppError from '../utils/app-error.js'
+import { lectureGroupConflict } from './slot-lecture-group.js'
 import { resolveTerm, termSummary } from './schedules.service.js'
 
 // Owner: Goda. Lecture, tutorial and lab slots in an advising student's draft
@@ -244,6 +245,7 @@ export async function getCourseSlots(user, studentId, courseId, query = {}) {
     .sort({ slotType: 1, groupNumber: 1 })
     .lean()
 
+  const assignedSlots = offeringSlots.filter((slot) => entry.slots.some((id) => same(id, slot)))
   const groups = await Promise.all(
     TYPE_ORDER.filter(
       (type) => required.includes(type) || offeringSlots.some((slot) => slot.slotType === type),
@@ -253,6 +255,7 @@ export async function getCourseSlots(user, studentId, courseId, query = {}) {
       )
       // A slot is compared with the rest of the week, leaving out the one it would replace.
       const others = await weekMeetings(schedule, current ? [current._id] : [])
+      const otherCourseSlots = assignedSlots.filter((slot) => !same(slot, current))
       return {
         slotType: type,
         required: required.includes(type),
@@ -262,12 +265,15 @@ export async function getCourseSlots(user, studentId, courseId, query = {}) {
           .map((slot) => {
             const isAssigned = Boolean(current && same(current, slot))
             const clashes = isAssigned ? [] : clashesOf(slot, others)
+            const groupConflict = isAssigned ? null : lectureGroupConflict(slot, otherCourseSlots)
             const view = slotView(slot)
             return {
               ...view,
               clashes,
+              groupConflict,
               assigned: isAssigned,
-              available: !isAssigned && view.seatsLeft > 0 && clashes.length === 0,
+              available:
+                !isAssigned && !groupConflict && view.seatsLeft > 0 && clashes.length === 0,
             }
           }),
       }
@@ -370,7 +376,7 @@ export async function assignSlots(user, studentId, courseId, body = {}, query = 
     // One of each type: none already assigned, none chosen twice.
     const existing = await Slot.find({ _id: { $in: entry.slots } })
       .session(session)
-      .select('slotType groupNumber')
+      .select('slotType groupNumber lectureGroup')
       .lean()
     for (const slot of slots) {
       const taken = existing.find((other) => other.slotType === slot.slotType)
@@ -387,6 +393,14 @@ export async function assignSlots(user, studentId, courseId, body = {}, query = 
           [{ field: 'slots', message: 'One slot of each type' }],
         )
       }
+    }
+
+    for (const slot of slots) {
+      const conflict = lectureGroupConflict(slot, [
+        ...existing,
+        ...slots.filter((other) => other !== slot),
+      ])
+      if (conflict) throw new AppError(409, conflict)
     }
 
     // No overlap with the rest of the week, nor with each other.
@@ -441,6 +455,15 @@ export async function changeSlot(user, studentId, courseId, slotId, body = {}, q
         { field: 'replacementSlot', message: 'Choose a different group' },
       ])
     }
+
+    const otherCourseSlots = await Slot.find({
+      _id: { $in: entry.slots.filter((id) => !same(id, current)) },
+    })
+      .session(session)
+      .select('slotType groupNumber lectureGroup')
+      .lean()
+    const conflict = lectureGroupConflict(replacement, otherCourseSlots)
+    if (conflict) throw new AppError(409, conflict)
 
     // Compared with the week without the slot it replaces.
     assertNoClash(replacement, await weekMeetings(schedule, [current._id], session))
