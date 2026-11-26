@@ -542,8 +542,8 @@ const WINTER_SLOTS = {
 // already uses Saturday slot 5, Monday slot 2 and Saturday slot 3 for group 1.
 const WINTER_EARLY_SEMESTER_SLOTS = {
   'MATH 301': [L(1, [weekly(SAT, 1), weekly(SAT, 2)]), T(1, 1, [weekly(SUN, 1), weekly(SUN, 2)])],
-  'PHYSP 301': [P(1, 1, [weekly(SAT, 3)])],
-  'PHYST 301': [L(1, [weekly(SAT, 4), oddWeeks(SAT, 5)]), T(1, 1, [weekly(SUN, 3)])],
+  'PHYSp 301': [P(1, 1, [weekly(SAT, 3)])],
+  'PHYSt 301': [L(1, [weekly(SAT, 4), oddWeeks(SAT, 5)]), T(1, 1, [weekly(SUN, 3)])],
   'ELCT 301': [L(1, [weekly(SUN, 4)]), T(1, 1, [weekly(MON, 1)]), P(1, 1, [weekly(MON, 2)])],
   'CSEN 301': [L(1, [weekly(MON, 3)]), T(1, 1, [weekly(TUE, 1)]), P(1, 1, [weekly(TUE, 2)])],
   'RPW 401': [T(1, 1, [weekly(TUE, 3)])],
@@ -1279,9 +1279,11 @@ export async function seedBase() {
     advisingStudents.map((student) => ({ student: student._id, balance: 0 })),
   )
   const walletOf = (student) => wallets.find((w) => w.student.equals(student._id))
+  // Laila pays Adham's wallet-payment example (seed/modules/adham.js) from this refund.
+  const laila = advisingStudents.find((student) => student.studentId === '61-12876')
   const transactions = [
     [
-      omar,
+      laila,
       TRANSACTION_TYPES.REFUND_CREDIT,
       800,
       800,
@@ -1328,8 +1330,8 @@ export async function seedBase() {
   )
   walletOf(ahmed).balance = 800
   walletOf(yasmin).balance = 1000
-  walletOf(omar).balance = 800
-  await Promise.all([walletOf(ahmed).save(), walletOf(yasmin).save(), walletOf(omar).save()])
+  walletOf(laila).balance = 800
+  await Promise.all([walletOf(ahmed).save(), walletOf(yasmin).save(), walletOf(laila).save()])
 
   // A few notifications for every role (req 5).
   const note = (user, type, title, message, link, when, read = false) => ({
