@@ -20,8 +20,8 @@ Ask Goda whether to use **Submitted on or after** and **Submitted on or before**
 
 ## Seed fixes pending a fresh database check
 
-The seed now publishes the missing Winter offerings for semesters 3 and 5. DE 101 and PHYS 101 are the two draft offering examples. Omar Fekry replaces Ahmed Hossam in the wallet-payment example because Ahmed is on probation. Galaby's extra-hours fixtures select published courses their students have not passed. Seeded notifications use the configured term name and deadlines.
+The seed now publishes the missing Winter offerings for semesters 3 and 5. DE 101 and PHYS 101 are the two draft offering examples. Laila Magdy replaces Ahmed Hossam in the wallet-payment example because Ahmed is on probation. Laila (semester 6) stays within the req 83 hour limits with the extra hour; Omar (semester 3) would not, because his 34-hour allowance is already the maximum. Galaby's extra-hours fixtures select published courses their students have not passed. Seeded notifications use the configured term name and deadlines.
 
 All 37 targeted tests passed. The new offerings were also checked for curriculum coverage, teaching hours, and clashes within each semester's group. The current acl_layal data was kept so the browser test records are still available.
 
-On a fresh seed, verify that Omar has eligible semester 3 courses in Schedule builder and an extra-hours payment awaiting his choice. Confirm that Ahmed has no extra-hours request, and spot-check the term name and deadlines in notifications.
+On a fresh seed, verify that Omar has eligible semester 3 courses in Schedule builder and that Laila has an extra-hours payment awaiting her choice. Confirm that Ahmed has no extra-hours request, and spot-check the term name and deadlines in notifications.
