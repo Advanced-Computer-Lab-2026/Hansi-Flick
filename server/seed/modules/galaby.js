@@ -152,10 +152,11 @@ async function seedExtraHoursRequests(base) {
           : [
               {
                 status: example.decision,
+                // Only the Advisor withdraws a request (req 96).
                 by:
                   example.decision === EXTRA_HOURS_DECISION.APPROVED
                     ? coordinator._id
-                    : student._id,
+                    : student.assignedAdvisor,
               },
             ]),
         ...(example.settlementStatus
