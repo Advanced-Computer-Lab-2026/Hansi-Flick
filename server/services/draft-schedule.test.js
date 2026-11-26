@@ -10,7 +10,15 @@ import {
   SCHEDULE_STATUS,
   SEASONS,
 } from '../constants/index.js'
-import { Preference, StudentSchedule, Term, User } from '../models/index.js'
+import {
+  ExtraHoursRequest,
+  MandatoryRemovalRequest,
+  Preference,
+  SlotChangeRequest,
+  StudentSchedule,
+  Term,
+  User,
+} from '../models/index.js'
 import {
   ALLOW_DEACTIVATED_STUDENT,
   BLOCK_ENDED_TERM,
@@ -252,6 +260,11 @@ function stubWorld({ studentDoc, termDoc, currentTerm, existing = null, preferen
   mock.method(User, 'findById', () => query(studentDoc))
   mock.method(Term, 'findById', () => query(termDoc ?? null))
   mock.method(Term, 'findCurrent', async () => currentTerm ?? null)
+  // The workflow status also reads the student's requests; none here.
+  for (const model of [ExtraHoursRequest, MandatoryRemovalRequest, SlotChangeRequest]) {
+    mock.method(model, 'find', () => query([]))
+  }
+  mock.method(Term, 'find', () => query([]))
   let saved = existing
   mock.method(StudentSchedule, 'findOne', () => query(saved))
   mock.method(StudentSchedule, 'create', async (doc) => {
