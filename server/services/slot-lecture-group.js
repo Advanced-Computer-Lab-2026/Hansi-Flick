@@ -1,7 +1,7 @@
 import { SLOT_TYPES } from '../constants/index.js'
 
 const isLecture = (slot) => slot.slotType === SLOT_TYPES.LECTURE
-const PAIRED_TYPE = {
+export const PAIRED_TYPE = {
   [SLOT_TYPES.TUTORIAL]: SLOT_TYPES.LAB,
   [SLOT_TYPES.LAB]: SLOT_TYPES.TUTORIAL,
 }
