@@ -22,14 +22,9 @@ import {
   REASONS,
   REASON_ORDER,
   SEMESTER_PROGRESSION_MAX_AHEAD,
-  ADVISING_ELECTIVES_EARLY,
-  ELECTIVE_ORIGIN_SEMESTERS,
-  ELECTIVE_PARITY_MUST_MATCH,
-  ELECTIVE_RULES,
   SHOW_EVEN_IF_ALLOWANCE_FULL,
   UNDECLARED_MAJOR_MESSAGE,
   buildEligibleCourses,
-  electiveOrigin,
   fitsRemaining,
   placementOf,
   toDraftInfo,
@@ -57,6 +52,7 @@ const published = (c) => ({
   _id: id(),
   course: c._id,
   publicationStatus: PUBLICATION_STATUS.PUBLISHED,
+  eligibleGroups: [{ major: CSEN, semester: 9 }],
 })
 const draftOffering = (c) => ({
   _id: id(),
@@ -225,86 +221,26 @@ const electiveReason = (c, semester, extra = {}) => {
   return eligibleCode(result, c.code) ? 'eligible' : excludedCode(result, c.code).reasonCode
 }
 
-test('elective constants: origins 9 and 10, early, parity', () => {
-  assert.deepEqual([...ELECTIVE_ORIGIN_SEMESTERS], [9, 10])
-  assert.equal(ADVISING_ELECTIVES_EARLY, true)
-  assert.equal(ELECTIVE_PARITY_MUST_MATCH, true)
-  assert.deepEqual(ELECTIVE_RULES, { early: true, parity: true })
-  assert.equal(
-    REASON_ORDER.indexOf(REASONS.ELECTIVE_PARITY),
-    REASON_ORDER.indexOf(REASONS.SEMESTER_AHEAD) + 1,
-  )
-})
-
-const ODD = [1, 3, 5, 7, 9, 11]
-const EVEN = [2, 4, 6, 8, 10, 12]
-
-test('origin 9: odd semesters 1–11 eligible, even 2–12 → ELECTIVE_PARITY', () => {
-  const c = elective('CSEN 913', 9)
-  for (const semester of ODD) assert.equal(electiveReason(c, semester), 'eligible', `${semester}`)
-  for (const semester of EVEN) {
-    assert.equal(electiveReason(c, semester), REASONS.ELECTIVE_PARITY, `${semester}`)
+test('electives start in semester 9, regardless of curriculum placement or parity', () => {
+  for (const placement of [null, 9, 10]) {
+    const c = elective('CSEN 913', placement)
+    for (const semester of [null, 2, 7, 8])
+      assert.equal(electiveReason(c, semester), REASONS.SEMESTER_AHEAD)
+    for (const semester of [9, 10]) assert.equal(electiveReason(c, semester), 'eligible')
   }
-  const row = excludedCode(run({ courses: [c], semester: 8 }), 'CSEN 913')
-  assert.equal(row.reason, 'Elective for odd semesters (origin 9); student is in semester 8')
-  assert.deepEqual(
-    row.allReasons.map((r) => r.reasonCode),
-    [REASONS.ELECTIVE_PARITY],
-  )
 })
 
-test('origin 10: even semesters eligible, odd → ELECTIVE_PARITY', () => {
-  const c = elective('CSEN 1090', 10)
-  for (const semester of EVEN) assert.equal(electiveReason(c, semester), 'eligible', `${semester}`)
-  for (const semester of ODD) {
-    assert.equal(electiveReason(c, semester), REASONS.ELECTIVE_PARITY, `${semester}`)
-  }
-  assert.equal(
-    excludedCode(run({ courses: [c], semester: 9 }), 'CSEN 1090').reason,
-    'Elective for even semesters (origin 10); student is in semester 9',
-  )
-})
-
-test('null origin: every semester 1–12 eligible', () => {
-  const c = elective('CSEN 911', null)
-  for (const semester of [...ODD, ...EVEN]) {
-    assert.equal(electiveReason(c, semester), 'eligible', `${semester}`)
-  }
-  assert.equal(
-    eligibleCode(run({ courses: [c], semester: 8 }), 'CSEN 911').curriculumSemester,
-    null,
-  )
-})
-
-test('any other recommended semester is treated as null (either origin)', () => {
-  assert.equal(electiveOrigin(7), null)
-  assert.equal(electiveOrigin(null), null)
-  assert.equal(electiveOrigin(9), 9)
-  assert.equal(electiveOrigin(10), 10)
-  assert.equal(electiveOrigin(8), null)
-  const c = elective('CSEN 916', 7)
-  for (const semester of [2, 7, 8]) assert.equal(electiveReason(c, semester), 'eligible')
-})
-
-test('the origin never comes from the code: null-semester CSEN 1090 and CSEN 911 allow any semester', () => {
-  for (const code of ['CSEN 1090', 'CSEN 911']) {
-    const c = elective(code, null)
-    for (const semester of [...ODD, ...EVEN]) {
-      assert.equal(electiveReason(c, semester), 'eligible', `${code} semester ${semester}`)
-    }
-  }
-  // A 10xx code with semester 9 is origin 9; a 9xx code with semester 10 is origin 10.
-  assert.equal(electiveReason(elective('CSEN 1090', 9), 8), REASONS.ELECTIVE_PARITY)
-  assert.equal(electiveReason(elective('CSEN 914', 10), 8), 'eligible')
-  assert.equal(electiveReason(elective('CSEN 914', 10), 9), REASONS.ELECTIVE_PARITY)
-})
-
-test('an invalid student semester allows electives; core keeps its behaviour', () => {
-  const c = elective('CSEN 913', 9)
-  assert.equal(electiveReason(c, null), 'eligible')
-  assert.equal(electiveReason(c, 'x'), 'eligible')
-  // Unchanged non-elective behaviour: a null semester compares as 0.
-  assert.equal(electiveReason(course('CSEN 701', { semester: 7 }), null), REASONS.SEMESTER_AHEAD)
+test('electives require an offering group for the student’s major and semester', () => {
+  const c = elective('CSEN 913', null)
+  for (const eligibleGroups of [
+    [],
+    [{ major: DMET, semester: 9 }],
+    [{ major: CSEN, semester: 10 }],
+  ])
+    assert.equal(
+      electiveReason(c, 9, { offerings: [{ ...published(c), eligibleGroups }] }),
+      REASONS.NO_ELIGIBLE_GROUP,
+    )
 })
 
 test('a core course later in the plan is still SEMESTER_AHEAD', () => {
@@ -321,18 +257,6 @@ test('an elective still needs passed prerequisites and a published offering', ()
     electiveReason(unoffered, 7, { offerings: [draftOffering(unoffered)] }),
     REASONS.NOT_PUBLISHED,
   )
-})
-
-test('ADVISING_ELECTIVES_EARLY = false → origin 9 in semester 7 is SEMESTER_AHEAD', () => {
-  const c = elective('CSEN 913', 9)
-  const rules = { ...ELECTIVE_RULES, early: false }
-  assert.equal(electiveReason(c, 7, { rules }), REASONS.SEMESTER_AHEAD)
-  assert.equal(electiveReason(c, 9, { rules }), 'eligible')
-})
-
-test('ELECTIVE_PARITY_MUST_MATCH = false → semester 8 is eligible for origin 9', () => {
-  const c = elective('CSEN 913', 9)
-  assert.equal(electiveReason(c, 8, { rules: { ...ELECTIVE_RULES, parity: false } }), 'eligible')
 })
 
 test('an elective restricted to one major in the model is NOT_IN_PLAN for the other', () => {

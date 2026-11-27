@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import mongoose from 'mongoose'
 import { ROLES, SCHEDULE_ACTIVITY_ACTIONS } from '../constants/index.js'
 import { ScheduleActivity } from '../models/index.js'
 import authenticate from '../middleware/authenticate.js'
@@ -25,7 +26,11 @@ async function findHistory(query) {
     }
     filter.action = query.action
   }
-  if (query.studentId) filter.student = query.studentId
+  if (query.studentId) {
+    if (!mongoose.isObjectIdOrHexString(query.studentId))
+      throw new AppError(400, 'Choose a valid student')
+    filter.student = query.studentId
+  }
   const from = parseDate(query.from, 'from')
   const to = parseDate(query.to, 'to', true)
   if (from || to) filter.createdAt = { ...(from && { $gte: from }), ...(to && { $lte: to }) }

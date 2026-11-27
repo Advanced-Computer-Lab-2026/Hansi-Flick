@@ -32,7 +32,8 @@ const editorSchema = z.object({
   placements: z.record(z.string(), z.string()),
   exitExamRequest: z.string(),
 })
-const formatDate = (value) => (value ? new Date(value).toLocaleDateString() : 'Not submitted')
+const formatDate = (value) =>
+  value ? new Date(value).toLocaleDateString('en-GB', { dateStyle: 'medium' }) : 'Not submitted'
 const showError = (error) =>
   toast.error(
     [getErrorMessage(error), ...(error?.response?.data?.errors ?? []).map((e) => e.message)].join(
@@ -155,7 +156,9 @@ export default function GraduationPlansPage() {
         breadcrumbs={id ? [{ label: 'Graduation plans', to: root }] : []}
         meta={
           id
-            ? 'Only the creating Advisor can edit a private draft. Submitted plans are read-only.'
+            ? staff
+              ? 'Only the creating Advisor can edit a private draft. Submitted plans are read-only.'
+              : 'Accepted by the Coordinator. This plan is read-only.'
             : 'Plan the remaining graduation courses within one year.'
         }
         actions={
@@ -308,8 +311,12 @@ export default function GraduationPlansPage() {
               <Button onClick={() => setDecisionOpen(true)}>Accept or reject</Button>
             )}
           </div>
-          {plan.notes && (
-            <p className="rounded-xl border bg-card p-5 whitespace-pre-wrap">{plan.notes}</p>
+          {/* The Advisor's working notes are for staff, not the student (req 114). */}
+          {staff && plan.notes && (
+            <div className="rounded-xl border bg-card p-5">
+              <p className="text-xs text-muted-foreground">Advisor notes</p>
+              <p className="mt-1 whitespace-pre-wrap">{plan.notes}</p>
+            </div>
           )}
           {plan.terms.map((term) => {
             const rows = plan.assignments.filter((a) => a.term?._id === term._id)
@@ -434,7 +441,10 @@ export default function GraduationPlansPage() {
             await api.post(`/graduation-plans/${id}/submit`)
             await load()
           } catch (e) {
-            showError(e)
+            // ConfirmDialog shows the toast; add the server's details to that one message.
+            const body = e?.response?.data
+            if (body?.errors?.length)
+              body.message = [body.message, ...body.errors.map((item) => item.message)].join(' · ')
             throw e
           }
         }}

@@ -148,8 +148,7 @@ export const REQ70_STUDENTS = Object.freeze([
     advisor: RANIA,
     semester: 7,
     // 28 hours of failed courses (CSEN 903 taken early), all selected as mandatory:
-    // remaining 0, so every eligible course (the odd-semester electives) has
-    // fitsRemaining false (D6).
+    // remaining 0, and semester 7 electives are excluded.
     records: [
       ['CSEN 701', FAILED],
       ['CSEN 702', FAILED],
@@ -186,11 +185,9 @@ export const REQ70_STUDENTS = Object.freeze([
     // Semester 7 courses are ahead of semester 5 → SEMESTER_AHEAD.
     schedule: 'draft',
   },
-  // Electives (Confirmed by Mohy, pending TA): origin 9 → odd semesters only, origin 10
-  // → even semesters only, no origin → any semester. This module gives CSEN 911 origin 9
-  // and adds the fixture elective CSEN 1090 with origin 10 (see REQ70_ELECTIVES).
+  // Cover the semester cutoff, later semesters, and an offering without an eligible group.
   {
-    // Origin 9 in an odd semester → eligible.
+    // Semester 7 is too early for electives.
     label: 'elective-odd',
     studentId: '70-70016',
     advisor: RANIA,
@@ -198,7 +195,7 @@ export const REQ70_STUDENTS = Object.freeze([
     schedule: 'draft',
   },
   {
-    // Origin 9 in an even semester → ELECTIVE_PARITY.
+    // Semester 8 is too early for electives.
     label: 'elective-parity',
     studentId: '70-70017',
     advisor: RANIA,
@@ -206,7 +203,7 @@ export const REQ70_STUDENTS = Object.freeze([
     schedule: 'draft',
   },
   {
-    // Semester 10: CSEN 911 (origin 9) blocked, DMET 913 (no origin) eligible.
+    // Semester 10: both electives with matching offering groups are eligible.
     label: 'elective-semester-10',
     studentId: '70-70018',
     advisor: RANIA,
@@ -214,7 +211,7 @@ export const REQ70_STUDENTS = Object.freeze([
     schedule: 'draft',
   },
   {
-    // Semester 10: CSEN 1090 (origin 10) eligible.
+    // Semester 10: CSEN 1090 has no matching offering group.
     label: 'elective-origin-10',
     studentId: '70-70019',
     advisor: RANIA,

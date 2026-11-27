@@ -125,16 +125,16 @@ router.get('/', authenticate, requireRole(ROLES.COORDINATOR), async (req, res) =
       if (swap.status === SWAP_REQUEST_STATUS.COMPLETED) completedSwaps.push(summary)
     }
 
-    // Draft and review schedules are pending coordinator/advisor work even though
-    // they are represented by StudentSchedule rather than a separate request model.
-    if (
-      [ADVISING_WORKFLOW_STATUS.DRAFT, ADVISING_WORKFLOW_STATUS.REOPENED].includes(workflow.status)
-    ) {
+    // Keep draft work visible when another request takes priority in the workflow status.
+    const needsDraft =
+      type === STUDENT_TYPES.ADVISING &&
+      (schedule?.status === SCHEDULE_STATUS.DRAFT || (!schedule && requests.length > 0))
+    if (needsDraft || workflow.status === ADVISING_WORKFLOW_STATUS.REOPENED) {
       requests.push({
-        _id: `${schedule._id}:draft`,
+        _id: `${schedule?._id ?? student._id}:draft`,
         type: PENDING_REQUEST_TYPES.SCHEDULE_DRAFT,
-        status: SCHEDULE_STATUS.DRAFT,
-        submittedAt: schedule.updatedAt ?? schedule.createdAt,
+        status: schedule ? SCHEDULE_STATUS.DRAFT : ADVISING_WORKFLOW_STATUS.NOT_STARTED,
+        submittedAt: schedule?.updatedAt ?? schedule?.createdAt ?? null,
         studentId: student.studentId,
       })
     }

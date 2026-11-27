@@ -13,10 +13,7 @@ import {
   generatePaymentReceiptPdf,
   receiptFilename,
 } from '../services/payment-receipt-pdf.service.js'
-import {
-  GATEWAY_TEST_OUTCOMES,
-  chargeSandboxGateway,
-} from '../services/sandbox-gateway.service.js'
+import { GATEWAY_TEST_OUTCOMES, chargeSandboxGateway } from '../services/sandbox-gateway.service.js'
 
 const id = () => new mongoose.Types.ObjectId()
 
@@ -52,7 +49,11 @@ test('receiptFilename provides distinctive filenames for receipts and deferred c
 })
 
 test('generatePaymentReceiptPdf produces a valid PDF buffer for paid payments', async () => {
-  const student = { fullName: 'Ahmed Hossam', studentId: '64-12345', email: 'ahmed@student.guc.edu.eg' }
+  const student = {
+    fullName: 'Ahmed Hossam',
+    studentId: '64-12345',
+    email: 'ahmed@student.guc.edu.eg',
+  }
   const request = {
     reference: 'EH-0001',
     items: [
@@ -82,7 +83,11 @@ test('generatePaymentReceiptPdf produces a valid PDF buffer for paid payments', 
 })
 
 test('generatePaymentReceiptPdf produces a valid PDF buffer for deferred charges', async () => {
-  const student = { fullName: 'Hassan Ibrahim', studentId: '64-67890', email: 'hassan@student.guc.edu.eg' }
+  const student = {
+    fullName: 'Hassan Ibrahim',
+    studentId: '64-67890',
+    email: 'hassan@student.guc.edu.eg',
+  }
   const request = {
     reference: 'EH-0004',
     items: [
