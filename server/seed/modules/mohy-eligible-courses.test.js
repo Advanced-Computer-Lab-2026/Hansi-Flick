@@ -105,6 +105,7 @@ const offeringFor = (code, publicationStatus) => ({
   _id: id(),
   course: courses[code]._id,
   publicationStatus,
+  eligibleGroups: code === 'CSEN 1090' ? [] : [{ major: 'CSEN', semester: 9 }],
 })
 const offerings = [
   ...PUBLISHED.map((code) => offeringFor(code, PUBLICATION_STATUS.PUBLISHED)),
@@ -240,30 +241,26 @@ test('010 mandatory fills the allowance: every course fitsRemaining false', () =
   assert.equal(result.summary.allowance, 28)
   assert.equal(result.summary.usedMandatory, 28)
   assert.equal(result.summary.remaining, 0)
-  assert.ok(result.courses.length > 0)
-  assert.ok(result.courses.every((c) => c.fitsRemaining === false))
-  assert.ok(result.courses.every((c) => c.courseType === 'elective'))
+  assert.equal(result.courses.length, 0)
+  assert.equal(reasonOf(result, 'CSEN 911'), REASONS.SEMESTER_AHEAD)
 })
 
-test('016–019 electives: origin 9 odd only, origin 10 even only, no origin any', () => {
-  assert.ok(eligible(evaluate(fixture('elective-odd')), 'CSEN 911'))
-  const parity = evaluate(fixture('elective-parity'))
-  assert.equal(reasonOf(parity, 'CSEN 911'), REASONS.ELECTIVE_PARITY)
-  assert.equal(
-    parity.excluded.find((c) => c.code === 'CSEN 911').reason,
-    'Elective for odd semesters (origin 9); student is in semester 8',
-  )
+test('016–019 electives follow the semester cutoff and offering groups', () => {
+  assert.equal(reasonOf(evaluate(fixture('elective-odd')), 'CSEN 911'), REASONS.SEMESTER_AHEAD)
+  assert.equal(reasonOf(evaluate(fixture('elective-parity')), 'DMET 913'), REASONS.SEMESTER_AHEAD)
   const ten = evaluate(fixture('elective-semester-10'))
-  assert.equal(reasonOf(ten, 'CSEN 911'), REASONS.ELECTIVE_PARITY)
+  assert.ok(eligible(ten, 'CSEN 911'))
   assert.ok(eligible(ten, 'DMET 913'))
-  assert.ok(eligible(evaluate(fixture('elective-origin-10')), 'CSEN 1090'))
-  assert.equal(reasonOf(evaluate(fixture('elective-odd')), 'CSEN 1090'), REASONS.ELECTIVE_PARITY)
+  assert.equal(
+    reasonOf(evaluate(fixture('elective-origin-10')), 'CSEN 1090'),
+    REASONS.NO_ELIGIBLE_GROUP,
+  )
 })
 
-test('011 semester 2: no-origin and origin-10 electives without prerequisites are eligible', () => {
+test('011 semester 2: electives are excluded', () => {
   const result = evaluate(fixture('semester-2'))
-  assert.ok(eligible(result, 'DMET 913'))
-  assert.ok(eligible(result, 'CSEN 1090'))
+  assert.equal(reasonOf(result, 'DMET 913'), REASONS.SEMESTER_AHEAD)
+  assert.equal(reasonOf(result, 'CSEN 1090'), REASONS.SEMESTER_AHEAD)
   assert.equal(reasonOf(result, 'CSEN 911'), REASONS.PREREQ_UNMET)
 })
 

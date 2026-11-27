@@ -17,6 +17,7 @@ const slotChangeRequestSchema = new mongoose.Schema(
     offering: { type: ObjectId, ref: 'CourseOffering', required: true },
     slotType: { type: String, enum: Object.values(SLOT_TYPES), required: true },
     currentSlot: { type: ObjectId, ref: 'Slot', required: true },
+    pairedCurrentSlot: { type: ObjectId, ref: 'Slot' },
     // Optional, e.g. a preferred group or day (req 40).
     preferenceNote: { type: String, trim: true, maxlength: 500 },
     // The student's assigned advisor when the request was submitted, for the
@@ -29,6 +30,7 @@ const slotChangeRequestSchema = new mongoose.Schema(
     },
     // The exact replacement slot chosen on approval (reqs 41, 48).
     replacementSlot: { type: ObjectId, ref: 'Slot' },
+    pairedReplacementSlot: { type: ObjectId, ref: 'Slot' },
   },
   schemaOptions(),
 )
@@ -37,6 +39,13 @@ slotChangeRequestSchema.plugin(requestPlugin)
 slotChangeRequestSchema.pre('validate', function () {
   if (this.status === SLOT_CHANGE_STATUS.APPROVED && !this.replacementSlot) {
     this.invalidate('replacementSlot', 'Approval needs the replacement slot')
+  }
+  if (
+    this.status === SLOT_CHANGE_STATUS.APPROVED &&
+    this.pairedCurrentSlot &&
+    !this.pairedReplacementSlot
+  ) {
+    this.invalidate('pairedReplacementSlot', 'Approval needs the paired replacement slot')
   }
 })
 

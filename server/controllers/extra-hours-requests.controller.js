@@ -17,7 +17,7 @@ export async function getRequests(req, res) {
 
 export async function getOptions(req, res) {
   respond.success(res, {
-    data: await getRequestOptions(req.user),
+    data: await getRequestOptions(req.user, req.query.student),
     message: 'Extra-hours options loaded',
   })
 }

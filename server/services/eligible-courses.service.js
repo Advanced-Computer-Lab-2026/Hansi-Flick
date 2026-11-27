@@ -16,6 +16,7 @@ import {
   User,
 } from '../models/index.js'
 import { getAllowance } from './advising-details.service.js'
+import { advisingElectiveIssue } from './advising-elective-eligibility.js'
 import { findAdvisingStudent, resolveTerm } from './draft-schedule.service.js'
 import {
   EXTRA_HOURS_EXCLUDED,
@@ -27,9 +28,8 @@ import {
 import { getMandatoryCourseCandidates } from './student-workspace.service.js'
 
 // Owner: Mohy (req 70). The other courses (not the mandatory ones, req 63) an advising
-// student can take in the selected term. Read-only: nothing here writes. Layal's
-// req 71 (add a course to the draft) calls getEligibleCourses() and enforces the
-// allowance; this only flags courses that don't fit (fitsRemaining).
+// student can take in the selected term. This read-only list flags courses that
+// exceed the remaining allowance. The schedule builder enforces the allowance on save.
 
 // ---- Assumptions (Mohy, pending TA): one constant each ----
 
@@ -38,22 +38,6 @@ import { getMandatoryCourseCandidates } from './student-workspace.service.js'
 export const PREREQ_MUST_BE_PASSED = true
 // D2: core and humanities courses: curriculum semester ≤ student semester + this.
 export const SEMESTER_PROGRESSION_MAX_AHEAD = 0
-// Electives (Confirmed by Mohy, pending TA): an elective has an origin semester of 9 or
-// 10 (source: the curriculum sheet lists the Elective I/II slots in semesters 9 and 10).
-// It can be taken in any semester (earlier, equal or later) whose parity matches the
-// origin: origin 9 → odd semesters, origin 10 → even semesters. The origin is the
-// elective's curriculum semester for the student's major when it is 9 or 10; null or
-// any other value means it may be either, so every semester is allowed. A missing or
-// invalid student semester also allows electives. The offering's eligibleGroups is not
-// used here: it targets normal students' elective assignment (electives.service.js,
-// templates.service.js), not advising.
-export const ELECTIVE_ORIGIN_SEMESTERS = Object.freeze([9, 10])
-export const ADVISING_ELECTIVES_EARLY = true
-export const ELECTIVE_PARITY_MUST_MATCH = true
-export const ELECTIVE_RULES = Object.freeze({
-  early: ADVISING_ELECTIVES_EARLY,
-  parity: ELECTIVE_PARITY_MUST_MATCH,
-})
 // D3: failed/unattended courses (not removed by an approved request) belong to req 63.
 export const EXCLUDE_MANDATORY_CANDIDATES = true
 // D4: a course in a pending or approved extra-hours request (bachelor-project courses
@@ -86,7 +70,7 @@ export const REASONS = Object.freeze({
   IN_PROGRESS: 'IN_PROGRESS',
   PREREQ_UNMET: 'PREREQ_UNMET',
   SEMESTER_AHEAD: 'SEMESTER_AHEAD',
-  ELECTIVE_PARITY: 'ELECTIVE_PARITY',
+  NO_ELIGIBLE_GROUP: 'NO_ELIGIBLE_GROUP',
   NOT_IN_PLAN: 'NOT_IN_PLAN',
   IN_EXTRA_HOURS: 'IN_EXTRA_HOURS',
   REMOVAL_APPROVED: 'REMOVAL_APPROVED',
@@ -107,8 +91,8 @@ export const MESSAGES = Object.freeze({
   PREREQ_UNMET: (codes) => `Prerequisites not passed: ${codes.join(', ')}`,
   SEMESTER_AHEAD: (courseSemester, studentSemester) =>
     `Curriculum semester ${courseSemester} is after the student's semester ${studentSemester}`,
-  ELECTIVE_PARITY: (origin, studentSemester) =>
-    `Elective for ${origin % 2 ? 'odd' : 'even'} semesters (origin ${origin}); student is in semester ${studentSemester}`,
+  ELECTIVE_SEMESTER: 'Electives are available from semester 9',
+  NO_ELIGIBLE_GROUP: 'No offering group matches the student’s major and semester',
   NOT_IN_PLAN: (major) => `Not in the ${major} study plan`,
   IN_EXTRA_HOURS: MANDATORY_MESSAGES.IN_EXTRA_HOURS,
   REMOVAL_APPROVED: 'Deferred: an approved removal applies this term',
@@ -134,44 +118,16 @@ export function fitsRemaining({ creditHours, remaining, inDraft }) {
   return creditHours <= remaining
 }
 
-// Semester progression for a course in the student's plan (`placement` is its semester
-// there, or null). Core and humanities: SEMESTER_AHEAD (D2); a course with no fixed
-// semester has nothing to compare. Electives: the parity rule above. `rules` defaults
-// to ELECTIVE_RULES; tests pass other values.
-// 9 or 10 from the elective's recommended (curriculum) semester for the student's
-// major; null (no origin, any semester) for null or any other value. Never inferred
-// from the course code.
-export const electiveOrigin = (placement) =>
-  ELECTIVE_ORIGIN_SEMESTERS.includes(placement) ? placement : null
-
-export function semesterReasons(course, placement, semester, rules = ELECTIVE_RULES) {
-  const reasons = []
-  if (course.courseType !== COURSE_TYPES.ELECTIVE) {
-    if (placement != null && placement - semester > SEMESTER_PROGRESSION_MAX_AHEAD) {
-      reasons.push([REASONS.SEMESTER_AHEAD, MESSAGES.SEMESTER_AHEAD(placement, semester)])
-    }
-    return reasons
-  }
-  const origin = electiveOrigin(placement)
-  if (origin == null || !Number.isInteger(semester) || semester < 1) return reasons
-  if (!rules.early && origin - semester > SEMESTER_PROGRESSION_MAX_AHEAD) {
-    reasons.push([REASONS.SEMESTER_AHEAD, MESSAGES.SEMESTER_AHEAD(origin, semester)])
-  }
-  if (rules.parity && origin % 2 !== semester % 2) {
-    reasons.push([REASONS.ELECTIVE_PARITY, MESSAGES.ELECTIVE_PARITY(origin, semester)])
-  }
-  return reasons
-}
-
 // Every reason a course is not eligible, in REASON_ORDER. Empty means eligible.
-export function reasonsFor(course, context, rules = ELECTIVE_RULES) {
+export function reasonsFor(course, context) {
   const { major, semester, termSeason, offeringOf, passed, inProgress, mandatory } = context
   const { approvedRemoval, extraHoursOf } = context
   const courseId = idOf(course)
   const reasons = []
   const add = (reasonCode, reason) => reasons.push({ reasonCode, reason })
 
-  const notOffered = notOfferedReason({ course, offering: offeringOf.get(courseId), termSeason })
+  const offering = offeringOf.get(courseId)
+  const notOffered = notOfferedReason({ course, offering, termSeason })
   if (notOffered) add(OFFERING_REASON[notOffered], NOT_OFFERED.text[notOffered](termSeason))
   if (passed.has(courseId)) add(REASONS.COMPLETED, MESSAGES.COMPLETED)
   if (EXCLUDE_MANDATORY_CANDIDATES && mandatory.has(courseId)) {
@@ -184,8 +140,12 @@ export function reasonsFor(course, context, rules = ELECTIVE_RULES) {
   }
   const placement = placementOf(course, major)
   if (placement !== undefined) {
-    for (const [reasonCode, reason] of semesterReasons(course, placement, semester, rules)) {
-      add(reasonCode, reason)
+    if (course.courseType === COURSE_TYPES.ELECTIVE) {
+      const issue = advisingElectiveIssue(major, semester, offering?.eligibleGroups)
+      if (issue === REASONS.SEMESTER_AHEAD) add(issue, MESSAGES.ELECTIVE_SEMESTER)
+      if (!notOffered && issue === REASONS.NO_ELIGIBLE_GROUP) add(issue, MESSAGES.NO_ELIGIBLE_GROUP)
+    } else if (placement != null && placement - semester > SEMESTER_PROGRESSION_MAX_AHEAD) {
+      add(REASONS.SEMESTER_AHEAD, MESSAGES.SEMESTER_AHEAD(placement, semester))
     }
   }
   if (placement === undefined) add(REASONS.NOT_IN_PLAN, MESSAGES.NOT_IN_PLAN(major))
@@ -231,7 +191,6 @@ export function buildEligibleCourses({
   extraHoursRequests = [],
   entries = [],
   remaining = null,
-  rules = ELECTIVE_RULES,
 }) {
   const offeringOf = new Map(offerings.map((offering) => [idOf(offering.course), offering]))
   const passed = new Set(records.filter((r) => r.status === PASSED).map((r) => idOf(r.course)))
@@ -287,7 +246,7 @@ export function buildEligibleCourses({
       courseType: course.courseType ?? null,
       inDraft: inDraft.has(courseId),
     }
-    const reasons = reasonsFor(course, context, rules)
+    const reasons = reasonsFor(course, context)
     if (reasons.length === 0) {
       eligible.push({
         ...shared,
@@ -358,7 +317,9 @@ function loadSchedule(studentId, termId) {
 
 async function loadSources(student, term) {
   const [offerings, records, removals, extraHoursRequests] = await Promise.all([
-    CourseOffering.find({ term: term._id }).select('course publicationStatus').lean(),
+    CourseOffering.find({ term: term._id })
+      .select('course publicationStatus eligibleGroups')
+      .lean(),
     // All attempts: a passed retake resolves earlier failures (same query as req 63).
     AcademicRecord.find({ student: student._id })
       .select('course academicYear season status grade')

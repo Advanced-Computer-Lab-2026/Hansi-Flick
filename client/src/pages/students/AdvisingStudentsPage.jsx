@@ -28,7 +28,7 @@ const SEMESTER_OPTIONS = Array.from({ length: 10 }, (_, index) => ({
 
 const formatDate = (value) => {
   if (!value) return '—'
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat('en-GB', {
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(new Date(value))
@@ -36,6 +36,15 @@ const formatDate = (value) => {
 
 // Owner: Abdelrahman (reqs 50–53). The page intentionally owns only the
 // advisor's student list and reuses the shared table and status components.
+// Req 52: kinds of request still waiting for a student (from the students API).
+const PENDING_REQUEST_LABELS = {
+  slotChange: 'Slot change',
+  extraHours: 'Extra hours',
+  mandatoryRemoval: 'Mandatory-course removal',
+  exitExam: 'Exit exam',
+  paymentChoice: 'Payment choice',
+}
+
 export default function AdvisingStudentsPage() {
   const navigate = useNavigate()
   const { user } = useAuth()
@@ -134,6 +143,17 @@ export default function AdvisingStudentsPage() {
         cell: ({ getValue }) => getValue() ?? 'None',
       },
       {
+        accessorKey: 'pendingRequestTypes',
+        header: 'Pending requests',
+        enableSorting: false,
+        cell: ({ getValue }) =>
+          getValue()?.length
+            ? getValue()
+                .map((type) => PENDING_REQUEST_LABELS[type] ?? type)
+                .join(', ')
+            : 'None',
+      },
+      {
         accessorKey: 'accountStatus',
         header: 'Account',
         cell: ({ getValue }) => <StatusBadge status={getValue()} />,
@@ -182,6 +202,11 @@ export default function AdvisingStudentsPage() {
         value,
         label: ADVISING_WORKFLOW_STATUS_LABELS[value],
       })),
+    },
+    {
+      column: 'pendingRequestTypes',
+      label: 'Pending request',
+      options: Object.entries(PENDING_REQUEST_LABELS).map(([value, label]) => ({ value, label })),
     },
     {
       column: 'accountStatus',

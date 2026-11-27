@@ -1,6 +1,8 @@
 import mongoose from 'mongoose'
 import {
   ACADEMIC_STANDING,
+  ACCOUNT_STATUS,
+  COURSE_RECORD_STATUS,
   EXTRA_HOURS_DECISION,
   MAX_TOTAL_CREDIT_HOURS,
   ROLES,
@@ -95,8 +97,9 @@ export async function listRequests(user, filters = {}) {
   return requests.map(view)
 }
 
-export async function getRequestOptions(advisor) {
-  const [students, courses, term] = await Promise.all([
+// With `studentId`, the courses leave out what that student already passed (req 83).
+export async function getRequestOptions(advisor, studentId) {
+  const [students, allCourses, term] = await Promise.all([
     User.find({ role: ROLES.ADVISING_STUDENT, assignedAdvisor: advisor._id })
       .select('fullName studentId currentSemester academicStanding')
       .sort({ fullName: 1 })
@@ -104,6 +107,20 @@ export async function getRequestOptions(advisor) {
     Course.find().select('code name creditHours').sort({ code: 1 }).lean(),
     Term.findCurrent(),
   ])
+  let courses = allCourses
+  if (studentId) {
+    if (!mongoose.isObjectIdOrHexString(studentId))
+      throw new AppError(400, 'Choose a valid student')
+    const student = await findStudentForAdvisor(advisor, studentId)
+    const passed = new Set(
+      (
+        await AcademicRecord.find({ student: student._id, status: COURSE_RECORD_STATUS.PASSED })
+          .select('course')
+          .lean()
+      ).map((record) => String(record.course)),
+    )
+    courses = allCourses.filter((course) => !passed.has(String(course._id)))
+  }
   return {
     students,
     courses,
@@ -118,6 +135,24 @@ export async function getRequest(user, id) {
   const request = await populate(ExtraHoursRequest.findOne(filter)).lean()
   if (!request) throw new AppError(404, 'Extra-hours request not found')
   return view(request)
+}
+
+function assertCreditLimits(student, requestedHours, statusCode) {
+  const standardAllowance = getCreditAllowance(student.currentSemester, student.academicStanding)
+  if (standardAllowance == null)
+    throw new AppError(statusCode, 'This student has no standard credit-hour allowance')
+  if (standardAllowance + requestedHours > MAX_TOTAL_CREDIT_HOURS) {
+    throw new AppError(
+      statusCode,
+      `Standard allowance plus requested hours cannot exceed ${MAX_TOTAL_CREDIT_HOURS}`,
+    )
+  }
+  if (student.currentSemester < 9 && requestedHours > 3) {
+    throw new AppError(
+      statusCode,
+      'Students not graduating within a year may request at most 3 hours above their standard allowance',
+    )
+  }
 }
 
 export async function createRequest(advisor, body) {
@@ -154,6 +189,12 @@ export async function createRequest(advisor, body) {
     .select('course status')
     .lean()
   const attempted = new Set(previousAttempts.map((record) => String(record.course)))
+  // Req 83: extra hours are for courses still to be taken; a passed course can't be requested.
+  const passed = previousAttempts.find((record) => record.status === COURSE_RECORD_STATUS.PASSED)
+  if (passed) {
+    const code = byId.get(String(passed.course))?.code ?? 'This course'
+    throw new AppError(400, `${code} is already passed, so it can't be requested`)
+  }
   const normalized = items.map((item) => {
     const course = byId.get(String(item.courseId))
     if (!course) throw new AppError(404, 'One or more courses were not found')
@@ -167,25 +208,7 @@ export async function createRequest(advisor, body) {
     return { course: course._id, creditHours, isRepeat: attempted.has(String(course._id)) }
   })
   const requestedHours = normalized.reduce((sum, item) => sum + item.creditHours, 0)
-  const standardAllowance = getCreditAllowance(student.currentSemester, student.academicStanding)
-  if (standardAllowance == null)
-    throw new AppError(400, 'This student has no standard credit-hour allowance')
-  const graduatingWithinYear = student.currentSemester >= 9
-  const maximum = graduatingWithinYear ? MAX_TOTAL_CREDIT_HOURS : standardAllowance + 3
-  if (standardAllowance + requestedHours > MAX_TOTAL_CREDIT_HOURS) {
-    throw new AppError(
-      400,
-      `Standard allowance plus requested hours cannot exceed ${MAX_TOTAL_CREDIT_HOURS}`,
-    )
-  }
-  if (standardAllowance + requestedHours > maximum) {
-    throw new AppError(
-      400,
-      graduatingWithinYear
-        ? `Total hours cannot exceed ${MAX_TOTAL_CREDIT_HOURS}`
-        : 'Students not graduating within a year may request at most 3 hours above their standard allowance',
-    )
-  }
+  assertCreditLimits(student, requestedHours, 400)
   const duplicate = await ExtraHoursRequest.exists({
     student: student._id,
     term: term._id,
@@ -202,6 +225,20 @@ export async function createRequest(advisor, body) {
     eligibility: eligibility(student, hoursBefore, requestedHours),
     history: [{ status: EXTRA_HOURS_DECISION.PENDING, by: advisor._id, note: 'Request submitted' }],
   })
+  // Req 120: the Coordinator is told a request needs their decision.
+  const coordinators = await User.find({
+    role: ROLES.COORDINATOR,
+    accountStatus: ACCOUNT_STATUS.ACTIVE,
+  })
+    .select('_id')
+    .lean()
+  for (const coordinator of coordinators)
+    await notify(
+      coordinator,
+      NOTIFICATION_TYPES.ACTION_REQUIRED,
+      `Extra-hours request ${request.reference} for ${student.fullName} (${student.studentId}) needs your decision`,
+      { link: '/extra-hours-requests' },
+    )
   return getRequest(advisor, request._id)
 }
 
@@ -222,12 +259,16 @@ export async function decideRequest(coordinator, id, body) {
     throw new AppError(409, 'Only pending requests can be decided')
   }
   if (decision === EXTRA_HOURS_DECISION.APPROVED) {
-    // Approval confirms the eligibility rules (req 87): a student who has gone on
-    // probation since the request was submitted can no longer receive extra hours.
-    const student = await User.findById(request.student).select('academicStanding').lean()
-    if (student?.academicStanding === ACADEMIC_STANDING.PROBATION) {
+    // Recheck current eligibility before the request becomes available for settlement (req 87).
+    const student = await User.findById(request.student)
+      .select('academicStanding currentSemester')
+      .lean()
+    if (!student) throw new AppError(404, 'Advising student not found')
+    if (student.academicStanding === ACADEMIC_STANDING.PROBATION) {
       throw new AppError(409, 'This student is now on probation and cannot receive extra hours')
     }
+    const requestedHours = request.items.reduce((total, item) => total + item.creditHours, 0)
+    assertCreditLimits(student, requestedHours, 409)
   }
   request.changeStatus(decision, coordinator, note || undefined, 'decision')
   request.decidedBy = coordinator._id

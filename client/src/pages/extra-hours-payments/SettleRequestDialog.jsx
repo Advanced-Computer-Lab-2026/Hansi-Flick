@@ -22,6 +22,8 @@ import {
 import { PAYMENT_METHODS, PAYMENT_STATUS, SETTLEMENT_OPTIONS } from '@/constants'
 import api, { getErrorMessage } from '@/lib/api'
 
+const hoursLabel = (hours) => `${hours} ${hours === 1 ? 'hour' : 'hours'}`
+
 export default function SettleRequestDialog({
   open,
   onOpenChange,
@@ -62,10 +64,12 @@ export default function SettleRequestDialog({
       }
 
       // A declined or cancelled gateway attempt is saved, but it is not a success.
-      const failed = [PAYMENT_STATUS.FAILED, PAYMENT_STATUS.CANCELLED].includes(
+      const unsuccessful = [PAYMENT_STATUS.FAILED, PAYMENT_STATUS.CANCELLED].includes(
         response.data?.payment?.status,
       )
-      toast[failed ? 'error' : 'success'](response.message || 'Settlement processed successfully')
+      ;(unsuccessful ? toast.error : toast.success)(
+        response.message || 'Settlement processed successfully',
+      )
       onOpenChange(false)
       if (onSuccess) onSuccess(response.data)
     } catch (error) {
@@ -79,11 +83,11 @@ export default function SettleRequestDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <form onSubmit={handleSubmit}>
-          <DialogHeader>
+          <DialogHeader className="pr-8">
             <div className="flex items-center gap-2">
               <DollarSign className="size-5 text-primary" aria-hidden="true" />
               <DialogTitle className="text-xl">
-                Settle Extra Hours · {request.reference}
+                Settle Extra Hours · <span className="whitespace-nowrap">{request.reference}</span>
               </DialogTitle>
             </div>
             <DialogDescription>
@@ -97,7 +101,7 @@ export default function SettleRequestDialog({
             <div className="flex items-center justify-between">
               <div>
                 <span className="text-xs text-muted-foreground">Extra credit hours</span>
-                <p className="font-mono font-medium">{request.totalHours} hrs</p>
+                <p className="font-mono font-medium">{hoursLabel(request.totalHours)}</p>
               </div>
               <div className="text-right">
                 <span className="text-xs text-muted-foreground">Total amount</span>
@@ -199,7 +203,7 @@ export default function SettleRequestDialog({
                         <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                         <span>
                           Insufficient balance ({walletBalance.toFixed(2)} EGP). Please select
-                          payment gateway or top up your wallet.
+                          payment gateway or add it to your next installment.
                         </span>
                       </div>
                     )}

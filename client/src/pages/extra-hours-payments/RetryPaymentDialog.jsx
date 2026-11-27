@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { AlertCircle, CreditCard, Loader2, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
+import { PAYMENT_STATUS } from '@/constants'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -18,7 +19,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { PAYMENT_STATUS } from '@/constants'
 import api, { getErrorMessage } from '@/lib/api'
 
 export default function RetryPaymentDialog({ open, onOpenChange, payment, onSuccess }) {
@@ -34,11 +34,11 @@ export default function RetryPaymentDialog({ open, onOpenChange, payment, onSucc
       const response = await api.post(`/extra-hours-payments/payments/${payment._id}/retry`, {
         gatewayOutcome,
       })
-      // A declined or cancelled retry is saved, but it is not a success.
-      const failed = [PAYMENT_STATUS.FAILED, PAYMENT_STATUS.CANCELLED].includes(
+      // A declined or cancelled gateway attempt is saved, but it is not a success.
+      const unsuccessful = [PAYMENT_STATUS.FAILED, PAYMENT_STATUS.CANCELLED].includes(
         response.data?.payment?.status,
       )
-      toast[failed ? 'error' : 'success'](response.message || 'Payment retry processed')
+      ;(unsuccessful ? toast.error : toast.success)(response.message || 'Payment retry processed')
       onOpenChange(false)
       if (onSuccess) onSuccess(response.data)
     } catch (error) {
@@ -52,7 +52,7 @@ export default function RetryPaymentDialog({ open, onOpenChange, payment, onSucc
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <form onSubmit={handleRetry}>
-          <DialogHeader>
+          <DialogHeader className="pr-8">
             <div className="flex items-center gap-2">
               <RefreshCw className="size-5 text-primary" aria-hidden="true" />
               <DialogTitle className="text-xl">Retry Payment</DialogTitle>

@@ -42,6 +42,8 @@ import RetryPaymentDialog from './RetryPaymentDialog'
 import SettleRequestDialog from './SettleRequestDialog'
 import { downloadReceiptPdf } from './receipt-download'
 
+const hoursLabel = (hours) => `${hours} ${hours === 1 ? 'hour' : 'hours'}`
+
 const DATE_FORMAT = new Intl.DateTimeFormat('en-GB', {
   dateStyle: 'medium',
 })
@@ -98,18 +100,6 @@ export default function PaymentsPage() {
   const [historyRequest, setHistoryRequest] = useState(null)
   const [costBreakdownRequest, setCostBreakdownRequest] = useState(null)
   const [downloadingId, setDownloadingId] = useState(null)
-
-  // Req 93: only the newest attempt of a request can be retried; an older failed or
-  // cancelled attempt (e.g. one later paid) shows no Retry. The server checks it too.
-  const latestPaymentIds = useMemo(() => {
-    const latest = new Map()
-    for (const p of payments) {
-      const key = String(p.extraHoursRequest?._id ?? p.extraHoursRequest)
-      const current = latest.get(key)
-      if (!current || new Date(p.createdAt) > new Date(current.createdAt)) latest.set(key, p)
-    }
-    return new Set([...latest.values()].map((p) => p._id))
-  }, [payments])
 
   const loadData = async () => {
     setLoading(true)
@@ -190,7 +180,7 @@ export default function PaymentsPage() {
       {
         accessorKey: 'totalHours',
         header: 'Hours',
-        cell: ({ getValue }) => <span className="font-mono">{getValue()} hrs</span>,
+        cell: ({ getValue }) => <span className="font-mono">{hoursLabel(getValue())}</span>,
       },
       {
         accessorKey: 'totalAmount',
@@ -270,6 +260,15 @@ export default function PaymentsPage() {
   )
 
   // Payments Table Columns (Req 94, 97)
+  // Req 93: only the latest failed or cancelled attempt of a still-unpaid request can
+  // be retried; once the request is paid or deferred, old attempts stay as history.
+  const canRetryPayment = (payment) => {
+    if (![PAYMENT_STATUS.FAILED, PAYMENT_STATUS.CANCELLED].includes(payment.status)) return false
+    const requestId = payment.extraHoursRequest?._id ?? payment.extraHoursRequest
+    const request = requests.find((item) => item._id === requestId)
+    return Boolean(request?.canRetry && request.latestPayment?._id === payment._id)
+  }
+
   const paymentColumns = useMemo(
     () => [
       {
@@ -389,19 +388,19 @@ export default function PaymentsPage() {
                   </Button>
                 </>
               )}
-              {latestPaymentIds.has(p._id) &&
-                (p.status === PAYMENT_STATUS.FAILED || p.status === PAYMENT_STATUS.CANCELLED) && (
-                  <Button size="xs" variant="outline" onClick={() => setRetryPaymentItem(p)}>
-                    <RefreshCw className="size-3.5" aria-hidden="true" />
-                    Retry
-                  </Button>
-                )}
+              {canRetryPayment(p) && (
+                <Button size="xs" variant="outline" onClick={() => setRetryPaymentItem(p)}>
+                  <RefreshCw className="size-3.5" aria-hidden="true" />
+                  Retry
+                </Button>
+              )}
             </div>
           )
         },
       },
     ],
-    [downloadingId, latestPaymentIds],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [downloadingId, requests],
   )
 
   return (
@@ -509,9 +508,10 @@ export default function PaymentsPage() {
         onOpenChange={(open) => !open && setCostBreakdownRequest(null)}
       >
         <DialogContent className="max-w-lg">
-          <DialogHeader>
+          <DialogHeader className="pr-8">
             <DialogTitle className="text-xl">
-              Course & Cost Breakdown · {costBreakdownRequest?.reference}
+              Course & Cost Breakdown ·{' '}
+              <span className="whitespace-nowrap">{costBreakdownRequest?.reference}</span>
             </DialogTitle>
             <DialogDescription>
               Detailed credit hour allowance and pricing per course.
@@ -555,7 +555,7 @@ export default function PaymentsPage() {
                         Total
                       </td>
                       <td className="px-2 py-2 text-right font-mono">
-                        {costBreakdownRequest.totalHours} hrs
+                        {hoursLabel(costBreakdownRequest.totalHours)}
                       </td>
                       <td className="px-2 py-2" />
                       <td className="px-3 py-2 text-right font-mono font-semibold text-primary">

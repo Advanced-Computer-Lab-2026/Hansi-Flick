@@ -72,10 +72,12 @@ export async function generatePaymentReceiptPdf({ payment, request, student, ins
     doc.rect(margin, 85, contentWidth, 32).fill(isDeferred ? '#EFF6FF' : '#ECFDF5')
     doc.font('Helvetica-Bold').fontSize(13).fillColor(titleColor)
     doc.text(title, margin + 12, 95)
+    // Starts after the title so the two never touch.
+    const afterTitle = margin + 12 + doc.widthOfString(title) + 8
 
     if (isDeferred) {
       doc.font('Helvetica').fontSize(8).fillColor('#1E40AF')
-      doc.text('(Official confirmation of tuition deferral — not a paid receipt)', margin + 250, 97)
+      doc.text('(Official confirmation of tuition deferral — not a paid receipt)', afterTitle, 99)
     }
 
     // Metadata Grid
@@ -198,14 +200,18 @@ export async function generatePaymentReceiptPdf({ payment, request, student, ins
       { width: contentWidth - 24 },
     )
 
-    // Footer
+    // Footer, inside the bottom margin: without lifting the margin PDFKit would
+    // move it onto a second, otherwise empty page.
     doc.font('Helvetica').fontSize(7).fillColor('#9CA3AF')
+    const bottomMargin = doc.page.margins.bottom
+    doc.page.margins.bottom = 0
     doc.text(
       `German University in Cairo · University Schedule Management System · Generated on ${new Date().toISOString()}`,
       margin,
       doc.page.height - 35,
-      { width: contentWidth, align: 'center' },
+      { width: contentWidth, align: 'center', lineBreak: false },
     )
+    doc.page.margins.bottom = bottomMargin
 
     doc.end()
     return await finished
