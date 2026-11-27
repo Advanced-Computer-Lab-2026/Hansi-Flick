@@ -234,9 +234,13 @@ async function context(user, studentId, termId, session = null) {
   // independently so the draft remains inspectable and incomplete saves work.
   if (schedule)
     await schedule.populate({ path: 'entries.course', select: COURSE_FIELDS, options: { session } })
-  if (schedule)
-    for (const entry of schedule.entries)
-      if (mandatoryIds.has(idOf(entry.course))) entry.isMandatory = true
+  if (schedule) {
+    for (const entry of schedule.entries) {
+      const courseId = idOf(entry.course)
+      if (inExtraHours.has(courseId)) entry.isMandatory = false
+      else if (mandatoryIds.has(courseId)) entry.isMandatory = true
+    }
+  }
   const requests = await ExtraHoursRequest.find({
     student: student._id,
     term: term._id,
