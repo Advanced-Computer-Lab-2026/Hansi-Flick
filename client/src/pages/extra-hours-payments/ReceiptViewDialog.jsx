@@ -52,7 +52,7 @@ export default function ReceiptViewDialog({ open, onOpenChange, paymentData }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl">
-        <DialogHeader>
+        <DialogHeader className="pr-8">
           <div className="flex items-center gap-2">
             <FileText className="size-5 text-primary" aria-hidden="true" />
             <DialogTitle className="text-xl">
