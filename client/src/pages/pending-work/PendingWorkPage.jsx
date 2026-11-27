@@ -41,7 +41,7 @@ const requestTypes = (row) => [
 
 const formatDate = (value) =>
   value
-    ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(
+    ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(
         new Date(value),
       )
     : '—'

@@ -23,7 +23,7 @@ import {
   User,
 } from '../models/index.js'
 import { getAllowance, getProbation } from './advising-details.service.js'
-import { notOfferedReason } from './mandatory-courses.service.js'
+import { EXTRA_HOURS_EXCLUDED, notOfferedReason } from './mandatory-courses.service.js'
 import { getMandatoryCourseCandidates } from './student-workspace.service.js'
 import AppError from '../utils/app-error.js'
 
@@ -203,11 +203,25 @@ async function context(user, studentId, termId, session = null) {
     .populate('course', COURSE_FIELDS)
     .lean()
   const offeringByCourse = new Map(offerings.map((offering) => [idOf(offering.course), offering]))
+  // Mohy's rule C5: a course in a pending or approved extra-hours request isn't mandatory.
+  const inExtraHours = new Set(
+    (
+      await ExtraHoursRequest.find({
+        student: student._id,
+        term: term._id,
+        decision: { $in: EXTRA_HOURS_EXCLUDED },
+      })
+        .session(session)
+        .select('items.course')
+        .lean()
+    ).flatMap((request) => request.items.map((item) => idOf(item.course))),
+  )
   const mandatoryIds = new Set(
     getMandatoryCourseCandidates(records)
       .filter(
         ({ course }) =>
           !waived.has(idOf(course)) &&
+          !inExtraHours.has(idOf(course)) &&
           !notOfferedReason({
             course,
             offering: offeringByCourse.get(idOf(course)),
@@ -220,9 +234,13 @@ async function context(user, studentId, termId, session = null) {
   // independently so the draft remains inspectable and incomplete saves work.
   if (schedule)
     await schedule.populate({ path: 'entries.course', select: COURSE_FIELDS, options: { session } })
-  if (schedule)
-    for (const entry of schedule.entries)
-      if (mandatoryIds.has(idOf(entry.course))) entry.isMandatory = true
+  if (schedule) {
+    for (const entry of schedule.entries) {
+      const courseId = idOf(entry.course)
+      if (inExtraHours.has(courseId)) entry.isMandatory = false
+      else if (mandatoryIds.has(courseId)) entry.isMandatory = true
+    }
+  }
   const requests = await ExtraHoursRequest.find({
     student: student._id,
     term: term._id,

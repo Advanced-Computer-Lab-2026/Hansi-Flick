@@ -266,7 +266,7 @@ export async function transitionSchedule(user, studentId, action, body) {
           ? 'Your schedule is ready for review. You can view it and request slot changes before processing.'
           : action === 'process'
             ? 'Your schedule is finalized. You can view and download it.'
-            : `Your schedule was reopened: ${schedule.reopenReason}. It will be visible again when it is ready for review.`
+            : `Your schedule was reopened: ${schedule.reopenReason.replace(/[.!?]+$/, '')}. It will be visible again when it is ready for review.`
       await notify(ctx.student, type, message, { link: '/my-schedule', session })
       result = view(ctx, user)
     })

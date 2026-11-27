@@ -21,7 +21,7 @@ import {
   getBachelorEligibility,
   getProbation,
 } from './advising-details.service.js'
-import { notOfferedReason } from './mandatory-courses.service.js'
+import { EXTRA_HOURS_EXCLUDED, notOfferedReason } from './mandatory-courses.service.js'
 
 const idOf = (value) => String(value?._id ?? value)
 const requiredTypes = {
@@ -62,6 +62,13 @@ export function validateAdvisingSchedule({
   const offeringByCourse = new Map(
     termOfferings.map((offering) => [idOf(offering.course), offering]),
   )
+  // Mohy's rule C5: a course in a pending or approved extra-hours request is handled
+  // there, so it isn't also mandatory.
+  const inExtraHours = new Set(
+    extraRequests
+      .filter((request) => EXTRA_HOURS_EXCLUDED.includes(request.decision))
+      .flatMap((request) => (request.items ?? []).map((item) => idOf(item.course))),
+  )
   const mandatory = new Map()
   for (const record of records) {
     if (!record.course) {
@@ -72,6 +79,7 @@ export function validateAdvisingSchedule({
       [COURSE_RECORD_STATUS.FAILED, COURSE_RECORD_STATUS.UNATTENDED].includes(record.status) &&
       !passed.has(idOf(record.course)) &&
       !waived.has(idOf(record.course)) &&
+      !inExtraHours.has(idOf(record.course)) &&
       !notOfferedReason({
         course: record.course,
         offering: offeringByCourse.get(idOf(record.course)),

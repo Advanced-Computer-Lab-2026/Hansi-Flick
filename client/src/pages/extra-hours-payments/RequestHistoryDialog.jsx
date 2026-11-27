@@ -11,6 +11,8 @@ import {
 } from '@/components/ui/dialog'
 import { EXTRA_HOURS_DECISION_LABELS, SETTLEMENT_STATUS_LABELS } from '@/constants'
 
+const hoursLabel = (hours) => `${hours} ${hours === 1 ? 'hour' : 'hours'}`
+
 const DATE_TIME_FORMAT = new Intl.DateTimeFormat('en-GB', {
   dateStyle: 'medium',
   timeStyle: 'short',
@@ -55,11 +57,12 @@ export default function RequestHistoryDialog({ open, onOpenChange, request }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
-        <DialogHeader>
+        <DialogHeader className="pr-8">
           <div className="flex items-center gap-2">
             <History className="size-5 text-primary" aria-hidden="true" />
             <DialogTitle className="text-xl">
-              Request Status History · {request.reference}
+              Request Status History ·{' '}
+              <span className="whitespace-nowrap">{request.reference}</span>
             </DialogTitle>
           </div>
           <DialogDescription>
@@ -69,7 +72,7 @@ export default function RequestHistoryDialog({ open, onOpenChange, request }) {
 
         {/* Current Summary */}
         <div className="rounded-lg border bg-card p-3.5 text-sm">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <span className="text-xs text-muted-foreground">Coordinator decision</span>
               <div className="mt-1">
@@ -88,10 +91,10 @@ export default function RequestHistoryDialog({ open, onOpenChange, request }) {
                 />
               </div>
             </div>
-            <div>
+            <div className="sm:col-span-2">
               <span className="text-xs text-muted-foreground">Total credit hours</span>
               <p className="mt-1 font-mono font-medium">
-                {request.totalHours} hrs ({request.totalAmount?.toFixed(2)} EGP)
+                {hoursLabel(request.totalHours)} ({request.totalAmount?.toFixed(2)} EGP)
               </p>
             </div>
           </div>

@@ -26,6 +26,7 @@ import {
   DAYS,
   PREFERENCE_CATEGORIES,
   PREFERENCE_CATEGORY_LABELS,
+  SEASON_LABELS,
   TIME_PATTERN,
   formatTimeRange,
 } from '@/constants'
@@ -74,6 +75,15 @@ const preferenceSchema = z
       message: 'Enter both times in each time range or leave both blank',
     },
   )
+  // A day can't be both wanted and avoided (the server checks this too).
+  .refine((values) => !values.avoidedDays.some((day) => values.preferredDays.includes(day)), {
+    path: ['avoidedDays'],
+    message: 'A preferred day cannot also be avoided',
+  })
+  .refine((values) => !values.desiredDaysOff.some((day) => values.preferredDays.includes(day)), {
+    path: ['desiredDaysOff'],
+    message: 'A preferred day cannot also be a day off',
+  })
 
 const EMPTY_FORM = {
   preferredDays: [],
@@ -312,7 +322,9 @@ export default function PreferencesPage() {
         meta={
           <>
             <span>
-              {data.term ? `${data.term.academicYear} ${data.term.season}` : 'Current term'}
+              {data.term
+                ? `${SEASON_LABELS[data.term.season] ?? data.term.season} ${data.term.academicYear}`
+                : 'Current term'}
             </span>
             <span>Advising student</span>
           </>

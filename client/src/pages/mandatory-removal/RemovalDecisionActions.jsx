@@ -53,7 +53,11 @@ export default function RemovalDecisionActions({ request, onDecided }) {
           maxLength={NOTE_MAX}
           value={note}
           aria-invalid={Boolean(noteError)}
-          onChange={(event) => setNote(event.target.value)}
+          onChange={(event) => {
+            setNote(event.target.value)
+            // The rejection hint is gone as soon as a note is typed.
+            if (event.target.value.trim()) setNoteError('')
+          }}
         />
         {noteError && (
           <p role="alert" className="text-sm text-danger-foreground">
