@@ -26,14 +26,6 @@ const SEMESTER_OPTIONS = Array.from({ length: 10 }, (_, index) => ({
   label: `Semester ${index + 1}`,
 }))
 
-const formatDate = (value) => {
-  if (!value) return '—'
-  return new Intl.DateTimeFormat('en-GB', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(new Date(value))
-}
-
 // Owner: Abdelrahman (reqs 50–53). The page intentionally owns only the
 // advisor's student list and reuses the shared table and status components.
 // Req 52: kinds of request still waiting for a student (from the students API).
@@ -94,13 +86,21 @@ export default function AdvisingStudentsPage() {
       },
       {
         // Name and GUC email, so the search box finds either (reqs 7, 51); the name
-        // comes first, so sorting still goes by name.
+        // comes first, so sorting still goes by name. An inactive account gets a tag.
         id: 'fullName',
         accessorFn: (student) => `${student.fullName} ${student.email}`,
         header: 'Student',
         cell: ({ row }) => (
           <div className="flex min-w-44 flex-col">
-            <span className="font-medium">{row.original.fullName}</span>
+            <span className="flex flex-wrap items-center gap-1.5">
+              <span className="font-medium">{row.original.fullName}</span>
+              {row.original.academicStanding === ACADEMIC_STANDING.PROBATION && (
+                <StatusBadge status={ACADEMIC_STANDING.PROBATION} />
+              )}
+              {row.original.accountStatus === ACCOUNT_STATUS.INACTIVE && (
+                <StatusBadge status={ACCOUNT_STATUS.INACTIVE} />
+              )}
+            </span>
             <span className="text-xs text-muted-foreground">{row.original.email}</span>
           </div>
         ),
@@ -111,11 +111,8 @@ export default function AdvisingStudentsPage() {
         cell: ({ getValue }) => MAJOR_LABELS[getValue()] ?? getValue(),
       },
       { accessorKey: 'currentSemester', header: 'Semester' },
-      {
-        accessorKey: 'academicStanding',
-        header: 'Academic standing',
-        cell: ({ getValue }) => <StatusBadge status={getValue()} />,
-      },
+      // Hidden: a Probation tag shows it, and the filter and search still use it.
+      { accessorKey: 'academicStanding', header: 'Academic standing' },
       {
         id: 'assignedAdvisor',
         accessorFn: (student) => student.assignedAdvisor?._id ?? 'unassigned',
@@ -153,47 +150,19 @@ export default function AdvisingStudentsPage() {
                 .join(', ')
             : 'None',
       },
-      {
-        accessorKey: 'accountStatus',
-        header: 'Account',
-        cell: ({ getValue }) => <StatusBadge status={getValue()} />,
-      },
-      {
-        accessorKey: 'updatedAt',
-        header: 'Last update',
-        cell: ({ getValue }) => <span className="whitespace-nowrap">{formatDate(getValue())}</span>,
-      },
+      // Hidden: the Inactive tag shows it, and the Account filter still uses it.
+      { accessorKey: 'accountStatus', header: 'Account' },
     ],
     [],
   )
 
+  // Advisor, workflow status and pending requests stay visible; the rest sit behind
+  // More filters.
   const filters = [
     {
       column: 'assignedAdvisor',
       label: 'Advisor',
       options: advisorOptions,
-    },
-    {
-      column: 'major',
-      label: 'Major',
-      options: Object.values(MAJORS).map((value) => ({ value, label: MAJOR_LABELS[value] })),
-    },
-    { column: 'currentSemester', label: 'Semester', options: SEMESTER_OPTIONS },
-    {
-      column: 'academicStanding',
-      label: 'Academic standing',
-      options: Object.values(ACADEMIC_STANDING).map((value) => ({
-        value,
-        label: ACADEMIC_STANDING_LABELS[value],
-      })),
-    },
-    {
-      column: 'advisingReasons',
-      label: 'Advising reason',
-      options: Object.values(ADVISING_REASONS).map((value) => ({
-        value,
-        label: ADVISING_REASON_LABELS[value],
-      })),
     },
     {
       column: 'status',
@@ -209,8 +178,34 @@ export default function AdvisingStudentsPage() {
       options: Object.entries(PENDING_REQUEST_LABELS).map(([value, label]) => ({ value, label })),
     },
     {
+      column: 'major',
+      label: 'Major',
+      more: true,
+      options: Object.values(MAJORS).map((value) => ({ value, label: MAJOR_LABELS[value] })),
+    },
+    { column: 'currentSemester', label: 'Semester', options: SEMESTER_OPTIONS, more: true },
+    {
+      column: 'academicStanding',
+      label: 'Academic standing',
+      more: true,
+      options: Object.values(ACADEMIC_STANDING).map((value) => ({
+        value,
+        label: ACADEMIC_STANDING_LABELS[value],
+      })),
+    },
+    {
+      column: 'advisingReasons',
+      label: 'Advising reason',
+      more: true,
+      options: Object.values(ADVISING_REASONS).map((value) => ({
+        value,
+        label: ADVISING_REASON_LABELS[value],
+      })),
+    },
+    {
       column: 'accountStatus',
       label: 'Account status',
+      more: true,
       options: Object.values(ACCOUNT_STATUS).map((value) => ({
         value,
         label: ACCOUNT_STATUS_LABELS[value],
@@ -250,7 +245,7 @@ export default function AdvisingStudentsPage() {
             ? filters.filter((filter) => filter.column !== 'assignedAdvisor')
             : filters
         }
-        hiddenColumns={['studentId']}
+        hiddenColumns={['studentId', 'accountStatus', 'academicStanding']}
         searchPlaceholder="Search by ID, name or email"
         onRowClick={(student) => navigate(`/students/${student._id}`)}
         initialSorting={[{ id: 'fullName', desc: false }]}
