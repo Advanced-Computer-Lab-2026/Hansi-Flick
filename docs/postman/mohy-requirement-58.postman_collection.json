@@ -1,8 +1,8 @@
 {
   "info": {
-    "name": "Mohy \u2014 Requirement 58 scheduling preferences",
+    "name": "Mohy — Requirement 58 scheduling preferences",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Read-only checks with development login changes; run in order with cookies enabled. Set populatedStudentId to Yasmin Tarek (58-11562), emptyStudentId to Karim Mostafa (58-13390), and normalStudentId to any normal student, using Mongo _ids. Expected values match Mohys seed module; adjust to your actual submitted data. No database reset or submission is performed. The endpoint reads the latest current-term document saved by requirement 57."
+    "description": "Read-only checks with development login changes; run in order with cookies enabled. The setup requests fill populatedStudentId (Yasmin Tarek, 58-11562), emptyStudentId (Karim Mostafa, 58-13390) and normalStudentId (any normal student) from the seed; values you set yourself are kept. Expected values match Mohys seed module; adjust to your actual submitted data. No database reset or submission is performed. The endpoint reads the latest current-term document saved by requirement 57."
   },
   "variable": [
     {
@@ -31,6 +31,51 @@
     }
   ],
   "item": [
+    {
+      "name": "Setup: log in as coordinator (development only)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/coordinator"
+      }
+    },
+    {
+      "name": "Setup: look up seeded student IDs",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "  const students = pm.response.json().data;",
+              "  if (!pm.collectionVariables.get(\"populatedStudentId\")) {",
+              "    const student = students.find((s) => s.studentId === \"58-11562\");",
+              "    pm.test(\"Seeded student for populatedStudentId exists\", () => pm.expect(student, \"58-11562\").to.be.an(\"object\"));",
+              "    if (student) pm.collectionVariables.set(\"populatedStudentId\", student._id);",
+              "  }",
+              "  if (!pm.collectionVariables.get(\"emptyStudentId\")) {",
+              "    const student = students.find((s) => s.studentId === \"58-13390\");",
+              "    pm.test(\"Seeded student for emptyStudentId exists\", () => pm.expect(student, \"58-13390\").to.be.an(\"object\"));",
+              "    if (student) pm.collectionVariables.set(\"emptyStudentId\", student._id);",
+              "  }",
+              "  if (!pm.collectionVariables.get(\"normalStudentId\")) {",
+              "    const student = students.find((s) => s.role === \"normalStudent\");",
+              "    pm.test(\"Seeded student for normalStudentId exists\", () => pm.expect(student, \"normal\").to.be.an(\"object\"));",
+              "    if (student) pm.collectionVariables.set(\"normalStudentId\", student._id);",
+              "  }",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
     {
       "name": "Log in as advisor (development only)",
       "request": {

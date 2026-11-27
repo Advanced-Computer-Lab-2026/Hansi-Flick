@@ -3,7 +3,7 @@ import { toast } from 'sonner'
 import EmptyState from '@/components/EmptyState'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { DAY_LABELS, PREFERENCE_CATEGORY_LABELS, SEASON_LABELS } from '@/constants'
+import { DAY_LABELS, PREFERENCE_CATEGORY_LABELS, SEASON_LABELS, formatTimeRange } from '@/constants'
 import api, { getErrorMessage } from '@/lib/api'
 
 const formatDays = (days) =>
@@ -16,9 +16,7 @@ function TimeRanges({ ranges }) {
       {ranges.map(({ day, startTime, endTime }, index) => (
         <li key={index}>
           {day ? (DAY_LABELS[day] ?? day) : 'Any day'} ·{' '}
-          <span className="font-mono">
-            {startTime}–{endTime}
-          </span>
+          <span className="font-mono">{formatTimeRange(startTime, endTime)}</span>
         </li>
       ))}
     </ul>

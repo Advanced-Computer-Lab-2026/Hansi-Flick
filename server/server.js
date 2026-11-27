@@ -1,6 +1,7 @@
 import env from './config/env.js'
 import { connectDB } from './config/db.js'
 import app from './app.js'
+import { startNotificationReminderScheduler } from './services/notification-reminders.service.js'
 
 try {
   await connectDB()
@@ -9,6 +10,8 @@ try {
   console.error('Check MONGO_URI and MONGO_DB in .env, and that your IP is allowed in Atlas.')
   process.exit(1)
 }
+
+startNotificationReminderScheduler()
 
 app.listen(env.port, (error) => {
   if (error) {

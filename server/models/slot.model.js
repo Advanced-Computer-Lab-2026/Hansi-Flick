@@ -8,6 +8,7 @@ import {
   SLOT_TYPES,
   TIME_SLOTS,
   meetingsClash,
+  formatTime,
 } from '../constants/index.js'
 import { schemaOptions } from './schemas/schema-options.js'
 
@@ -91,7 +92,7 @@ slotSchema.virtual('remainingCapacity').get(function () {
   return this.maxCapacity - this.assignedCount
 })
 
-const describe = (meeting) => `${DAY_LABELS[meeting.day]} ${meeting.startTime}`
+const describe = (meeting) => `${DAY_LABELS[meeting.day]} ${formatTime(meeting.startTime)}`
 
 slotSchema.pre('validate', async function () {
   const meetings = this.meetings ?? []

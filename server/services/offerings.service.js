@@ -18,8 +18,11 @@ import {
   TIME_SLOTS,
   MEETING_WEEKS,
   meetingsClash,
+  DAY_LABELS,
+  formatTime,
 } from '../constants/index.js'
 import AppError from '../utils/app-error.js'
+import { copiedGroup, copiedOffering, offeringConflicts } from './offerings-duplication.js'
 
 export const HOURS_FIELD = {
   [SLOT_TYPES.LECTURE]: 'lectureHours',
@@ -224,6 +227,7 @@ export async function getOffering(offeringId) {
   )
   return {
     ...offering,
+    conflicts: await conflictsForOffering(offering, null),
     groups: groups.map((g) => ({
       ...groupJson(g),
       identityLocked: g.assignedCount > 0 || usedIds.has(String(g._id)),
@@ -271,6 +275,81 @@ async function lockTerm(termId, session) {
   await term.save({ session })
   return term
 }
+async function termConflicts(termId, session, publishingId = null) {
+  const offerings = await CourseOffering.find({ term: termId })
+    .session(session)
+    .populate('course', 'code name')
+    .populate('term', 'academicYear season')
+    .lean()
+  const groups = await Slot.find({ term: termId }).session(session).lean()
+  return offeringConflicts(offerings, groups, publishingId)
+}
+async function conflictsForOffering(offering, session, publishingId = null) {
+  return (await termConflicts(offering.term?._id ?? offering.term, session, publishingId)).filter(
+    (conflict) => conflict.offeringIds.includes(String(offering._id)),
+  )
+}
+
+export async function duplicateOfferings(body) {
+  objectFields(body, ['sourceTerm', 'targetTerm'])
+  id(body.sourceTerm, 'sourceTerm')
+  id(body.targetTerm, 'targetTerm')
+  if (sameId(body.sourceTerm, body.targetTerm))
+    fieldError('targetTerm', 'Choose a different target term')
+  return transaction(async (session) => {
+    // Lock in a stable order; source group edits and concurrent target creation
+    // use these same term locks. A retry rebuilds all results from fresh data.
+    const terms = new Map()
+    for (const termId of [body.sourceTerm, body.targetTerm].sort())
+      terms.set(termId, await lockTerm(termId, session))
+    const source = terms.get(body.sourceTerm)
+    const target = terms.get(body.targetTerm)
+    if (source.termStart >= target.termStart)
+      fieldError('sourceTerm', 'The source term must start before the target term')
+    // Cross-season copying is permitted pending the team's clarification of req 24.
+    const sources = await CourseOffering.find({ term: source._id }).session(session).lean()
+    const existing = await CourseOffering.find({ term: target._id }).session(session).lean()
+    const taken = new Map(existing.map((offering) => [String(offering.course), offering]))
+    const copied = []
+    const skipped = []
+    for (const original of sources) {
+      const present = taken.get(String(original.course))
+      if (present) {
+        skipped.push({
+          sourceOfferingId: original._id,
+          offeringId: present._id,
+          course: original.course,
+          reason: 'Course already offered in the target term',
+        })
+        continue
+      }
+      await findCourse(original.course, session)
+      const groups = await Slot.find({ offering: original._id }).session(session).lean()
+      if (groups.some((group) => !group.meetings?.length))
+        throw new AppError(
+          409,
+          `Source offering ${original._id} has legacy groups; complete or migrate their meetings before duplication`,
+        )
+      const offering = new CourseOffering(copiedOffering(original, target._id))
+      await offering.save({ session })
+      for (const group of [...groups].sort(
+        (a, b) =>
+          Number(b.slotType === SLOT_TYPES.LECTURE) - Number(a.slotType === SLOT_TYPES.LECTURE),
+      ))
+        await new Slot(copiedGroup(group, offering._id, target._id)).save({ session })
+      copied.push({
+        sourceOfferingId: original._id,
+        offeringId: offering._id,
+        course: original.course,
+      })
+    }
+    const copiedIds = new Set(copied.map((item) => String(item.offeringId)))
+    const conflicts = (await termConflicts(target._id, session)).filter((conflict) =>
+      conflict.offeringIds.some((offeringId) => copiedIds.has(offeringId)),
+    )
+    return { sourceTerm: source._id, targetTerm: target._id, copied, skipped, conflicts }
+  })
+}
 async function checkRooms(termId, candidates, exceptIds, session) {
   const existing = await Slot.find({ term: termId, _id: { $nin: exceptIds } })
     .session(session)
@@ -287,7 +366,7 @@ async function checkRooms(termId, candidates, exceptIds, session) {
       if (clash)
         throw new AppError(
           409,
-          `Room ${meeting.room} is already booked on ${meeting.day} at ${meeting.startTime} by ${clash.group}`,
+          `Room ${meeting.room} is already booked on ${DAY_LABELS[meeting.day] ?? meeting.day} at ${formatTime(meeting.startTime)} by ${clash.group}`,
         )
       booked.push({ ...meeting, group: `${group.slotType} group ${group.groupNumber}` })
     }
@@ -378,6 +457,7 @@ export async function updateOffering(offeringId, body) {
     throw new AppError(400, 'Send instructors or eligible groups to update')
   await transaction(async (session) => {
     const offering = await findOffering(offeringId, session)
+    await lockTerm(offering.term, session)
     if (body.instructors !== undefined) offering.instructors = instructorValues(body.instructors)
     if (body.eligibleGroups !== undefined) {
       const course = await findCourse(offering.course, session)
@@ -553,12 +633,8 @@ export async function setPublication(offeringId, body) {
       }
       validateGroupSet(groups, course)
       if (!groups.length) throw new AppError(400, 'Add groups before publishing')
-      await checkRooms(
-        offering.term,
-        groups,
-        groups.map((g) => g._id),
-        session,
-      )
+      const conflicts = await conflictsForOffering(offering, session, offering._id)
+      if (conflicts.length) throw new AppError(409, conflicts[0].message, conflicts)
       offering.publishedAt ??= new Date()
     }
     offering.publicationStatus = body.publicationStatus

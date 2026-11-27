@@ -13,10 +13,11 @@ import {
 import { ROLE_LABELS, ROLES } from '@/constants'
 import { useAuth } from '@/context/auth-context'
 import { getErrorMessage } from '@/lib/api'
+import { DEV_TOOLS } from './dev-tools'
 import { HOME_BY_ROLE } from '@/router/pages'
 
 // Development only: log in as the first seeded user of any role, no password.
-// Hidden in production builds (import.meta.env.DEV is false there).
+// Shown only when DEV_TOOLS is on (see dev-tools.js).
 
 function useSwitchRole() {
   const { loginAs } = useAuth()
@@ -36,7 +37,7 @@ function useSwitchRole() {
 export function DevRoleMenu() {
   const switchRole = useSwitchRole()
   const navigate = useNavigate()
-  if (!import.meta.env.DEV) return null
+  if (!DEV_TOOLS) return null
 
   return (
     <DropdownMenu>
@@ -66,7 +67,7 @@ export function DevRoleMenu() {
 // Under the login form.
 export function DevLoginPanel() {
   const switchRole = useSwitchRole()
-  if (!import.meta.env.DEV) return null
+  if (!DEV_TOOLS) return null
 
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-dashed p-4">

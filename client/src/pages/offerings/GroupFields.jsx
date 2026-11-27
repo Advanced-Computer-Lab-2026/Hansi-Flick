@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { useWatch } from 'react-hook-form'
+import ConfirmDialog from '@/components/ConfirmDialog'
 import FormField from '@/components/form/FormField'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -19,6 +21,7 @@ import {
   SLOT_TYPES,
   SLOT_TYPE_LABELS,
   TIME_SLOTS,
+  formatTimeRange,
 } from '@/constants'
 import { blankGroup, blankMeeting, groupTypes } from './offering-helpers'
 
@@ -52,6 +55,8 @@ export function SelectField({ form, name, label, options, disabled = false, onVa
 
 export function InstructorFields({ form }) {
   const names = useWatch({ control: form.control, name: 'instructors' }) ?? ['']
+  // Index of the instructor waiting for "Remove" to be confirmed.
+  const [removing, setRemoving] = useState(null)
   return (
     <fieldset className="flex flex-col gap-3">
       <legend className="mb-2 font-display text-lg font-semibold">Instructors</legend>
@@ -68,13 +73,7 @@ export function InstructorFields({ form }) {
               variant="ghost"
               className="mt-6"
               aria-label={`Remove instructor ${index + 1}`}
-              onClick={() =>
-                form.setValue(
-                  'instructors',
-                  names.filter((_, i) => i !== index),
-                  { shouldDirty: true },
-                )
-              }
+              onClick={() => setRemoving(index)}
             >
               Remove
             </Button>
@@ -89,6 +88,23 @@ export function InstructorFields({ form }) {
       >
         Add instructor
       </Button>
+      <ConfirmDialog
+        open={removing !== null}
+        onOpenChange={(open) => {
+          if (!open) setRemoving(null)
+        }}
+        title={`Remove instructor ${(removing ?? 0) + 1}?`}
+        description={`${names[removing]?.trim() || 'This instructor'} is removed from this offering when you save.`}
+        confirmLabel="Remove"
+        destructive
+        onConfirm={() =>
+          form.setValue(
+            'instructors',
+            names.filter((_, i) => i !== removing),
+            { shouldDirty: true },
+          )
+        }
+      />
     </fieldset>
   )
 }
@@ -115,6 +131,8 @@ export default function GroupFields({
         .map((g) => Number(g.groupNumber)),
     ),
   ].sort((a, b) => a - b)
+  // Index of the meeting waiting for "Remove" to be confirmed.
+  const [removingMeeting, setRemovingMeeting] = useState(null)
   const resetMeetings = (nextType) =>
     form.setValue(path('meetings'), blankGroup(course, nextType).meetings, { shouldDirty: true })
   return (
@@ -262,7 +280,7 @@ export default function GroupFields({
               label={`Meeting ${index + 1} time`}
               options={TIME_SLOTS.map((t) => ({
                 value: t.startTime,
-                label: `${t.startTime}–${t.endTime}`,
+                label: formatTimeRange(t.startTime, t.endTime),
               }))}
               onValueChange={(start) =>
                 form.setValue(
@@ -284,13 +302,7 @@ export default function GroupFields({
                 type="button"
                 variant="ghost"
                 className="self-start"
-                onClick={() =>
-                  form.setValue(
-                    path('meetings'),
-                    meetings.filter((_, i) => i !== index),
-                    { shouldDirty: true },
-                  )
-                }
+                onClick={() => setRemovingMeeting(index)}
               >
                 Remove meeting {index + 1}
               </Button>
@@ -308,6 +320,23 @@ export default function GroupFields({
       >
         Add meeting
       </Button>
+      <ConfirmDialog
+        open={removingMeeting !== null}
+        onOpenChange={(open) => {
+          if (!open) setRemovingMeeting(null)
+        }}
+        title={`Remove meeting ${(removingMeeting ?? 0) + 1}?`}
+        description="Its day, time and room are removed from this group when you save."
+        confirmLabel="Remove"
+        destructive
+        onConfirm={() =>
+          form.setValue(
+            path('meetings'),
+            meetings.filter((_, i) => i !== removingMeeting),
+            { shouldDirty: true },
+          )
+        }
+      />
     </div>
   )
 }

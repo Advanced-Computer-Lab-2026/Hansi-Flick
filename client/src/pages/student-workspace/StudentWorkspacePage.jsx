@@ -1,3 +1,4 @@
+import StudentId from '@/components/StudentId'
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -18,6 +19,18 @@ import { useAuth } from '@/context/auth-context'
 import api, { getErrorMessage } from '@/lib/api'
 import StudentScheduleView from '@/pages/schedules/StudentScheduleView'
 import AcademicHistory from './AcademicHistory'
+// Req 59 (Mohy): start
+import AdvisingDetails from './AdvisingDetails'
+// Req 59 (Mohy): end
+// Req 60 (Mohy): start
+import BachelorProject from './BachelorProject'
+// Req 60 (Mohy): end
+// Req 62 (Mohy)
+import DraftSchedule from './DraftSchedule'
+// End Req 62 (Mohy)
+// Req 64 (Mohy)
+import MandatoryRemovalRequests from './MandatoryRemovalRequests'
+// End Req 64 (Mohy)
 import SchedulingPreferences from './SchedulingPreferences'
 import StudentDetailsCard from './StudentDetailsCard'
 import Transcript from './Transcript'
@@ -81,6 +94,21 @@ function StudentWorkspace({ id, role }) {
   const [reload, setReload] = useState(0)
   const canViewAdvisingTabs =
     [ROLES.ADVISOR, ROLES.COORDINATOR].includes(role) && student?.role === ROLES.ADVISING_STUDENT
+  // The Coordinator can also open a normal student's transcript (product manager's request).
+  const canViewTranscript =
+    canViewAdvisingTabs || (role === ROLES.COORDINATOR && student?.role === ROLES.NORMAL_STUDENT)
+  // Req 59 (Mohy): start
+  // Separate from canViewAdvisingTabs: Administrators get this tab and no other advising tab.
+  const canViewAdvisingDetails = allowed && student?.role === ROLES.ADVISING_STUDENT
+  // Req 59 (Mohy): end
+  // Req 62 (Mohy): only Advisor and Coordinator, even if canViewAdvisingTabs widens later,
+  // so the Administrator never opens a tab whose GET returns 403.
+  const canViewDraftSchedule =
+    canViewAdvisingTabs && [ROLES.ADVISOR, ROLES.COORDINATOR].includes(role)
+  // Bumped after a draft is created so the details card refetches its workflow status.
+  const [summaryVersion, setSummaryVersion] = useState(0)
+  const refreshSummary = () => setSummaryVersion((value) => value + 1)
+  // End Req 62 (Mohy)
 
   useEffect(() => {
     if (!allowed) return
@@ -113,7 +141,7 @@ function StudentWorkspace({ id, role }) {
             ? [{ label: 'Advising students', to: '/advising-students' }]
             : [{ label: 'Students', to: '/students' }]
         }
-        meta={student && <span className="font-mono">{student.studentId}</span>}
+        meta={student && <StudentId studentId={student.studentId} />}
       />
       {!allowed ? (
         <EmptyState
@@ -141,25 +169,52 @@ function StudentWorkspace({ id, role }) {
         />
       ) : (
         <>
-          <StudentDetailsCard studentId={id} />
+          {/* Req 62 (Mohy): remount to refetch the workflow after a create */}
+          <StudentDetailsCard key={summaryVersion} studentId={id} />
+          {/* End Req 62 (Mohy) */}
           <Tabs defaultValue="schedule">
             <TabsList
               aria-label="Student workspace"
               className="h-auto max-w-full flex-wrap justify-start gap-y-3"
             >
               <TabsTrigger value="schedule">Schedule</TabsTrigger>
+              {/* Req 59 (Mohy): start */}
+              {canViewAdvisingDetails && (
+                <TabsTrigger value="advising-details">Advising details</TabsTrigger>
+              )}
+              {/* Req 59 (Mohy): end */}
               {canViewAdvisingTabs && (
                 <>
                   <TabsTrigger value="history">Academic history</TabsTrigger>
                   <TabsTrigger value="preferences">Preferences</TabsTrigger>
                   <TabsTrigger value="mandatory-courses">Mandatory-course candidates</TabsTrigger>
-                  <TabsTrigger value="transcript">Transcript</TabsTrigger>
+                  {/* Req 60 (Mohy): start */}
+                  <TabsTrigger value="bachelor-project">Bachelor project</TabsTrigger>
+                  {/* Req 60 (Mohy): end */}
+                  {/* Req 64 (Mohy): only Advisors request removals */}
+                  {role === ROLES.ADVISOR && (
+                    <TabsTrigger value="removal-requests">Removal requests</TabsTrigger>
+                  )}
+                  {/* End Req 64 (Mohy) */}
                 </>
               )}
+              {canViewTranscript && <TabsTrigger value="transcript">Transcript</TabsTrigger>}
+              {/* Req 62 (Mohy) */}
+              {canViewDraftSchedule && (
+                <TabsTrigger value="draft-schedule">Draft schedule</TabsTrigger>
+              )}
+              {/* End Req 62 (Mohy) */}
             </TabsList>
             <TabsContent value="schedule" className="pt-5">
               <StudentScheduleView studentId={id} />
             </TabsContent>
+            {/* Req 59 (Mohy): start */}
+            {canViewAdvisingDetails && (
+              <TabsContent value="advising-details" className="pt-5">
+                <AdvisingDetails studentId={id} />
+              </TabsContent>
+            )}
+            {/* Req 59 (Mohy): end */}
             {canViewAdvisingTabs && (
               <>
                 <TabsContent value="history" className="pt-5">
@@ -171,11 +226,32 @@ function StudentWorkspace({ id, role }) {
                 <TabsContent value="mandatory-courses" className="pt-5">
                   <MandatoryCourses id={id} />
                 </TabsContent>
-                <TabsContent value="transcript" className="pt-5">
-                  <Transcript studentId={id} />
+                {/* Req 60 (Mohy): start */}
+                <TabsContent value="bachelor-project" className="pt-5">
+                  <BachelorProject studentId={id} />
                 </TabsContent>
+                {/* Req 60 (Mohy): end */}
+                {/* Req 64 (Mohy) */}
+                {role === ROLES.ADVISOR && (
+                  <TabsContent value="removal-requests" className="pt-5">
+                    <MandatoryRemovalRequests studentId={id} />
+                  </TabsContent>
+                )}
+                {/* End Req 64 (Mohy) */}
               </>
             )}
+            {canViewTranscript && (
+              <TabsContent value="transcript" className="pt-5">
+                <Transcript studentId={id} />
+              </TabsContent>
+            )}
+            {/* Req 62 (Mohy) */}
+            {canViewDraftSchedule && (
+              <TabsContent value="draft-schedule" className="pt-5">
+                <DraftSchedule studentId={id} onCreated={refreshSummary} />
+              </TabsContent>
+            )}
+            {/* End Req 62 (Mohy) */}
           </Tabs>
         </>
       )}
@@ -223,17 +299,14 @@ function MandatoryCourses({ id }) {
         <p className="text-sm text-muted-foreground">
           Failed and unattended courses are mandatory unless an approved removal applies. Courses
           with a passing academic record are excluded.
+          {/* Req 69 (Mohy) */} Courses with an approved removal for the current term are excluded
+          too.{/* End Req 69 (Mohy) */}
         </p>
         <Button variant="outline" disabled={loading} onClick={refresh}>
           Refresh
         </Button>
       </div>
-      {result && !result.approvedRemovalsChecked && (
-        <p className="rounded-lg bg-warning p-3 text-sm text-warning-foreground">
-          Approved removals have not been checked. Verify any approved removals before using these
-          candidates to prepare a schedule.
-        </p>
-      )}
+      {/* Req 69 (Mohy): the server now excludes approved removals, so no warning. */}
       {error ? (
         <div role="alert">
           <EmptyState

@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { DAYS, PREFERENCE_CATEGORIES, ROLES } from '../constants/index.js'
+import { DAY_LABELS, DAYS, PREFERENCE_CATEGORIES, ROLES } from '../constants/index.js'
 import authenticate from '../middleware/authenticate.js'
 import requireRole from '../middleware/require-role.js'
 import { Preference, Term, User, Wallet, WalletTransaction } from '../models/index.js'
@@ -29,7 +29,6 @@ function currentTermOrFail() {
     return term
   })
 }
-
 function normalizePreferencePayload(body = {}) {
   const arrayFields = [
     'preferredDays',
@@ -108,6 +107,22 @@ router.put('/preferences', async (req, res) => {
     (await Preference.findOne({ student: req.user._id, term: term._id })) ??
     new Preference({ student: req.user._id, term: term._id })
   Object.assign(preference, payload)
+  // Req 57: a day can't be both wanted and avoided (avoided and day off agree, so both is fine).
+  const preferred = new Set(preference.preferredDays ?? [])
+  const clash = (days) => (days ?? []).filter((day) => preferred.has(day))
+  const avoided = clash(preference.avoidedDays)
+  const daysOff = clash(preference.desiredDaysOff)
+  if (avoided.length || daysOff.length) {
+    const names = (days) => days.map((day) => DAY_LABELS[day] ?? day).join(', ')
+    throw new AppError(400, 'A preferred day cannot also be avoided or a day off', [
+      ...(avoided.length
+        ? [{ field: 'avoidedDays', message: `${names(avoided)} is also a preferred day` }]
+        : []),
+      ...(daysOff.length
+        ? [{ field: 'desiredDaysOff', message: `${names(daysOff)} is also a preferred day` }]
+        : []),
+    ])
+  }
   await preference.save()
 
   respond.success(res, {

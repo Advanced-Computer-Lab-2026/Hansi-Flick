@@ -1,0 +1,199 @@
+{
+  "info": {
+    "name": "Mohy · Req 65 · List mandatory-course removal requests",
+    "description": "Run after a fresh `npm run seed`. Read-only, so it can be re-run. No IDs in the URL, so there are no malformed/nonexistent ID cases.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Log in as Coordinator (Tarek Nabil)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"tarek.nabil@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      }
+    },
+    {
+      "name": "List every removal request",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const r = pm.response.json().data.requests;",
+              "pm.test('Newest first', () => { const t = r.map((x) => new Date(x.createdAt).getTime()); pm.expect(t).to.eql([...t].sort((a, b) => b - a)); });",
+              "pm.test('Each row has student name + ID, course, Advisor, status and submission date', () => { pm.expect(r.length).to.be.above(0); r.forEach((x) => { pm.expect(x.student.fullName).to.be.a('string'); pm.expect(x.student.studentId).to.be.a('string'); pm.expect(x.course.code).to.be.a('string'); pm.expect(x.advisor.fullName).to.be.a('string'); pm.expect(['pending', 'approved', 'rejected']).to.include(x.status); pm.expect(x.createdAt).to.be.a('string'); }); });",
+              "const find = (id, code) => r.find((x) => x.student.studentId === id && x.course.code === code);",
+              "pm.test('Seeded pending (Rania), approved and rejected (Omar) requests are listed', () => { pm.expect(find('64-64001', 'MATH 103').status).to.eql('pending'); pm.expect(find('65-65001', 'CSEN 701').status).to.eql('approved'); pm.expect(find('65-65001', 'CSEN 703').status).to.eql('rejected'); pm.expect(find('65-65001', 'CSEN 701').advisor.email).to.eql('omar.khaled@guc.edu.eg'); });",
+              "pm.test('Rejected (Oct 12) comes before approved (Oct 10)', () => pm.expect(r.indexOf(find('65-65001', 'CSEN 703'))).to.be.below(r.indexOf(find('65-65001', 'CSEN 701'))));",
+              "pm.test('No password hashes or student emails', () => { const t = pm.response.text(); pm.expect(t).to.not.include('passwordHash'); pm.expect(t).to.not.include('@student.guc.edu.eg'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Optional list parameters are accepted (reqs 66-67 apply them)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list?search=&status=pending"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A repeated parameter → 400",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list?status=pending&status=approved"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as Advisor (Rania Fathy)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"rania.fathy@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      }
+    },
+    {
+      "name": "Advisor → 403",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as Administrator (Hoda Mansour)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"hoda.mansour@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      }
+    },
+    {
+      "name": "Administrator → 403",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log out",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/auth/logout"
+      }
+    },
+    {
+      "name": "No token → 401",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/mandatory-removal-requests/list"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "seedPassword",
+      "value": "Password123"
+    }
+  ]
+}

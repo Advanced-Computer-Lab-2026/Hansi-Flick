@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ArrowDown, ArrowUp, Loader2, Plus, X } from 'lucide-react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
+import ConfirmDialog from '@/components/ConfirmDialog'
 import EmptyState from '@/components/EmptyState'
 import PageHeader from '@/components/PageHeader'
 import StatusBadge from '@/components/StatusBadge'
@@ -82,6 +83,8 @@ export default function ElectivesPage() {
 function RankElectives({ data, onSaved }) {
   const [ranking, setRanking] = useState(() => data.preference?.choices.map((c) => c._id) ?? [])
   const [saving, setSaving] = useState(false)
+  // The elective waiting for "Remove" to be confirmed.
+  const [removing, setRemoving] = useState(null)
   const byId = new Map(data.electives.map((elective) => [elective._id, elective]))
   const minimum = Math.min(data.needed, data.electives.length)
   const unranked = data.electives.filter((elective) => !ranking.includes(elective._id))
@@ -172,7 +175,7 @@ function RankElectives({ data, onSaved }) {
                   <Button
                     variant="ghost"
                     size="icon"
-                    onClick={() => setRanking(ranking.filter((other) => other !== id))}
+                    onClick={() => setRemoving(elective)}
                     aria-label={`Remove ${elective.course.code}`}
                   >
                     <X aria-hidden="true" />
@@ -230,6 +233,17 @@ function RankElectives({ data, onSaved }) {
           </ul>
         </section>
       )}
+      <ConfirmDialog
+        open={Boolean(removing)}
+        onOpenChange={(open) => {
+          if (!open) setRemoving(null)
+        }}
+        title={`Remove ${removing?.course.code ?? 'this elective'} from your ranking?`}
+        description="It goes back to the list of electives below. Save your ranking to keep the change."
+        confirmLabel="Remove"
+        destructive
+        onConfirm={() => setRanking(ranking.filter((other) => other !== removing._id))}
+      />
     </div>
   )
 }

@@ -12,6 +12,10 @@ import {
   ROLES,
 } from '../constants/index.js'
 import { AcademicRecord, Preference, Term, User } from '../models/index.js'
+// Req 69 (Mohy)
+import { MandatoryRemovalRequest } from '../models/index.js'
+import { REQUEST_DECISION } from '../constants/index.js'
+// End Req 69 (Mohy)
 import { getMandatoryCourseCandidates } from '../services/student-workspace.service.js'
 
 // No database connection, seed, or credentials are used. HTTP tests use the real
@@ -178,6 +182,17 @@ before(async () => {
       if (!requestedId || String(requestedId) === String(term._id)) return term
       return String(requestedId) === String(previousTerm._id) ? previousTerm : null
     }
+    // Req 69 (Mohy): an approved removal of DMET 601 for the current term.
+    if (this.model === MandatoryRemovalRequest && this.op === 'find') {
+      const filter = this.getFilter()
+      assert.deepEqual(Object.keys(filter).sort(), ['status', 'student', 'term'])
+      assert.equal(filter.status, REQUEST_DECISION.APPROVED)
+      return String(filter.student) === String(studentId) &&
+        String(filter.term) === String(term._id)
+        ? [{ _id: id(), course: unattendedCourse._id }]
+        : []
+    }
+    // End Req 69 (Mohy)
     if (this.model === Preference && this.op === 'findOne') {
       assert.deepEqual(Object.keys(this.getFilter()).sort(), ['student', 'term'])
       const filter = this.getFilter()
@@ -256,11 +271,13 @@ for (const role of [ROLES.ADVISOR, ROLES.COORDINATOR]) {
     const { status, body } = await request(studentId, staff[role])
     assert.equal(status, 200)
     assert.equal(body.success, true)
-    assert.equal(body.data.approvedRemovalsChecked, false)
+    // Req 69 (Mohy): DMET 601 has an approved removal for the current term.
+    assert.equal(body.data.approvedRemovalsChecked, true)
     assert.deepEqual(
       body.data.candidates.map((c) => c.course.code),
-      ['CSEN 601', 'DMET 601'],
+      ['CSEN 601'],
     )
+    // End Req 69 (Mohy)
     assert.equal(body.data.student.studentId, '64-12345')
     assert.equal(body.data.student.assignedAdvisor, undefined)
   })
@@ -295,6 +312,22 @@ test('unknown and non-advising targets return 404', async () => {
   assert.equal((await request(missingId)).status, 404)
   assert.equal((await request(normalId)).status, 404)
 })
+
+// Req 69 (Mohy)
+test('with no term configured, no removal is applied and every candidate is listed', async () => {
+  termConfigured = false
+  try {
+    const { status, body } = await request(studentId)
+    assert.equal(status, 200)
+    assert.deepEqual(
+      body.data.candidates.map((c) => c.course.code),
+      ['CSEN 601', 'DMET 601'],
+    )
+  } finally {
+    termConfigured = true
+  }
+})
+// End Req 69 (Mohy)
 
 test('an advising student without unresolved records receives an empty list', async () => {
   const { status, body } = await request(emptyStudentId)

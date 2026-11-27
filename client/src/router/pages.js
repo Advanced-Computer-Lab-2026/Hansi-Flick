@@ -3,10 +3,10 @@ import {
   BookOpen,
   CalendarDays,
   CalendarRange,
+  CalendarSync,
   ClipboardList,
   GraduationCap,
   History,
-  LayoutDashboard,
   Layers,
   ListChecks,
   ListOrdered,
@@ -20,14 +20,22 @@ import {
   Wallet,
 } from 'lucide-react'
 import { ELECTIVE_SEMESTERS, ROLES } from '@/constants'
+import GraduationPlansPage from '@/pages/graduation-plans/GraduationPlansPage'
+import MandatoryRemovalRequestsPage from '@/pages/mandatory-removal/MandatoryRemovalRequestsPage'
+import ExitExamsPage from '@/pages/exit-exams/ExitExamsPage'
 import AdvisorsPage from '@/pages/advisors/AdvisorsPage'
 import CataloguePage from '@/pages/catalogue/CataloguePage'
 import ElectivesPage from '@/pages/electives/ElectivesPage'
 import NotificationsPage from '@/pages/notifications/NotificationsPage'
 import OfferingDetailsPage from '@/pages/offerings/OfferingDetailsPage'
 import OfferingsPage from '@/pages/offerings/OfferingsPage'
+import PaymentsPage from '@/pages/extra-hours-payments/PaymentsPage'
+import ExtraHoursRequestsPage from '@/pages/extra-hours/ExtraHoursRequestsPage'
 import ProfilePage from '@/pages/profile/ProfilePage'
+import ScheduleBuilderPage from '@/pages/schedule-builder/ScheduleBuilderPage'
+import ScheduleBuilderStudentsPage from '@/pages/schedule-builder/ScheduleBuilderStudentsPage'
 import MySchedulePage from '@/pages/schedules/MySchedulePage'
+import MySlotChangeRequestsPage from '@/pages/my-slot-change-requests/MySlotChangeRequestsPage'
 import ScheduleSwapPage from '@/pages/schedules/ScheduleSwapPage'
 import PreferencesPage from '@/pages/student-self/PreferencesPage'
 import WalletPage from '@/pages/student-self/WalletPage'
@@ -35,7 +43,15 @@ import AcademicRecordPage from '@/pages/student-workspace/AcademicRecordPage'
 import StudentWorkspacePage from '@/pages/student-workspace/StudentWorkspacePage'
 import AdvisingStudentsPage from '@/pages/students/AdvisingStudentsPage'
 import StudentsPage from '@/pages/students/StudentsPage'
+import SlotChangeRequestsPage from '@/pages/slot-change-requests/SlotChangeRequestsPage'
+import PendingWorkPage from '@/pages/pending-work/PendingWorkPage'
+import ActivityHistoryPage from '@/pages/activity-history/ActivityHistoryPage'
 import ScheduleTemplatesPage from '@/pages/templates/ScheduleTemplatesPage'
+import FinancialRecordsPage from '@/pages/financials/FinancialRecordsPage'
+import FinancialRecordDetailsPage from '@/pages/financials/FinancialRecordDetailsPage'
+import SlotChangeReviewPage from '@/pages/slot-change-review/SlotChangeReviewPage'
+import SlotAssignmentPage from '@/pages/slot-assignment/SlotAssignmentPage'
+import CalendarSyncPage from '@/pages/calendar-sync/CalendarSyncPage'
 import TermsPage from '@/pages/terms/TermsPage'
 
 const { NORMAL_STUDENT, ADVISING_STUDENT, ADVISOR, COORDINATOR, ADMINISTRATOR } = ROLES
@@ -46,6 +62,8 @@ const STAFF = [COORDINATOR, ADMINISTRATOR]
 // all built from this list, so a page is added in one place.
 //   nav: false    -> routed but not in the sidebar (detail pages)
 //   sprint: 2     -> in the sidebar config but hidden, no route yet
+//   activeOn: [...] -> other pages that highlight this sidebar entry instead of the
+//                      one their address starts with (e.g. a student's builder)
 export const PAGES = [
   // Students
   {
@@ -56,11 +74,25 @@ export const PAGES = [
     element: MySchedulePage,
   },
   {
+    path: '/calendar-sync',
+    title: 'Calendar sync',
+    icon: CalendarSync,
+    roles: [NORMAL_STUDENT, ADVISING_STUDENT],
+    element: CalendarSyncPage,
+  },
+  {
     path: '/schedule-swap',
     title: 'Schedule swap',
     icon: Repeat,
     roles: [NORMAL_STUDENT],
     element: ScheduleSwapPage,
+  },
+  {
+    path: '/my-slot-change-requests',
+    title: 'My slot-change requests',
+    icon: Repeat,
+    roles: [ADVISING_STUDENT],
+    element: MySlotChangeRequestsPage,
   },
   {
     path: '/electives',
@@ -92,23 +124,22 @@ export const PAGES = [
     roles: [ADVISING_STUDENT],
     element: WalletPage,
   },
-  { path: '/payments', title: 'Payments', icon: Receipt, roles: [ADVISING_STUDENT], sprint: 2 },
+  {
+    path: '/payments',
+    title: 'Payments',
+    icon: Receipt,
+    roles: [ADVISING_STUDENT],
+    element: PaymentsPage,
+  },
   {
     path: '/graduation-plan',
     title: 'Graduation plan',
     icon: GraduationCap,
     roles: [ADVISING_STUDENT],
-    sprint: 2,
+    element: GraduationPlansPage,
   },
 
   // Staff
-  {
-    path: '/dashboard',
-    title: 'Dashboard',
-    icon: LayoutDashboard,
-    roles: [COORDINATOR],
-    sprint: 2,
-  },
   {
     path: '/advising-students',
     title: 'Advising students',
@@ -118,11 +149,33 @@ export const PAGES = [
   },
   { path: '/students', title: 'Students', icon: Users, roles: STAFF, element: StudentsPage },
   {
+    path: '/schedule-builder',
+    title: 'Schedule builder',
+    icon: CalendarDays,
+    roles: [ADVISOR, COORDINATOR],
+    activeOn: ['/students/:id/schedule-builder', '/students/:id/slot-assignment'],
+    element: ScheduleBuilderStudentsPage,
+  },
+  {
+    path: '/students/:id/schedule-builder',
+    title: 'Schedule builder',
+    roles: [ADVISOR, COORDINATOR],
+    nav: false,
+    element: ScheduleBuilderPage,
+  },
+  {
     path: '/students/:id',
     title: 'Student Workspace',
     roles: [ADVISOR, ...STAFF],
     nav: false,
     element: StudentWorkspacePage,
+  },
+  {
+    path: '/students/:id/slot-assignment',
+    title: 'Slot assignment',
+    roles: [ADVISOR, COORDINATOR],
+    nav: false,
+    element: SlotAssignmentPage,
   },
   {
     path: '/advisors',
@@ -142,23 +195,43 @@ export const PAGES = [
     path: '/slot-change-requests',
     title: 'Slot-change requests',
     icon: Repeat,
-    roles: [ADVISOR],
-    sprint: 2,
+    roles: [ADVISOR, COORDINATOR],
+    element: SlotChangeRequestsPage,
   },
-  { path: '/requests', title: 'Requests', icon: ListChecks, roles: [COORDINATOR], sprint: 2 },
+  {
+    path: '/slot-change-requests/:id',
+    title: 'Slot-change request',
+    roles: [ADVISOR, COORDINATOR],
+    nav: false,
+    element: SlotChangeReviewPage,
+  },
+  {
+    path: '/requests',
+    title: 'Requests',
+    icon: ListChecks,
+    roles: [COORDINATOR],
+    element: PendingWorkPage,
+  },
+  {
+    path: '/mandatory-removal-requests',
+    title: 'Mandatory-course removals',
+    icon: ClipboardList,
+    roles: [COORDINATOR],
+    element: MandatoryRemovalRequestsPage,
+  },
   {
     path: '/graduation-plans',
     title: 'Graduation plans',
     icon: GraduationCap,
-    roles: [ADVISOR],
-    sprint: 2,
+    roles: [ADVISOR, COORDINATOR],
+    element: GraduationPlansPage,
   },
   {
     path: '/extra-hours-requests',
     title: 'Extra-hours requests',
     icon: ClipboardList,
-    roles: [ADVISOR],
-    sprint: 2,
+    roles: [ADVISOR, COORDINATOR],
+    element: ExtraHoursRequestsPage,
   },
   {
     path: '/terms',
@@ -193,19 +266,62 @@ export const PAGES = [
     title: 'Financial records',
     icon: Receipt,
     roles: STAFF,
-    sprint: 2,
+    element: FinancialRecordsPage,
   },
-  { path: '/activity-history', title: 'Activity history', icon: History, roles: STAFF, sprint: 2 },
+  {
+    path: '/financial-records/:id',
+    title: 'Financial record details',
+    roles: STAFF,
+    nav: false,
+    element: FinancialRecordDetailsPage,
+  },
+  {
+    path: '/activity-history',
+    title: 'Activity history',
+    icon: History,
+    roles: [COORDINATOR, ADMINISTRATOR],
+    element: ActivityHistoryPage,
+  },
 
-  // Everyone
+  {
+    path: '/graduation-plans/:id',
+    title: 'Graduation plan',
+    roles: [ADVISOR, COORDINATOR],
+    nav: false,
+    element: GraduationPlansPage,
+  },
+  {
+    path: '/graduation-plan/:id',
+    title: 'Accepted graduation plan',
+    roles: [ADVISING_STUDENT],
+    nav: false,
+    element: GraduationPlansPage,
+  },
+  {
+    path: '/exit-exams',
+    title: 'Exit-exam requests',
+    icon: GraduationCap,
+    roles: [ADVISOR, COORDINATOR, ADVISING_STUDENT],
+    element: ExitExamsPage,
+  },
+
+  // Everyone. Not in the sidebar: opened from the bell and the account menu.
   {
     path: '/notifications',
     title: 'Notifications',
     icon: Bell,
     roles: ALL_ROLES,
+    nav: false,
     element: NotificationsPage,
   },
-  { path: '/profile', title: 'Profile', icon: UserRound, roles: ALL_ROLES, element: ProfilePage },
+  {
+    path: '/profile',
+    title: 'Profile',
+    icon: UserRound,
+    roles: ALL_ROLES,
+    nav: false,
+    element: ProfilePage,
+  },
 ]
 
 // Built pages only (Sprint 2 entries have no element yet).

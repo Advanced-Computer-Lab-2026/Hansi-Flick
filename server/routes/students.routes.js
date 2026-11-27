@@ -1,9 +1,21 @@
 import { Router } from 'express'
-import { ACCOUNT_STATUS, ROLES, STUDENT_ROLES, STUDENT_TYPES } from '../constants/index.js'
-import { StudentSchedule, User } from '../models/index.js'
+import {
+  ACCOUNT_STATUS,
+  REQUEST_DECISION,
+  ROLES,
+  STUDENT_ROLES,
+  STUDENT_TYPES,
+} from '../constants/index.js'
+import { ExitExamRequest, StudentSchedule, User } from '../models/index.js'
 import authenticate from '../middleware/authenticate.js'
 import requireRole from '../middleware/require-role.js'
-import { getWorkflowStatus } from '../services/workflow.service.js'
+import {
+  PENDING_REQUEST_TYPES,
+  deriveWorkflowStatus,
+  getWorkflowStatus,
+  loadWorkflowActivity,
+  pendingRequestTypes,
+} from '../services/workflow.service.js'
 import AppError from '../utils/app-error.js'
 import respond from '../utils/respond.js'
 
@@ -43,8 +55,7 @@ async function latestSchedulesFor(students) {
   return latest
 }
 
-async function toStudentSummary(student, schedules) {
-  const workflow = await getWorkflowStatus(student, schedules.get(String(student._id)) ?? null)
+function toStudentSummary(student, workflow, pendingTypes) {
   return {
     _id: student._id,
     fullName: student.fullName,
@@ -65,6 +76,7 @@ async function toStudentSummary(student, schedules) {
     status: workflow.status,
     blockingStep: workflow.blockingStep,
     updatedAt: workflow.updatedAt ?? student.updatedAt ?? null,
+    ...(pendingTypes && { pendingRequestTypes: pendingTypes }),
   }
 }
 
@@ -115,9 +127,28 @@ async function findStudents({ role, query = {} } = {}) {
     .sort({ fullName: 1 })
     .lean()
   const schedules = await latestSchedulesFor(students)
-  const summaries = await Promise.all(
-    students.map((student) => toStudentSummary(student, schedules)),
-  )
+  const now = Date.now()
+  const [activity, exitExams] = await Promise.all([
+    loadWorkflowActivity(students, schedules, now),
+    ExitExamRequest.find({
+      student: { $in: students.map((student) => student._id) },
+      status: REQUEST_DECISION.PENDING,
+    })
+      .select('student')
+      .lean(),
+  ])
+  const waitingExitExam = new Set(exitExams.map((request) => String(request.student)))
+  const summaries = students.map((student) => {
+    const key = String(student._id)
+    // Req 52: pending-request types for the Advisor's filter.
+    const pendingTypes = pendingRequestTypes(activity.get(key))
+    if (waitingExitExam.has(key)) pendingTypes.push(PENDING_REQUEST_TYPES.EXIT_EXAM)
+    return toStudentSummary(
+      student,
+      deriveWorkflowStatus(student, schedules.get(key), activity.get(key), now),
+      pendingTypes,
+    )
+  })
   return summaries.filter((student) => matchesFilters(student, query))
 }
 
@@ -128,7 +159,10 @@ async function findStudentById(id) {
     .lean()
   if (!student) throw new AppError(404, 'Student not found')
   const schedules = await latestSchedulesFor([student])
-  return toStudentSummary(student, schedules)
+  return toStudentSummary(
+    student,
+    await getWorkflowStatus(student, schedules.get(String(student._id)) ?? null),
+  )
 }
 
 // Req 50–52: Advisors can view and filter every advising student, not only their

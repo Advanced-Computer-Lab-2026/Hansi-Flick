@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { toast } from 'sonner'
 import { Plus, Pencil, Trash2 } from 'lucide-react'
 import PageHeader from '@/components/PageHeader'
+import OfferingConflicts from './OfferingConflicts'
 import EmptyState from '@/components/EmptyState'
 import DataTable from '@/components/DataTable'
 import StatusBadge from '@/components/StatusBadge'
@@ -18,6 +19,8 @@ import {
   meetingFrequencyLabel,
   PUBLICATION_STATUS,
   SLOT_TYPE_LABELS,
+  formatTime,
+  formatTimeRange,
 } from '@/constants'
 import api, { getErrorMessage } from '@/lib/api'
 import GroupForm from './GroupForm'
@@ -134,16 +137,15 @@ export default function OfferingDetailsPage() {
     {
       id: 'meetings',
       header: 'Meetings · Cairo time',
-      accessorFn: (g) => g.meetings.map((m) => `${DAY_LABELS[m.day]} ${m.startTime}`).join(' '),
+      accessorFn: (g) =>
+        g.meetings.map((m) => `${DAY_LABELS[m.day]} ${formatTime(m.startTime)}`).join(' '),
       cell: ({ row }) => (
         <div className="flex flex-col gap-2">
           {row.original.meetings.map((m, i) => (
             <div key={i}>
               <p className="whitespace-nowrap">
                 {DAY_LABELS[m.day]}{' '}
-                <span className="font-mono text-xs">
-                  {m.startTime}–{m.endTime}
-                </span>
+                <span className="font-mono text-xs">{formatTimeRange(m.startTime, m.endTime)}</span>
               </p>
               <p className="text-xs text-muted-foreground">
                 <span className="font-mono">{m.room}</span> · {meetingFrequencyLabel(m)}
@@ -222,6 +224,16 @@ export default function OfferingDetailsPage() {
         }
         actions={
           <>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setResult(null)
+                setRetry((value) => value + 1)
+                toast('Refreshing offering and conflicts')
+              }}
+            >
+              Refresh
+            </Button>
             <Button variant="outline" onClick={() => setEdit(true)}>
               <Pencil />
               Edit instructors
@@ -236,6 +248,7 @@ export default function OfferingDetailsPage() {
           </>
         }
       />
+      <OfferingConflicts conflicts={offering.conflicts} />
       <Tabs defaultValue="groups">
         <TabsList variant="line">
           <TabsTrigger value="groups">Groups and meetings</TabsTrigger>

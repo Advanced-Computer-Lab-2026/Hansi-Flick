@@ -4,6 +4,7 @@ import {
   COURSE_TYPES,
   DAY_LABELS,
   MAJORS,
+  NOTIFICATION_TYPES,
   PUBLICATION_STATUS,
   ROLES,
   SCHEDULE_STATUS,
@@ -11,6 +12,7 @@ import {
   SLOT_TYPE_LABELS,
   SLOT_TYPES,
   meetingsClash,
+  formatTime,
 } from '../constants/index.js'
 import {
   Course,
@@ -21,6 +23,7 @@ import {
   Term,
   User,
 } from '../models/index.js'
+import { notify } from './notification.service.js'
 import AppError from '../utils/app-error.js'
 
 // Owner: Goda. Standard schedule templates for normal students (reqs 28-30).
@@ -46,7 +49,7 @@ const describeSlot = (code, slot) =>
 
 // "CSEN 704 lab 1 (Tuesday 11:45)": which meeting of a group, for clash messages.
 const describeMeeting = (code, slot, meeting) =>
-  `${describeSlot(code, slot)} (${DAY_LABELS[meeting.day]} ${meeting.startTime})`
+  `${describeSlot(code, slot)} (${DAY_LABELS[meeting.day]} ${formatTime(meeting.startTime)})`
 
 const populateTemplate = (query) =>
   query
@@ -667,6 +670,12 @@ export async function assignStudents(id, { studentIds } = {}, coordinator) {
       }
       student.studyGroup = template.studyGroup
       await student.save({ session })
+      await notify(
+        student,
+        NOTIFICATION_TYPES.SCHEDULE_PROCESSED,
+        'Your schedule has been processed and is ready to view.',
+        { link: '/my-schedule', session },
+      )
     }
   })
 

@@ -4,11 +4,12 @@ import authenticate from '../middleware/authenticate.js'
 import requireRole from '../middleware/require-role.js'
 import * as controller from '../controllers/offerings.controller.js'
 
-// Owner: Layal (reqs 22, 23, 25–27). Mounted at /api/course-offerings.
+// Owner: Layal (reqs 22–27). Mounted at /api/course-offerings.
 const router = Router()
 router.use(authenticate, requireRole(ROLES.ADMINISTRATOR))
 router.get('/', controller.list)
 router.post('/', controller.create)
+router.post('/duplicate', controller.duplicate)
 router.get('/:id', controller.getOne)
 router.patch('/:id', controller.update)
 router.delete('/:id', controller.remove)

@@ -1,0 +1,692 @@
+{
+  "info": {
+    "name": "Galaby - Extra-hours requests",
+    "description": "Tests for Req 83-87 and 96. Run in order right after a fresh `npm run seed` with the development server running: requests 6 onwards submit, approve and withdraw requests, so a second run needs a re-seed.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "requestId",
+      "value": ""
+    },
+    {
+      "key": "normalStudent",
+      "value": ""
+    },
+    {
+      "key": "graduatingStudent",
+      "value": ""
+    },
+    {
+      "key": "probationStudent",
+      "value": ""
+    },
+    {
+      "key": "csen701",
+      "value": ""
+    },
+    {
+      "key": "csen502",
+      "value": ""
+    },
+    {
+      "key": "dmet502",
+      "value": ""
+    },
+    {
+      "key": "approveId",
+      "value": ""
+    },
+    {
+      "key": "withdrawId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Login as advisor",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/advisor"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Advisor login succeeds', () => pm.response.to.have.status(200));",
+              "pm.expect(pm.response.json().data.role).to.eql('advisor');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. List advisor extra-hours requests (Req 83-85)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-requests"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('Request list succeeds', () => pm.response.to.have.status(200));",
+              "pm.expect(body.data).to.be.an('array');",
+              "// Other collections add fixture requests without an eligibility summary; use a submitted one.",
+              "const submitted = body.data.find((request) => request.eligibility) ?? body.data[0];",
+              "if (submitted) pm.collectionVariables.set('requestId', submitted._id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. View request details and eligibility (Req 84)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-requests/{{requestId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('Details succeed', () => pm.response.to.have.status(200));",
+              "pm.expect(body.data.reference).to.match(/^EH-/);",
+              "pm.expect(body.data.eligibility).to.be.an('object');",
+              "pm.expect(body.data.totalAmount).to.be.a('number');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Login as coordinator",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/coordinator"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Coordinator login succeeds', () => pm.response.to.have.status(200));",
+              "pm.expect(pm.response.json().data.role).to.eql('coordinator');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Coordinator filters pending requests (Req 85-87)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-requests?decision=pending"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('Pending queue succeeds', () => pm.response.to.have.status(200));",
+              "pm.expect(body.data).to.be.an('array');",
+              "body.data.forEach((request) => pm.expect(request.decision).to.eql('pending')); "
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as advisor",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/advisor"
+      }
+    },
+    {
+      "name": "Find seeded students and courses (Req 83)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-requests/options"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "  const { students, courses } = pm.response.json().data;",
+              "  const find = (id) => students.find((s) => s.studentId === id);",
+              "  const course = (code) => courses.find((c) => c.code === code);",
+              "  const normal = find(\"59-59011\"), graduating = find(\"79-82001\"), probation = find(\"58-12034\");",
+              "  pm.test(\"Seeded students and courses exist (run after a fresh seed)\", () => {",
+              "    pm.expect(normal && graduating && probation).to.be.ok;",
+              "    pm.expect(course(\"CSEN 701\") && course(\"CSEN 502\") && course(\"DMET 502\")).to.be.ok;",
+              "  });",
+              "  pm.collectionVariables.set(\"normalStudent\", normal._id);",
+              "  pm.collectionVariables.set(\"graduatingStudent\", graduating._id);",
+              "  pm.collectionVariables.set(\"probationStudent\", probation._id);",
+              "  pm.collectionVariables.set(\"csen701\", course(\"CSEN 701\")._id);",
+              "  pm.collectionVariables.set(\"csen502\", course(\"CSEN 502\")._id);",
+              "  pm.collectionVariables.set(\"dmet502\", course(\"DMET 502\")._id);",
+              "  // 59-59011 passed MATH 103 (req 83: a passed course cannot be requested).",
+              "  pm.collectionVariables.set(\"passedCourse\", course(\"MATH 103\")._id);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Probation students cannot receive extra hours",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-requests",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"studentId\":\"{{probationStudent}}\",\"items\":[{\"courseId\":\"{{csen701}}\",\"creditHours\":2}]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "  pm.test(\"Message\", () => pm.expect(pm.response.json().message).to.include(\"probation\"));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Not graduating within a year: at most 3 hours above the allowance",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-requests",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"studentId\":\"{{normalStudent}}\",\"items\":[{\"courseId\":\"{{csen701}}\",\"creditHours\":2},{\"courseId\":\"{{csen502}}\",\"creditHours\":2}]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "  pm.test(\"Message\", () => pm.expect(pm.response.json().message).to.include(\"at most 3 hours\"));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Graduating within a year: never above 34 hours",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-requests",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"studentId\":\"{{graduatingStudent}}\",\"items\":[{\"courseId\":\"{{csen701}}\",\"creditHours\":5},{\"courseId\":\"{{dmet502}}\",\"creditHours\":6}]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "  pm.test(\"Message\", () => pm.expect(pm.response.json().message).to.include(\"cannot exceed 34\"));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A course appears once per request",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-requests",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"studentId\":\"{{normalStudent}}\",\"items\":[{\"courseId\":\"{{csen701}}\",\"creditHours\":1},{\"courseId\":\"{{csen701}}\",\"creditHours\":1}]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "  pm.test(\"Message\", () => pm.expect(pm.response.json().message).to.include(\"only be included once\"));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A course the student already passed is refused",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-requests",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"studentId\":\"{{normalStudent}}\",\"items\":[{\"courseId\":\"{{passedCourse}}\",\"creditHours\":1}]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "  pm.test(\"Message\", () => pm.expect(pm.response.json().message).to.include(\"already passed\"));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "The course list for a student leaves out what they passed",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-requests/options?student={{normalStudent}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "  const { courses } = pm.response.json().data;",
+              "  pm.test(\"MATH 103 is not offered for this student\", () => {",
+              "    pm.expect(courses.some((c) => c._id === pm.collectionVariables.get(\"passedCourse\"))).to.eql(false);",
+              "    pm.expect(courses.some((c) => c.code === \"CSEN 502\")).to.eql(true);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Submit 3 hours over two courses with itemized cost",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-requests",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"studentId\":\"{{normalStudent}}\",\"items\":[{\"courseId\":\"{{csen701}}\",\"creditHours\":2},{\"courseId\":\"{{csen502}}\",\"creditHours\":1}]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "  const data = pm.response.json().data;",
+              "  pm.test(\"Pending, 3 hours, priced per hour (new 800, repeated 1000)\", () => {",
+              "    pm.expect(data.decision).to.eql(\"pending\");",
+              "    pm.expect(data.totalHours).to.eql(3);",
+              "    for (const item of data.items) pm.expect(item.pricePerHour).to.eql(item.isRepeat ? 1000 : 800);",
+              "    pm.expect(data.totalAmount).to.eql(data.items.reduce((sum, item) => sum + item.subtotal, 0));",
+              "    pm.expect(data.eligibility.probation).to.eql(false);",
+              "    pm.expect(data.eligibility.graduatingWithinYear).to.eql(false);",
+              "  });",
+              "  pm.collectionVariables.set(\"approveId\", data._id);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "One pending request per student",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-requests",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"studentId\":\"{{normalStudent}}\",\"items\":[{\"courseId\":\"{{dmet502}}\",\"creditHours\":1}]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "  pm.test(\"Message\", () => pm.expect(pm.response.json().message).to.include(\"already has a pending\"));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Submit for a graduating student (up to 34 total)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-requests",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"studentId\":\"{{graduatingStudent}}\",\"items\":[{\"courseId\":\"{{csen701}}\",\"creditHours\":5},{\"courseId\":\"{{dmet502}}\",\"creditHours\":5}]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "  const data = pm.response.json().data;",
+              "  pm.test(\"Graduating within a year, 10 hours\", () => { pm.expect(data.totalHours).to.eql(10); pm.expect(data.eligibility.graduatingWithinYear).to.eql(true); });",
+              "  pm.collectionVariables.set(\"withdrawId\", data._id);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Withdraw a pending request (Req 96)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-requests/{{withdrawId}}/withdraw",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "  pm.test(\"Withdrawn\", () => pm.expect(pm.response.json().data.decision).to.eql(\"withdrawn\"));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as coordinator",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/coordinator"
+      }
+    },
+    {
+      "name": "Rejecting needs a response note (Req 87)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-requests/{{approveId}}/decision",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"decision\":\"rejected\",\"note\":\"  \"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "  pm.test(\"Message\", () => pm.expect(pm.response.json().message).to.include(\"response note\"));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Approve: the student can now settle (Req 87)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-requests/{{approveId}}/decision",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"decision\":\"approved\",\"note\":\"Eligible for 3 extra hours.\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "  const data = pm.response.json().data;",
+              "  pm.test(\"Approved and awaiting the student's payment choice\", () => {",
+              "    pm.expect(data.decision).to.eql(\"approved\");",
+              "    pm.expect(data.settlementStatus).to.eql(\"awaitingPaymentChoice\");",
+              "    pm.expect(data.responseNote).to.eql(\"Eligible for 3 extra hours.\");",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A decided request cannot be decided again",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-requests/{{approveId}}/decision",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"decision\":\"rejected\",\"note\":\"Changed my mind\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "  pm.test(\"Message\", () => pm.expect(pm.response.json().message).to.include(\"Only pending\"));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Coordinator filters by settlement status (Req 86)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-requests?settlementStatus=awaitingPaymentChoice"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "  const rows = pm.response.json().data;",
+              "  pm.test(\"Only awaiting-payment requests, including the new one\", () => {",
+              "    pm.expect(rows.every((r) => r.settlementStatus === \"awaitingPaymentChoice\")).to.eql(true);",
+              "    pm.expect(rows.some((r) => r._id === pm.collectionVariables.get(\"approveId\"))).to.eql(true);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as advisor",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/advisor"
+      }
+    },
+    {
+      "name": "An approved request cannot be withdrawn (Req 96)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-requests/{{approveId}}/withdraw",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "  pm.test(\"Message\", () => pm.expect(pm.response.json().message).to.include(\"Only pending\"));",
+              "}"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

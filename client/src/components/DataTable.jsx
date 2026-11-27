@@ -7,7 +7,7 @@ import {
   getSortedRowModel,
   useReactTable,
 } from '@tanstack/react-table'
-import { ArrowDown, ArrowUp, ArrowUpDown, Search, SearchX } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, Search, SearchX, SlidersHorizontal } from 'lucide-react'
 import EmptyState from '@/components/EmptyState'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -58,29 +58,44 @@ function matchesSearch(row, columnId, search) {
 //   />
 //
 // Set `enableSorting: false` on a column to stop it sorting (e.g. an actions column).
+// `hiddenColumns={['studentId']}` hides columns that the search box and filters still use.
+// A filter with `more: true` sits behind a "More filters" button instead of the toolbar.
+// `selectedRowId` highlights the row whose `_id` matches (e.g. the one whose details are open).
+// `searchable={false}` hides the search box, for pages that search on the server.
+// `toolbar` can also be a function receiving { matchingRows, loading }.
+// The rows follow the current filters and sort order, before pagination.
 export default function DataTable({
   columns,
   data = [],
   loading = false,
   searchPlaceholder = 'Search',
+  searchable = true,
   filters = [],
   onRowClick,
   emptyState = { title: 'Nothing here yet' },
   toolbar,
   pageSize = 10,
   initialSorting = [],
+  hiddenColumns = [],
+  selectedRowId,
 }) {
+  // Tables with a highlighted row give the first column a small left gap for its bar.
+  const firstColumnGap = (index) => selectedRowId !== undefined && index === 0 && 'pl-3'
   const [sorting, setSorting] = useState(initialSorting)
   const [globalFilter, setGlobalFilter] = useState('')
   const [columnFilters, setColumnFilters] = useState([])
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize })
+  const [columnVisibility] = useState(() =>
+    Object.fromEntries(hiddenColumns.map((id) => [id, false])),
+  )
+  const [showMoreFilters, setShowMoreFilters] = useState(false)
 
   // TanStack Table returns non-memoizable functions; the React Compiler lint knows.
   // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable({
     data,
     columns,
-    state: { sorting, globalFilter, columnFilters, pagination },
+    state: { sorting, globalFilter, columnFilters, pagination, columnVisibility },
     onSortingChange: setSorting,
     onGlobalFilterChange: setGlobalFilter,
     onColumnFiltersChange: setColumnFilters,
@@ -101,55 +116,87 @@ export default function DataTable({
   const { pageIndex } = table.getState().pagination
   const firstShown = filteredCount ? pageIndex * pageSize + 1 : 0
   const lastShown = Math.min((pageIndex + 1) * pageSize, filteredCount)
+  const toolbarContent =
+    typeof toolbar === 'function'
+      ? toolbar({
+          matchingRows: table.getPrePaginationRowModel().rows.map((row) => row.original),
+          loading,
+        })
+      : toolbar
 
   const clearFilters = () => {
     setGlobalFilter('')
     setColumnFilters([])
   }
 
+  const mainFilters = filters.filter((filter) => !filter.more)
+  const moreFilters = filters.filter((filter) => filter.more)
+  const activeMoreFilters = moreFilters.filter(
+    (filter) => table.getColumn(filter.column)?.getFilterValue() !== undefined,
+  ).length
+  const renderFilter = (filter) => (
+    <Select
+      key={filter.column}
+      value={table.getColumn(filter.column)?.getFilterValue() ?? ALL}
+      onValueChange={(value) =>
+        table.getColumn(filter.column)?.setFilterValue(value === ALL ? undefined : value)
+      }
+    >
+      <SelectTrigger className="h-9 w-auto min-w-40 bg-card" aria-label={filter.label}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={ALL}>All {filter.label.toLowerCase()}</SelectItem>
+        {filter.options.map((option) => (
+          <SelectItem key={option.value} value={option.value}>
+            {option.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2.5">
-        <div className="relative w-full sm:w-72">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            value={globalFilter}
-            onChange={(event) => setGlobalFilter(event.target.value)}
-            placeholder={searchPlaceholder}
-            aria-label={searchPlaceholder}
-            className="pl-9"
-          />
-        </div>
-        {filters.map((filter) => (
-          <Select
-            key={filter.column}
-            value={table.getColumn(filter.column)?.getFilterValue() ?? ALL}
-            onValueChange={(value) =>
-              table.getColumn(filter.column)?.setFilterValue(value === ALL ? undefined : value)
-            }
+        {searchable && (
+          <div className="relative w-full sm:w-72">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              value={globalFilter}
+              onChange={(event) => setGlobalFilter(event.target.value)}
+              placeholder={searchPlaceholder}
+              aria-label={searchPlaceholder}
+              className="pl-9"
+            />
+          </div>
+        )}
+        {mainFilters.map(renderFilter)}
+        {moreFilters.length > 0 && (
+          <Button
+            variant="outline"
+            onClick={() => setShowMoreFilters((shown) => !shown)}
+            aria-expanded={showMoreFilters}
           >
-            <SelectTrigger className="h-9 w-auto min-w-40 bg-card" aria-label={filter.label}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>All {filter.label.toLowerCase()}</SelectItem>
-              {filter.options.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        ))}
+            <SlidersHorizontal aria-hidden="true" />
+            {showMoreFilters ? 'Fewer filters' : 'More filters'}
+            {activeMoreFilters > 0 && ` (${activeMoreFilters})`}
+          </Button>
+        )}
         {isFiltered && (
           <Button variant="ghost" onClick={clearFilters}>
             Clear filters
           </Button>
         )}
-        {toolbar && <div className="ml-auto flex gap-2.5">{toolbar}</div>}
+        {toolbarContent && <div className="ml-auto flex gap-2.5">{toolbarContent}</div>}
+        {showMoreFilters && moreFilters.length > 0 && (
+          <div className="flex basis-full flex-wrap items-center gap-2.5">
+            {moreFilters.map(renderFilter)}
+          </div>
+        )}
       </div>
 
       <div className="overflow-x-auto">
@@ -157,11 +204,14 @@ export default function DataTable({
           <thead>
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id} className="border-b">
-                {headerGroup.headers.map((header) => (
+                {headerGroup.headers.map((header, index) => (
                   <th
                     key={header.id}
                     scope="col"
-                    className="py-2.5 pr-4 text-left text-xs font-normal whitespace-nowrap text-muted-foreground"
+                    className={cn(
+                      'py-2.5 pr-4 text-left text-xs font-normal whitespace-nowrap text-muted-foreground',
+                      firstColumnGap(index),
+                    )}
                     aria-sort={
                       { asc: 'ascending', desc: 'descending' }[header.column.getIsSorted()] ??
                       'none'
@@ -188,37 +238,45 @@ export default function DataTable({
             {loading
               ? Array.from({ length: 5 }, (_, index) => (
                   <tr key={index} className="border-b">
-                    {columns.map((_, cell) => (
-                      <td key={cell} className="py-3.5 pr-4">
+                    {table.getVisibleLeafColumns().map((_, cell) => (
+                      <td key={cell} className={cn('py-3.5 pr-4', firstColumnGap(cell))}>
                         <Skeleton className="h-4 w-full max-w-40" />
                       </td>
                     ))}
                   </tr>
                 ))
-              : rows.map((row) => (
-                  <tr
-                    key={row.id}
-                    className={cn(
-                      'border-b transition-colors',
-                      onRowClick &&
-                        'cursor-pointer hover:bg-card focus-visible:bg-card focus-visible:outline-none',
-                    )}
-                    onClick={onRowClick && (() => onRowClick(row.original))}
-                    onKeyDown={
-                      onRowClick &&
-                      ((event) => {
-                        if (event.key === 'Enter') onRowClick(row.original)
-                      })
-                    }
-                    tabIndex={onRowClick ? 0 : undefined}
-                  >
-                    {row.getVisibleCells().map((cell) => (
-                      <td key={cell.id} className="py-3 pr-4 align-middle">
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
+              : rows.map((row) => {
+                  const selected = selectedRowId != null && row.original._id === selectedRowId
+                  return (
+                    <tr
+                      key={row.id}
+                      aria-selected={selectedRowId != null ? selected : undefined}
+                      className={cn(
+                        'border-b transition-colors',
+                        onRowClick &&
+                          'cursor-pointer hover:bg-card focus-visible:bg-card focus-visible:outline-none',
+                        selected && 'bg-card shadow-[inset_3px_0_0_var(--color-primary)]',
+                      )}
+                      onClick={onRowClick && (() => onRowClick(row.original))}
+                      onKeyDown={
+                        onRowClick &&
+                        ((event) => {
+                          if (event.key === 'Enter') onRowClick(row.original)
+                        })
+                      }
+                      tabIndex={onRowClick ? 0 : undefined}
+                    >
+                      {row.getVisibleCells().map((cell, index) => (
+                        <td
+                          key={cell.id}
+                          className={cn('py-3 pr-4 align-middle', firstColumnGap(index))}
+                        >
+                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        </td>
+                      ))}
+                    </tr>
+                  )
+                })}
           </tbody>
         </table>
 

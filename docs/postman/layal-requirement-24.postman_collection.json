@@ -1,0 +1,176 @@
+{
+  "info": {
+    "name": "Layal requirement 24 — offering duplication",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Use your personal development database. The setup requests log in as an administrator and fill sourceTerm (Winter 2026/2027, published and draft offerings) and targetTerm (Winter 2027/2028) from the seed; values you set yourself are kept. This collection creates drafts and does not delete them or reset the database. Run requests in order. An empty source is allowed but does not exercise copying; use a source with both published and draft offerings."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "sourceTerm",
+      "value": ""
+    },
+    {
+      "key": "targetTerm",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Setup: log in as administrator (development only)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/administrator"
+      }
+    },
+    {
+      "name": "Setup: look up seeded terms",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/terms"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "  const terms = pm.response.json().data;",
+              "  const find = (season, year) => terms.find((t) => t.season === season && t.academicYear === year);",
+              "  if (!pm.collectionVariables.get(\"sourceTerm\")) {",
+              "    const source = find(\"winter\", \"2026/2027\");",
+              "    pm.test(\"Seeded source term (Winter 2026/2027) exists\", () => pm.expect(source).to.be.an(\"object\"));",
+              "    if (source) pm.collectionVariables.set(\"sourceTerm\", source._id);",
+              "  }",
+              "  if (!pm.collectionVariables.get(\"targetTerm\")) {",
+              "    const target = find(\"winter\", \"2027/2028\");",
+              "    pm.test(\"Seeded target term (Winter 2027/2028) exists\", () => pm.expect(target).to.be.an(\"object\"));",
+              "    if (target) pm.collectionVariables.set(\"targetTerm\", target._id);",
+              "  }",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Duplicate all offerings",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"sourceTerm\": \"{{sourceTerm}}\", \"targetTerm\": \"{{targetTerm}}\"}"
+        },
+        "url": "{{baseUrl}}/course-offerings/duplicate"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Duplication returns a summary\", () => { pm.response.to.have.status(200); const b = pm.response.json(); pm.expect(b.success).to.eql(true); [\"copied\", \"skipped\", \"conflicts\"].forEach(k => pm.expect(b.data[k]).to.be.an(\"array\")); pm.collectionVariables.set(\"firstTotal\", b.data.copied.length + b.data.skipped.length); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Repeat without overwriting",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"sourceTerm\": \"{{sourceTerm}}\", \"targetTerm\": \"{{targetTerm}}\"}"
+        },
+        "url": "{{baseUrl}}/course-offerings/duplicate"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Repeated copy skips every source offering\", () => { pm.response.to.have.status(200); const d = pm.response.json().data; pm.expect(d.copied).to.have.lengthOf(0); pm.expect(d.skipped.length).to.eql(Number(pm.collectionVariables.get(\"firstTotal\"))); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject same source and target",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"sourceTerm\": \"{{sourceTerm}}\", \"targetTerm\": \"{{sourceTerm}}\"}"
+        },
+        "url": "{{baseUrl}}/course-offerings/duplicate"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Same term rejected\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject client publication override",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"sourceTerm\": \"{{sourceTerm}}\", \"targetTerm\": \"{{targetTerm}}\", \"publicationStatus\": \"published\"}"
+        },
+        "url": "{{baseUrl}}/course-offerings/duplicate"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Protected field rejected\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

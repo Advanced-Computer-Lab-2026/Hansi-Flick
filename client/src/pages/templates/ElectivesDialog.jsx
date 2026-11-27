@@ -1,3 +1,4 @@
+import StudentId from '@/components/StudentId'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import ConfirmDialog from '@/components/ConfirmDialog'
@@ -90,7 +91,8 @@ export default function ElectivesDialog({ open, onOpenChange, term, termLabel })
                         <td className="px-3 py-2">
                           {row.student.fullName}
                           <span className="block font-mono text-xs text-muted-foreground">
-                            {row.student.studentId} · semester {row.student.currentSemester}
+                            <StudentId studentId={row.student.studentId} /> · semester{' '}
+                            {row.student.currentSemester}
                           </span>
                         </td>
                         <td className="px-3 py-2 font-mono">{row.student.gpa ?? '—'}</td>

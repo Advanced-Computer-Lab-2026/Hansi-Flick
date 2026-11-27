@@ -67,7 +67,7 @@
             "exec": [
               "const body = pm.response.json();",
               "pm.test('Preferences request succeeds', function () { pm.response.to.have.status(200); });",
-              "pm.test('Current term and deadline are returned', function () { pm.expect(body.data.term.academicYear).to.match(/^\\d{4}\\/\\d{4}$/); pm.expect(body.data.term.season).to.be.a('string'); pm.expect(body.data.term.advisingDeadline).to.match(/^\\d{4}-\\d{2}-\\d{2}/); });"
+              "pm.test('Current term and deadline are returned', function () { pm.expect(body.data.term.academicYear).to.match(/^\\d{4}\\/\\d{4}$/); pm.expect(body.data.term.season).to.be.a('string').and.not.empty; pm.expect(body.data.term.advisingDeadline).to.match(/^\\d{4}-\\d{2}-\\d{2}/); });"
             ]
           }
         }

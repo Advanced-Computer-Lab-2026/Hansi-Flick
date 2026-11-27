@@ -1,0 +1,210 @@
+{
+  "info": {
+    "name": "Layal schedule builder \u2014 requirements 71\u201374",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run in order against your personal development database. Logs in as the seeded development Coordinator and discovers the dedicated Layal builder example by student number 71-74001, so no cookie or Mongo student ID needs to be entered manually. Requires the existing Layal builder seed fixture; stops before mutations if it is missing. Adds a real eligible offering, verifies saved selections and totals, then removes the offering to restore the initial selection. Never run against the evaluation database. Does not seed/reset the database. The development login endpoint is unavailable in production."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    }
+  ],
+  "item": [
+    {
+      "name": "Log in as development Coordinator",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/coordinator"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "for (const key of [\"studentId\", \"termId\", \"revision\", \"initialOfferingIds\", \"nextOfferingIds\", \"addedOffering\"]) pm.collectionVariables.unset(key);",
+              "pm.test(\"Coordinator login returns 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); throw new Error(\"Start the development server with a seeded Coordinator account\"); }",
+              "const body = pm.response.json();",
+              "pm.test(\"Coordinator session established\", () => pm.expect(body.data.role).to.eql(\"coordinator\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Find the dedicated builder example student",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/schedule-builder/students"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Student discovery returns 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); throw new Error(\"Could not discover the builder example\"); }",
+              "const d = pm.response.json().data;",
+              "const fixture = d.students.find(student => student.studentId === \"71-74001\");",
+              "pm.test(\"Dedicated builder example exists\", () => pm.expect(fixture).to.exist);",
+              "if (!fixture) { pm.execution.setNextRequest(null); throw new Error(\"The dedicated Layal builder seed fixture (71-74001) is missing. No schedule was modified\"); }",
+              "pm.collectionVariables.set(\"studentId\", fixture._id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Load draft and select a real eligible offering",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/schedule-builder/students/{{studentId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Standard success response\", () => pm.expect(pm.response.json().success).to.eql(true));",
+              "const d = pm.response.json().data;",
+              "pm.test(\"Draft is editable\", () => pm.expect(d.editable).to.eql(true));",
+              "if (d.student.studentId !== \"71-74001\" || !d.editable || !d.schedule) { pm.execution.setNextRequest(null); throw new Error(\"Use the editable dedicated builder example only. No schedule was modified\"); }",
+              "const initial = d.schedule.entries.filter(e => !e.isMandatory).map(e => e.offering);",
+              "const next = d.eligibleOfferings.find(o => !d.schedule.entries.some(e => e.offering === o._id) && o.course.creditHours <= d.credits.remaining);",
+              "pm.test(\"Fixture has an eligible addition\", () => pm.expect(next).to.exist);",
+              "if (!next) { pm.execution.setNextRequest(null); throw new Error(\"Use the dedicated builder fixture with an available eligible offering\"); }",
+              "pm.collectionVariables.set(\"initialOfferingIds\", JSON.stringify(initial));",
+              "pm.collectionVariables.set(\"nextOfferingIds\", JSON.stringify([...initial, next._id]));",
+              "pm.collectionVariables.set(\"addedOffering\", next._id);",
+              "pm.collectionVariables.set(\"termId\", d.term._id);",
+              "pm.collectionVariables.set(\"revision\", d.revision);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Req 71 and 74 \u2014 add and save incomplete draft",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/schedule-builder/students/{{studentId}}/draft",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"term\":\"{{termId}}\",\"revision\":\"{{revision}}\",\"optionalOfferingIds\":{{nextOfferingIds}}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Standard success response\", () => pm.expect(pm.response.json().success).to.eql(true));",
+              "const d = pm.response.json().data;",
+              "pm.collectionVariables.set(\"revision\", d.revision);",
+              "pm.test(\"Still draft\", () => pm.expect(d.schedule.status).to.eql(\"draft\"));",
+              "pm.test(\"Course added without slots\", () => { const e=d.schedule.entries.find(e=>e.offering===pm.collectionVariables.get(\"addedOffering\")); pm.expect(e).to.exist; pm.expect(e.slots).to.eql([]); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Req 73 and 74 \u2014 reload persisted selections and totals",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/schedule-builder/students/{{studentId}}?term={{termId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Standard success response\", () => pm.expect(pm.response.json().success).to.eql(true));",
+              "const d = pm.response.json().data;",
+              "pm.collectionVariables.set(\"revision\", d.revision);",
+              "pm.test(\"Still draft\", () => pm.expect(d.schedule.status).to.eql(\"draft\"));",
+              "pm.test(\"Saved selection persisted\", () => pm.expect(d.schedule.entries.some(e=>e.offering===pm.collectionVariables.get(\"addedOffering\"))).to.eql(true));",
+              "pm.test(\"Selected hours match courses\", () => pm.expect(d.credits.selected).to.eql(d.schedule.entries.reduce((n,e)=>n+e.course.creditHours,0)));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Req 72 \u2014 remove added course and restore initial selection",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/schedule-builder/students/{{studentId}}/draft",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"term\":\"{{termId}}\",\"revision\":\"{{revision}}\",\"optionalOfferingIds\":{{initialOfferingIds}}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Standard success response\", () => pm.expect(pm.response.json().success).to.eql(true));",
+              "const d = pm.response.json().data;",
+              "pm.collectionVariables.set(\"revision\", d.revision);",
+              "pm.test(\"Still draft\", () => pm.expect(d.schedule.status).to.eql(\"draft\"));",
+              "pm.test(\"Course removed\", () => pm.expect(d.schedule.entries.some(e=>e.offering===pm.collectionVariables.get(\"addedOffering\"))).to.eql(false));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify removal persisted",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/schedule-builder/students/{{studentId}}?term={{termId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Standard success response\", () => pm.expect(pm.response.json().success).to.eql(true));",
+              "const d = pm.response.json().data;",
+              "pm.collectionVariables.set(\"revision\", d.revision);",
+              "pm.test(\"Still draft\", () => pm.expect(d.schedule.status).to.eql(\"draft\"));",
+              "pm.test(\"Original selection restored\", () => pm.expect(d.schedule.entries.filter(e=>!e.isMandatory).map(e=>e.offering).sort()).to.eql(JSON.parse(pm.collectionVariables.get(\"initialOfferingIds\")).sort()));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

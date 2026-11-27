@@ -2,7 +2,7 @@
   "info": {
     "name": "Mohy — Requirement 61 mandatory-course candidates",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Read-only checks; no seeding. Run in order with Postman cookies enabled. Set Mongo _id variables from existing data: failedStudentId = Ahmed Hossam (58-12034), unattendedStudentId = Yasmin Tarek (58-11562, assigned to another advisor), emptyStudentId = Karim Mostafa (58-13390), normalStudentId = any normal student. Adjust expected course variables if your data differs. Login requests change the session only. Approved-removal integration awaits its data contract."
+    "description": "Read-only checks; no seeding. Run in order with Postman cookies enabled. The setup requests fill the Mongo _id variables from the seed (values you set yourself are kept): failedStudentId = Ahmed Hossam (58-12034), unattendedStudentId = Yasmin Tarek (58-11562, assigned to another advisor), emptyStudentId = Karim Mostafa (58-13390), normalStudentId = any normal student. Adjust expected course variables if your data differs. Login requests change the session only. Courses with an approved removal request for the current term are excluded (req 69); the base students have none."
   },
   "variable": [
     {
@@ -39,6 +39,56 @@
     }
   ],
   "item": [
+    {
+      "name": "Setup: log in as coordinator (development only)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/dev/login-as/coordinator"
+      }
+    },
+    {
+      "name": "Setup: look up seeded student IDs",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "  const students = pm.response.json().data;",
+              "  if (!pm.collectionVariables.get(\"failedStudentId\")) {",
+              "    const student = students.find((s) => s.studentId === \"58-12034\");",
+              "    pm.test(\"Seeded student for failedStudentId exists\", () => pm.expect(student, \"58-12034\").to.be.an(\"object\"));",
+              "    if (student) pm.collectionVariables.set(\"failedStudentId\", student._id);",
+              "  }",
+              "  if (!pm.collectionVariables.get(\"unattendedStudentId\")) {",
+              "    const student = students.find((s) => s.studentId === \"58-11562\");",
+              "    pm.test(\"Seeded student for unattendedStudentId exists\", () => pm.expect(student, \"58-11562\").to.be.an(\"object\"));",
+              "    if (student) pm.collectionVariables.set(\"unattendedStudentId\", student._id);",
+              "  }",
+              "  if (!pm.collectionVariables.get(\"emptyStudentId\")) {",
+              "    const student = students.find((s) => s.studentId === \"58-13390\");",
+              "    pm.test(\"Seeded student for emptyStudentId exists\", () => pm.expect(student, \"58-13390\").to.be.an(\"object\"));",
+              "    if (student) pm.collectionVariables.set(\"emptyStudentId\", student._id);",
+              "  }",
+              "  if (!pm.collectionVariables.get(\"normalStudentId\")) {",
+              "    const student = students.find((s) => s.role === \"normalStudent\");",
+              "    pm.test(\"Seeded student for normalStudentId exists\", () => pm.expect(student, \"normal\").to.be.an(\"object\"));",
+              "    if (student) pm.collectionVariables.set(\"normalStudentId\", student._id);",
+              "  }",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
     {
       "name": "Log in as advisor (development only)",
       "request": {

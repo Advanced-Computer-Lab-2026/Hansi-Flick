@@ -49,20 +49,29 @@ export default function NotificationsPage() {
     }
   }
 
-  async function openNotification(notification) {
-    if (!notification.read) {
-      try {
-        await api.patch(`/notifications/${notification._id}/read`)
-        setNotifications((list) =>
-          list.map((n) => (n._id === notification._id ? { ...n, read: true } : n)),
-        )
-        refreshUnreadCount()
-      } catch (err) {
-        toast.error(getErrorMessage(err))
-        return
-      }
+  // Returns false if the request failed (the error is already shown).
+  async function markRead(notification) {
+    try {
+      await api.patch(`/notifications/${notification._id}/read`)
+      setNotifications((list) =>
+        list.map((n) => (n._id === notification._id ? { ...n, read: true } : n)),
+      )
+      refreshUnreadCount()
+      return true
+    } catch (err) {
+      toast.error(getErrorMessage(err))
+      return false
     }
+  }
+
+  async function openNotification(notification) {
+    if (!notification.read && !(await markRead(notification))) return
     if (notification.link) navigate(notification.link)
+  }
+
+  // The product manager asked for a button per notification, not only "Mark all".
+  async function markOneAsRead(notification) {
+    if (await markRead(notification)) toast.success('Notification marked as read')
   }
 
   async function markAllAsRead() {
@@ -122,14 +131,17 @@ export default function NotificationsPage() {
       ) : (
         <ul className="flex flex-col gap-4">
           {notifications.map((n) => (
-            <li key={n._id}>
+            <li
+              key={n._id}
+              className={cn(
+                'flex flex-col gap-3 rounded-lg border bg-card p-4 transition-colors hover:bg-muted sm:flex-row sm:items-start',
+                n.read ? 'opacity-70' : 'border-l-4 border-l-primary',
+              )}
+            >
               <button
                 type="button"
                 onClick={() => openNotification(n)}
-                className={cn(
-                  'w-full rounded-lg border bg-card p-4 text-left transition-colors hover:bg-muted',
-                  n.read ? 'opacity-70' : 'border-l-4 border-l-primary',
-                )}
+                className="min-w-0 flex-1 text-left"
               >
                 <span className="mb-1 flex items-center justify-between gap-3">
                   <span className="flex items-center gap-3">
@@ -141,10 +153,17 @@ export default function NotificationsPage() {
                   <span className="text-xs text-muted-foreground">{formatDate(n.createdAt)}</span>
                 </span>
                 <span className="block text-sm text-muted-foreground">{n.message}</span>
-                {n.link && (
-                  <span className="mt-2 block text-right text-xs text-primary">View details</span>
-                )}
               </button>
+              {!n.read && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="self-end sm:self-start"
+                  onClick={() => markOneAsRead(n)}
+                >
+                  Mark as read
+                </Button>
+              )}
             </li>
           ))}
         </ul>

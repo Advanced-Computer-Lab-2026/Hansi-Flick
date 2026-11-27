@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Plus } from 'lucide-react'
+import { Eye, Pencil, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import PageHeader from '@/components/PageHeader'
 import DataTable from '@/components/DataTable'
@@ -86,20 +86,24 @@ export default function CataloguePage() {
       enableSorting: false,
       cell: ({ row }) => (
         <div className="flex gap-1">
-          <Button variant="ghost" size="sm" onClick={() => view(row.original)}>
+          {/* Outlined with icons so they read as buttons; Delete is red. */}
+          <Button variant="outline" size="sm" onClick={() => view(row.original)}>
+            <Eye aria-hidden="true" />
             View
           </Button>
           <Button
-            variant="ghost"
+            variant="outline"
             size="sm"
             onClick={() => {
               setEditing(row.original)
               setFormOpen(true)
             }}
           >
+            <Pencil aria-hidden="true" />
             Edit
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => setDeleting(row.original)}>
+          <Button variant="destructive" size="sm" onClick={() => setDeleting(row.original)}>
+            <Trash2 aria-hidden="true" />
             Delete
           </Button>
         </div>

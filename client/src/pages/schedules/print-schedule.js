@@ -5,6 +5,7 @@ import {
   meetingFrequencyLabel,
   SLOT_TYPE_LABELS,
   TIME_SLOTS,
+  formatTimeRange,
 } from '@/constants'
 import { formatDate } from './schedule-helpers'
 
@@ -57,17 +58,18 @@ function weekGrid(schedule) {
           `<div><span class="code">${escapeHtml(entry.course.code)}</span><br>${escapeHtml(SLOT_TYPE_LABELS[slot.slotType])} ${escapeHtml(slot.groupNumber)} · ${escapeHtml(meeting.room)}${escapeHtml(everyOtherWeek(meeting))}</div>`,
       )
   const busyDays = new Set(all.map(({ meeting }) => meeting.day))
-  const header = DAY_ORDER.map(
-    (day) => `<th>${DAY_LABELS[day]}${busyDays.has(day) ? '' : ' (off)'}</th>`,
-  ).join('')
-  const rows = TIME_SLOTS.map(
+  const header = TIME_SLOTS.map(
     (timeSlot) =>
-      `<tr><th>${timeSlot.startTime}–${timeSlot.endTime}</th>${DAY_ORDER.map(
-        (day) =>
+      `<th scope="col">Slot ${timeSlot.number}<br>${formatTimeRange(timeSlot.startTime, timeSlot.endTime)}</th>`,
+  ).join('')
+  const rows = DAY_ORDER.map(
+    (day) =>
+      `<tr><th scope="row">${DAY_LABELS[day]}${busyDays.has(day) ? '' : ' (off)'}</th>${TIME_SLOTS.map(
+        (timeSlot) =>
           `<td class="${busyDays.has(day) ? '' : 'off'}">${classesAt(day, timeSlot).join('')}</td>`,
       ).join('')}</tr>`,
   ).join('')
-  return `<table><thead><tr><th>Time</th>${header}</tr></thead><tbody>${rows}</tbody></table>`
+  return `<table><thead><tr><th scope="col">Day</th>${header}</tr></thead><tbody>${rows}</tbody></table>`
 }
 
 function courseList(schedule) {
@@ -78,7 +80,7 @@ function courseList(schedule) {
           .flatMap((s) =>
             s.meetings.map(
               (meeting) =>
-                `${escapeHtml(SLOT_TYPE_LABELS[s.slotType])} ${escapeHtml(s.groupNumber)}: ${escapeHtml(DAY_LABELS[meeting.day])} ${escapeHtml(meeting.startTime)}–${escapeHtml(meeting.endTime)}, ${escapeHtml(meeting.room)}${escapeHtml(everyOtherWeek(meeting))}`,
+                `${escapeHtml(SLOT_TYPE_LABELS[s.slotType])} ${escapeHtml(s.groupNumber)}: ${escapeHtml(DAY_LABELS[meeting.day])} ${escapeHtml(formatTimeRange(meeting.startTime, meeting.endTime))}, ${escapeHtml(meeting.room)}${escapeHtml(everyOtherWeek(meeting))}`,
             ),
           )
           .join('<br>')}</td><td>${escapeHtml(entry.course.creditHours)}</td></tr>`,

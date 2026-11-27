@@ -1,0 +1,533 @@
+{
+  "info": {
+    "name": "Mohy · Req 64 · Request mandatory-course removal",
+    "description": "Run after a fresh `npm run seed` (it creates requests, so a second run needs a re-seed). IDs are looked up at runtime.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Log in as Coordinator (Tarek Nabil)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"tarek.nabil@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      }
+    },
+    {
+      "name": "Find the Req 64 students",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students?search=Req%2064"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const s = pm.response.json().data;",
+              "const a = s.find((x) => x.studentId === '64-64001'); const b = s.find((x) => x.studentId === '64-64002');",
+              "pm.test('Both Req 64 students are seeded', () => { pm.expect(a).to.be.an('object'); pm.expect(b).to.be.an('object'); });",
+              "pm.collectionVariables.set('h157Id', a._id); pm.collectionVariables.set('h158Id', b._id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Coordinator can't submit → 403",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{h157Id}}/mandatory-removal-requests",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"course\": \"{{missingId}}\", \"reason\": \"makeupEligibility\", \"explanation\": \"Req 64 Postman check.\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => { pm.response.to.have.status(403); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as assigned Advisor (Rania Fathy)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"rania.fathy@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      }
+    },
+    {
+      "name": "GET 157-hour student: four mandatory courses",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{h157Id}}/mandatory-removal-requests"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const d = pm.response.json().data;",
+              "const vars = { 'CSEN 701': 'c701', 'CSEN 702': 'c702', 'MATH 103': 'm103', 'MATH 203': 'm203' };",
+              "d.candidates.forEach((c) => vars[c.course.code] && pm.collectionVariables.set(vars[c.course.code], c.course._id));",
+              "pm.test('200, four candidates, MATH 103 already pending, Advisor may submit', () => { pm.response.to.have.status(200); pm.expect(d.candidates.map((c) => c.course.code).sort()).to.eql(['CSEN 701', 'CSEN 702', 'MATH 103', 'MATH 203']); pm.expect(d.candidates.find((c) => c.course.code === 'MATH 103').pending).to.eql(true); pm.expect(d.canSubmit.allowed).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET 158-hour student (CSEN 703 ID)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{h158Id}}/mandatory-removal-requests"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const c = pm.response.json().data.candidates.find((x) => x.course.code === 'CSEN 703');",
+              "pm.collectionVariables.set('c703', c && c.course._id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Makeup: 1st makeup always available (CSEN 701) → 201",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{h157Id}}/mandatory-removal-requests",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"course\": \"{{c701}}\", \"reason\": \"makeupEligibility\", \"explanation\": \"Req 64 Postman check.\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => { pm.response.to.have.status(201); pm.expect(pm.response.json().data.status).to.eql('pending'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Makeup: 2nd makeup with 4 failed courses (CSEN 702) → 400",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{h157Id}}/mandatory-removal-requests",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"course\": \"{{c702}}\", \"reason\": \"makeupEligibility\", \"explanation\": \"Req 64 Postman check.\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => { pm.response.to.have.status(400); pm.expect(pm.response.json().message).to.include(\"this student has 4\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Makeup: 2nd makeup with 2 failed courses (CSEN 702) → 201",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{h158Id}}/mandatory-removal-requests",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"course\": \"{{c702}}\", \"reason\": \"makeupEligibility\", \"explanation\": \"Req 64 Postman check.\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => { pm.response.to.have.status(201); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Deferral: exactly 157 completed hours → 400",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{h157Id}}/mandatory-removal-requests",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"course\": \"{{c702}}\", \"reason\": \"completedOver157Hours\", \"explanation\": \"Req 64 Postman check.\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => { pm.response.to.have.status(400); pm.expect(pm.response.json().message).to.include(\"this student has 157\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Deferral: 158 completed hours (CSEN 703) → 201",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{h158Id}}/mandatory-removal-requests",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"course\": \"{{c703}}\", \"reason\": \"completedOver157Hours\", \"explanation\": \"Req 64 Postman check.\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => { pm.response.to.have.status(201); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Restricted pair: MATH 203 with MATH 103 the same term → 201",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{h157Id}}/mandatory-removal-requests",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"course\": \"{{m203}}\", \"reason\": \"restrictedPair\", \"explanation\": \"Req 64 Postman check.\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => { pm.response.to.have.status(201); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Restricted pair: CSEN 702 has no partner → 400",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{h157Id}}/mandatory-removal-requests",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"course\": \"{{c702}}\", \"reason\": \"restrictedPair\", \"explanation\": \"Req 64 Postman check.\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => { pm.response.to.have.status(400); pm.expect(pm.response.json().message).to.include(\"restricted\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Duplicate pending request (MATH 103) → 409",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{h157Id}}/mandatory-removal-requests",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"course\": \"{{m103}}\", \"reason\": \"makeupEligibility\", \"explanation\": \"Req 64 Postman check.\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => { pm.response.to.have.status(409); pm.expect(pm.response.json().message).to.include(\"already pending\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Malformed student ID → 400",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{badId}}/mandatory-removal-requests",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"course\": \"{{c701}}\", \"reason\": \"makeupEligibility\", \"explanation\": \"Req 64 Postman check.\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Nonexistent student → 404",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{missingId}}/mandatory-removal-requests",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"course\": \"{{c701}}\", \"reason\": \"makeupEligibility\", \"explanation\": \"Req 64 Postman check.\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => { pm.response.to.have.status(404); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as Coordinator again",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"tarek.nabil@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      }
+    },
+    {
+      "name": "Coordinator was notified (actionRequired)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/notifications?limit=50"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('An actionRequired notification names 64-64001', () => { const n = pm.response.json().data.notifications || pm.response.json().data; pm.expect(n.some((x) => x.type === 'actionRequired' && x.message.includes('64-64001'))).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log out",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/auth/logout"
+      }
+    },
+    {
+      "name": "No token → 401",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{h157Id}}/mandatory-removal-requests",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"course\": \"{{c702}}\", \"reason\": \"makeupEligibility\", \"explanation\": \"Req 64 Postman check.\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => { pm.response.to.have.status(401); });"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "seedPassword",
+      "value": "Password123"
+    },
+    {
+      "key": "badId",
+      "value": "not-an-id"
+    },
+    {
+      "key": "missingId",
+      "value": "000000000000000000000000"
+    },
+    {
+      "key": "h157Id",
+      "value": ""
+    },
+    {
+      "key": "h158Id",
+      "value": ""
+    },
+    {
+      "key": "c701",
+      "value": ""
+    },
+    {
+      "key": "c702",
+      "value": ""
+    },
+    {
+      "key": "c703",
+      "value": ""
+    },
+    {
+      "key": "m103",
+      "value": ""
+    },
+    {
+      "key": "m203",
+      "value": ""
+    }
+  ]
+}

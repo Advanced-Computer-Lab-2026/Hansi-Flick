@@ -1,0 +1,1757 @@
+{
+  "info": {
+    "name": "Mohy — Requirement 62 create an open draft schedule",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Req 62: an Advisor or Coordinator creates an open draft schedule for an advising student and sees their submitted preferences. Run on a freshly seeded database (npm run seed), with \"No environment\" selected and cookies enabled, in order: requests create drafts, so re-seed before every run. Student IDs are looked up by searching \"Req 62\"; nothing needs to be set by hand. seedPassword is the documented development seed password (CONTRIBUTING.md). The ended-term rule (B9) is covered by the node:test suite, because the seed has no ended term."
+  },
+  "item": [
+    {
+      "name": "Log in as Coordinator (Tarek Nabil)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"tarek.nabil@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Find the Req 62 students",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students?search=Req%2062"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const students = pm.response.json().data;",
+              "const map = {\"62-62001\": \"withPreferences\", \"62-62002\": \"noPreferences\", \"62-62003\": \"existingDraft\", \"62-62004\": \"processed\", \"62-62005\": \"normal\", \"62-62006\": \"otherAdvisor\", \"62-62007\": \"noAdvisor\", \"62-62008\": \"deactivated\", \"62-62009\": \"doubleClick\", \"62-62010\": \"readyForReview\", \"62-62011\": \"reopened\"};",
+              "pm.test(\"All 11 Req 62 students are seeded\", () => pm.expect(students.filter(s => map[s.studentId]).length).to.eql(11));",
+              "students.forEach(s => { if (map[s.studentId]) pm.collectionVariables.set(`${map[s.studentId]}Id`, s._id); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Coordinator reads the current term and an empty state",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{noPreferencesId}}/draft-schedule"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"noPreferencesId\") || \"\")) throw new Error(\"noPreferencesId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const d = pm.response.json().data;",
+              "pm.collectionVariables.set(\"currentTermId\", d.term._id);",
+              "pm.test(\"Current term is running\", () => pm.expect(Date.parse(d.term.termEnd)).to.be.above(Date.now()));",
+              "pm.test(\"No schedule yet; no preferences\", () => { pm.expect(d.schedule).to.eql(null); pm.expect(d.preference).to.eql(null); pm.expect(d.preferencesSubmitted).to.eql(false); });",
+              "pm.test(\"Coordinator may create\", () => pm.expect(d.canCreate).to.eql({ allowed: true, reason: null }));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log out",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/auth/logout"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "No token → 401 (POST)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{doubleClickId}}/draft-schedule",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"doubleClickId\") || \"\")) throw new Error(\"doubleClickId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "No token → 401 (GET)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{doubleClickId}}/draft-schedule"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"doubleClickId\") || \"\")) throw new Error(\"doubleClickId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as assigned Advisor (Rania Fathy)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"rania.fathy@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET shows preferences in priority order before creating",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{withPreferencesId}}/draft-schedule"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"withPreferencesId\") || \"\")) throw new Error(\"withPreferencesId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const d = pm.response.json().data;",
+              "pm.test(\"Preferences submitted, priority order kept\", () => { pm.expect(d.preferencesSubmitted).to.eql(true); pm.expect(d.preference.priorities).to.eql(JSON.parse(pm.collectionVariables.get(\"expectedPriorities\"))); });",
+              "pm.test(\"Last update time\", () => pm.expect(Number.isNaN(Date.parse(d.preference.updatedAt))).to.eql(false));",
+              "pm.collectionVariables.set(\"preferenceUpdatedAt\", d.preference.updatedAt);",
+              "pm.test(\"No schedule yet; assigned Advisor may create\", () => { pm.expect(d.schedule).to.eql(null); pm.expect(d.canCreate).to.eql({ allowed: true, reason: null }); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET another Advisor's student → 200 (viewing stays open), creation explained",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{otherAdvisorId}}/draft-schedule"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"otherAdvisorId\") || \"\")) throw new Error(\"otherAdvisorId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const d = pm.response.json().data;",
+              "pm.test(\"canCreate false with reason\", () => pm.expect(d.canCreate).to.eql({ allowed: false, reason: \"Only the student's assigned Advisor or a Coordinator can create this draft\" }));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET a student with no Advisor → only a Coordinator may create",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{noAdvisorId}}/draft-schedule"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"noAdvisorId\") || \"\")) throw new Error(\"noAdvisorId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const d = pm.response.json().data;",
+              "pm.test(\"canCreate false with reason\", () => pm.expect(d.canCreate).to.eql({ allowed: false, reason: \"This student has no assigned Advisor, so only a Coordinator can create this draft\" }));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET ?term= malformed → 400",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{withPreferencesId}}/draft-schedule?term=not-a-term"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"withPreferencesId\") || \"\")) throw new Error(\"withPreferencesId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "const body = pm.response.json();",
+              "pm.test(\"Clear error message\", () => { pm.expect(body.success).to.eql(false); pm.expect(body.message).to.eql(\"Invalid term ID\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET ?term= nonexistent → 404",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{withPreferencesId}}/draft-schedule?term=000000000000000000000062"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"withPreferencesId\") || \"\")) throw new Error(\"withPreferencesId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+              "const body = pm.response.json();",
+              "pm.test(\"Clear error message\", () => { pm.expect(body.success).to.eql(false); pm.expect(body.message).to.eql(\"Term not found\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create a draft for a student with preferences → 201",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{withPreferencesId}}/draft-schedule",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"withPreferencesId\") || \"\")) throw new Error(\"withPreferencesId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");",
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"currentTermId\") || \"\")) throw new Error(\"currentTermId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const body = pm.response.json();",
+              "pm.test(\"Standard 201 response\", () => { pm.expect(body.success).to.eql(true); pm.expect(body.message).to.eql(\"Draft schedule created\"); });",
+              "const s = body.data.schedule;",
+              "pm.test(\"Open draft with no courses\", () => { pm.expect(s.status).to.eql(\"draft\"); pm.expect(s.entries).to.eql([]); pm.expect(s.version).to.eql(1); });",
+              "pm.test(\"Linked to the student and the current term\", () => { pm.expect(s.student).to.eql(pm.collectionVariables.get(\"withPreferencesId\")); pm.expect(s.term).to.eql(pm.collectionVariables.get(\"currentTermId\")); pm.expect(body.data.term._id).to.eql(pm.collectionVariables.get(\"currentTermId\")); });",
+              "pm.test(\"createdBy is the logged-in user\", () => { pm.expect(s.createdBy.fullName).to.eql(\"Rania Fathy\"); pm.expect(Object.keys(s.createdBy).sort()).to.eql([\"_id\", \"fullName\", \"role\"]); });",
+              "pm.test(\"Workflow status is derived as draft\", () => pm.expect(body.data.workflow.status).to.eql(\"draft\"));",
+              "pm.test(\"Preferences returned in priority order\", () => { pm.expect(body.data.preferencesSubmitted).to.eql(true); pm.expect(body.data.preference.priorities).to.eql(JSON.parse(pm.collectionVariables.get(\"expectedPriorities\"))); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET after creating: draft shown, preferences unchanged",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{withPreferencesId}}/draft-schedule"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"withPreferencesId\") || \"\")) throw new Error(\"withPreferencesId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const d = pm.response.json().data;",
+              "pm.test(\"Draft is saved\", () => { pm.expect(d.schedule.status).to.eql(\"draft\"); pm.expect(d.schedule.entries).to.eql([]); });",
+              "pm.test(\"Cannot create again\", () => pm.expect(d.canCreate).to.eql({ allowed: false, reason: \"This student already has a schedule for this term\" }));",
+              "pm.test(\"Preferences were not changed by creating the draft\", () => { pm.expect(d.preference.updatedAt).to.eql(pm.collectionVariables.get(\"preferenceUpdatedAt\")); pm.expect(d.preference.priorities).to.eql(JSON.parse(pm.collectionVariables.get(\"expectedPriorities\"))); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create with no preferences; extra body fields and `now` are ignored → 201",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{noPreferencesId}}/draft-schedule",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"status\": \"processed\", \"entries\": [{\"course\": \"000000000000000000000001\", \"offering\": \"000000000000000000000002\"}], \"createdBy\": \"000000000000000000000003\", \"student\": \"000000000000000000000004\", \"version\": 9, \"bachelorProject\": {\"season\": \"spring\"}, \"now\": \"2000-01-01T00:00:00Z\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"noPreferencesId\") || \"\")) throw new Error(\"noPreferencesId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");",
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"currentTermId\") || \"\")) throw new Error(\"currentTermId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const body = pm.response.json();",
+              "pm.test(\"Standard 201 response\", () => { pm.expect(body.success).to.eql(true); pm.expect(body.message).to.eql(\"Draft schedule created\"); });",
+              "const s = body.data.schedule;",
+              "pm.test(\"Open draft with no courses\", () => { pm.expect(s.status).to.eql(\"draft\"); pm.expect(s.entries).to.eql([]); pm.expect(s.version).to.eql(1); });",
+              "pm.test(\"Linked to the student and the current term\", () => { pm.expect(s.student).to.eql(pm.collectionVariables.get(\"noPreferencesId\")); pm.expect(s.term).to.eql(pm.collectionVariables.get(\"currentTermId\")); pm.expect(body.data.term._id).to.eql(pm.collectionVariables.get(\"currentTermId\")); });",
+              "pm.test(\"createdBy is the logged-in user\", () => { pm.expect(s.createdBy.fullName).to.eql(\"Rania Fathy\"); pm.expect(Object.keys(s.createdBy).sort()).to.eql([\"_id\", \"fullName\", \"role\"]); });",
+              "pm.test(\"Workflow status is derived as draft\", () => pm.expect(body.data.workflow.status).to.eql(\"draft\"));",
+              "pm.test(\"No preferences is explicit\", () => { pm.expect(body.data.preference).to.eql(null); pm.expect(body.data.preferencesSubmitted).to.eql(false); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Second create for the same term → 409",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{noPreferencesId}}/draft-schedule",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"noPreferencesId\") || \"\")) throw new Error(\"noPreferencesId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "const body = pm.response.json();",
+              "pm.test(\"Clear error message\", () => { pm.expect(body.success).to.eql(false); pm.expect(body.message).to.eql(\"This student already has a schedule for this term\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student with an existing draft → 409",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{existingDraftId}}/draft-schedule",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"existingDraftId\") || \"\")) throw new Error(\"existingDraftId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "const body = pm.response.json();",
+              "pm.test(\"Clear error message\", () => { pm.expect(body.success).to.eql(false); pm.expect(body.message).to.eql(\"This student already has a schedule for this term\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student with a processed schedule → 409",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{processedId}}/draft-schedule",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"processedId\") || \"\")) throw new Error(\"processedId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "const body = pm.response.json();",
+              "pm.test(\"Clear error message\", () => { pm.expect(body.success).to.eql(false); pm.expect(body.message).to.eql(\"This student already has a schedule for this term\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student with a schedule ready for student review → 409",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{readyForReviewId}}/draft-schedule",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"readyForReviewId\") || \"\")) throw new Error(\"readyForReviewId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "const body = pm.response.json();",
+              "pm.test(\"Clear error message\", () => { pm.expect(body.success).to.eql(false); pm.expect(body.message).to.eql(\"This student already has a schedule for this term\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student with a reopened draft → 409",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{reopenedId}}/draft-schedule",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"reopenedId\") || \"\")) throw new Error(\"reopenedId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+              "const body = pm.response.json();",
+              "pm.test(\"Clear error message\", () => { pm.expect(body.success).to.eql(false); pm.expect(body.message).to.eql(\"This student already has a schedule for this term\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET a reopened draft shows its reopen date and reason",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{reopenedId}}/draft-schedule"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"reopenedId\") || \"\")) throw new Error(\"reopenedId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const d = pm.response.json().data;",
+              "pm.test(\"Draft with reopen details\", () => { pm.expect(d.schedule.status).to.eql(\"draft\"); pm.expect(Number.isNaN(Date.parse(d.schedule.reopenedAt))).to.eql(false); pm.expect(d.schedule.reopenReason).to.be.a(\"string\").and.not.empty; });",
+              "pm.test(\"Cannot create again\", () => pm.expect(d.canCreate).to.eql({ allowed: false, reason: \"This student already has a schedule for this term\" }));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Deactivated advising student may receive a draft (B8) → 201",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{deactivatedId}}/draft-schedule",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"deactivatedId\") || \"\")) throw new Error(\"deactivatedId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");",
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"currentTermId\") || \"\")) throw new Error(\"currentTermId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const body = pm.response.json();",
+              "pm.test(\"Standard 201 response\", () => { pm.expect(body.success).to.eql(true); pm.expect(body.message).to.eql(\"Draft schedule created\"); });",
+              "const s = body.data.schedule;",
+              "pm.test(\"Open draft with no courses\", () => { pm.expect(s.status).to.eql(\"draft\"); pm.expect(s.entries).to.eql([]); pm.expect(s.version).to.eql(1); });",
+              "pm.test(\"Linked to the student and the current term\", () => { pm.expect(s.student).to.eql(pm.collectionVariables.get(\"deactivatedId\")); pm.expect(s.term).to.eql(pm.collectionVariables.get(\"currentTermId\")); pm.expect(body.data.term._id).to.eql(pm.collectionVariables.get(\"currentTermId\")); });",
+              "pm.test(\"createdBy is the logged-in user\", () => { pm.expect(s.createdBy.fullName).to.eql(\"Rania Fathy\"); pm.expect(Object.keys(s.createdBy).sort()).to.eql([\"_id\", \"fullName\", \"role\"]); });",
+              "pm.test(\"Workflow status is derived as draft\", () => pm.expect(body.data.workflow.status).to.eql(\"draft\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Normal student → 404",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{normalId}}/draft-schedule",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"normalId\") || \"\")) throw new Error(\"normalId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+              "const body = pm.response.json();",
+              "pm.test(\"Clear error message\", () => { pm.expect(body.success).to.eql(false); pm.expect(body.message).to.eql(\"Advising student not found\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Nonexistent student → 404",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/000000000000000000000062/draft-schedule",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+              "const body = pm.response.json();",
+              "pm.test(\"Clear error message\", () => { pm.expect(body.success).to.eql(false); pm.expect(body.message).to.eql(\"Advising student not found\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Malformed student ID → 400",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/not-an-id/draft-schedule",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "const body = pm.response.json();",
+              "pm.test(\"Clear error message\", () => { pm.expect(body.success).to.eql(false); pm.expect(body.message).to.eql(\"Invalid student ID\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Malformed term → 400",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{doubleClickId}}/draft-schedule",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"term\": \"not-a-term\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"doubleClickId\") || \"\")) throw new Error(\"doubleClickId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "const body = pm.response.json();",
+              "pm.test(\"Clear error message\", () => { pm.expect(body.success).to.eql(false); pm.expect(body.message).to.eql(\"Invalid term ID\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Nonexistent term → 404",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{doubleClickId}}/draft-schedule",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"term\": \"000000000000000000000062\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"doubleClickId\") || \"\")) throw new Error(\"doubleClickId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+              "const body = pm.response.json();",
+              "pm.test(\"Clear error message\", () => { pm.expect(body.success).to.eql(false); pm.expect(body.message).to.eql(\"Term not found\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Term that is not a string → 400",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{doubleClickId}}/draft-schedule",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"term\": {\"$ne\": null}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"doubleClickId\") || \"\")) throw new Error(\"doubleClickId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "const body = pm.response.json();",
+              "pm.test(\"Clear error message\", () => { pm.expect(body.success).to.eql(false); pm.expect(body.message).to.eql(\"Invalid term ID\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Another Advisor's student → 403",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{otherAdvisorId}}/draft-schedule",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"otherAdvisorId\") || \"\")) throw new Error(\"otherAdvisorId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "const body = pm.response.json();",
+              "pm.test(\"Clear error message\", () => { pm.expect(body.success).to.eql(false); pm.expect(body.message).to.eql(\"Only the student's assigned Advisor or a Coordinator can create this draft\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student with no assigned Advisor → 403 for an Advisor",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{noAdvisorId}}/draft-schedule",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"noAdvisorId\") || \"\")) throw new Error(\"noAdvisorId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "const body = pm.response.json();",
+              "pm.test(\"Clear error message\", () => { pm.expect(body.success).to.eql(false); pm.expect(body.message).to.eql(\"This student has no assigned Advisor, so only a Coordinator can create this draft\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as another Advisor (Omar Khaled)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"omar.khaled@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Omar on Rania's student → 403",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{doubleClickId}}/draft-schedule",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"doubleClickId\") || \"\")) throw new Error(\"doubleClickId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "const body = pm.response.json();",
+              "pm.test(\"Clear error message\", () => { pm.expect(body.success).to.eql(false); pm.expect(body.message).to.eql(\"Only the student's assigned Advisor or a Coordinator can create this draft\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Omar on his own assigned student → 201",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{otherAdvisorId}}/draft-schedule",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"otherAdvisorId\") || \"\")) throw new Error(\"otherAdvisorId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");",
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"currentTermId\") || \"\")) throw new Error(\"currentTermId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const body = pm.response.json();",
+              "pm.test(\"Standard 201 response\", () => { pm.expect(body.success).to.eql(true); pm.expect(body.message).to.eql(\"Draft schedule created\"); });",
+              "const s = body.data.schedule;",
+              "pm.test(\"Open draft with no courses\", () => { pm.expect(s.status).to.eql(\"draft\"); pm.expect(s.entries).to.eql([]); pm.expect(s.version).to.eql(1); });",
+              "pm.test(\"Linked to the student and the current term\", () => { pm.expect(s.student).to.eql(pm.collectionVariables.get(\"otherAdvisorId\")); pm.expect(s.term).to.eql(pm.collectionVariables.get(\"currentTermId\")); pm.expect(body.data.term._id).to.eql(pm.collectionVariables.get(\"currentTermId\")); });",
+              "pm.test(\"createdBy is the logged-in user\", () => { pm.expect(s.createdBy.fullName).to.eql(\"Omar Khaled\"); pm.expect(Object.keys(s.createdBy).sort()).to.eql([\"_id\", \"fullName\", \"role\"]); });",
+              "pm.test(\"Workflow status is derived as draft\", () => pm.expect(body.data.workflow.status).to.eql(\"draft\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as removed Advisor (Mariam Ezzat)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"mariam.ezzat@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Removed Advisor → 403",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{doubleClickId}}/draft-schedule",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"doubleClickId\") || \"\")) throw new Error(\"doubleClickId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "const body = pm.response.json();",
+              "pm.test(\"Clear error message\", () => { pm.expect(body.success).to.eql(false); pm.expect(body.message).to.eql(\"You are no longer in the advising system\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as Coordinator (Tarek Nabil)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"tarek.nabil@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Coordinator creates for a student with no assigned Advisor → 201",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{noAdvisorId}}/draft-schedule",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"noAdvisorId\") || \"\")) throw new Error(\"noAdvisorId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");",
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"currentTermId\") || \"\")) throw new Error(\"currentTermId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const body = pm.response.json();",
+              "pm.test(\"Standard 201 response\", () => { pm.expect(body.success).to.eql(true); pm.expect(body.message).to.eql(\"Draft schedule created\"); });",
+              "const s = body.data.schedule;",
+              "pm.test(\"Open draft with no courses\", () => { pm.expect(s.status).to.eql(\"draft\"); pm.expect(s.entries).to.eql([]); pm.expect(s.version).to.eql(1); });",
+              "pm.test(\"Linked to the student and the current term\", () => { pm.expect(s.student).to.eql(pm.collectionVariables.get(\"noAdvisorId\")); pm.expect(s.term).to.eql(pm.collectionVariables.get(\"currentTermId\")); pm.expect(body.data.term._id).to.eql(pm.collectionVariables.get(\"currentTermId\")); });",
+              "pm.test(\"createdBy is the logged-in user\", () => { pm.expect(s.createdBy.fullName).to.eql(\"Tarek Nabil\"); pm.expect(Object.keys(s.createdBy).sort()).to.eql([\"_id\", \"fullName\", \"role\"]); });",
+              "pm.test(\"Workflow status is derived as draft\", () => pm.expect(body.data.workflow.status).to.eql(\"draft\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as Administrator (Hoda Mansour)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"hoda.mansour@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Administrator → 403 (POST)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{doubleClickId}}/draft-schedule",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"doubleClickId\") || \"\")) throw new Error(\"doubleClickId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "const body = pm.response.json();",
+              "pm.test(\"Clear error message\", () => { pm.expect(body.success).to.eql(false); pm.expect(body.message).to.eql(\"You don't have access to this action\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Administrator → 403 (GET)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{doubleClickId}}/draft-schedule"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"doubleClickId\") || \"\")) throw new Error(\"doubleClickId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "const body = pm.response.json();",
+              "pm.test(\"Clear error message\", () => { pm.expect(body.success).to.eql(false); pm.expect(body.message).to.eql(\"You don't have access to this action\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as advising student (Req 62 With preferences)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"req62.with-preferences@student.guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Advising student → 403 (POST)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{doubleClickId}}/draft-schedule",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"doubleClickId\") || \"\")) throw new Error(\"doubleClickId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "const body = pm.response.json();",
+              "pm.test(\"Clear error message\", () => { pm.expect(body.success).to.eql(false); pm.expect(body.message).to.eql(\"You don't have access to this action\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Advising student → 403 (GET)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{withPreferencesId}}/draft-schedule"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"withPreferencesId\") || \"\")) throw new Error(\"withPreferencesId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "const body = pm.response.json();",
+              "pm.test(\"Clear error message\", () => { pm.expect(body.success).to.eql(false); pm.expect(body.message).to.eql(\"You don't have access to this action\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as normal student (Req 62 Normal)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"req62.normal@student.guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Normal student → 403 (POST)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{doubleClickId}}/draft-schedule",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"doubleClickId\") || \"\")) throw new Error(\"doubleClickId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "const body = pm.response.json();",
+              "pm.test(\"Clear error message\", () => { pm.expect(body.success).to.eql(false); pm.expect(body.message).to.eql(\"You don't have access to this action\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as assigned Advisor (Rania Fathy)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"rania.fathy@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Refused requests created nothing (62-62009 still has no schedule)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{doubleClickId}}/draft-schedule"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!/^[a-f0-9]{24}$/i.test(pm.collectionVariables.get(\"doubleClickId\") || \"\")) throw new Error(\"doubleClickId is not set: run the lookup request first (re-seed acl_mohy if the Req 62 students are missing)\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const raw = pm.response.text();",
+              "pm.test(\"No sensitive fields in the response\", () => { [\"email\", \"passwordHash\", \"passwordChangedAt\", \"token\"].forEach(k => pm.expect(raw.includes(`\\\"${k}\\\"`), k).to.eql(false)); });",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const d = pm.response.json().data;",
+              "pm.test(\"Still no schedule\", () => pm.expect(d.schedule).to.eql(null));",
+              "pm.test(\"Still creatable by the assigned Advisor\", () => pm.expect(d.canCreate).to.eql({ allowed: true, reason: null }));"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "seedPassword",
+      "value": "Password123"
+    },
+    {
+      "key": "expectedPriorities",
+      "value": "[\"desiredDaysOff\", \"avoidedTimeRanges\", \"preferredDays\", \"preferredGroups\", \"avoidedDays\"]"
+    },
+    {
+      "key": "currentTermId",
+      "value": ""
+    },
+    {
+      "key": "preferenceUpdatedAt",
+      "value": ""
+    },
+    {
+      "key": "withPreferencesId",
+      "value": ""
+    },
+    {
+      "key": "noPreferencesId",
+      "value": ""
+    },
+    {
+      "key": "existingDraftId",
+      "value": ""
+    },
+    {
+      "key": "processedId",
+      "value": ""
+    },
+    {
+      "key": "normalId",
+      "value": ""
+    },
+    {
+      "key": "otherAdvisorId",
+      "value": ""
+    },
+    {
+      "key": "noAdvisorId",
+      "value": ""
+    },
+    {
+      "key": "deactivatedId",
+      "value": ""
+    },
+    {
+      "key": "doubleClickId",
+      "value": ""
+    },
+    {
+      "key": "readyForReviewId",
+      "value": ""
+    },
+    {
+      "key": "reopenedId",
+      "value": ""
+    }
+  ]
+}

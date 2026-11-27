@@ -154,12 +154,33 @@ export const TIME_SLOTS = Object.freeze([
 ])
 export const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
 
+// Times are stored as 24-hour "HH:mm" but always shown in 12-hour form, as the
+// product manager asked: formatTime('13:45') -> '1:45 PM'. Anything that isn't
+// "HH:mm" is returned unchanged.
+export const formatTime = (time) => {
+  if (typeof time !== 'string' || !TIME_PATTERN.test(time)) return time
+  const [hours, minutes] = time.split(':').map(Number)
+  return `${hours % 12 || 12}:${String(minutes).padStart(2, '0')} ${hours < 12 ? 'AM' : 'PM'}`
+}
+
+// formatTimeRange('08:15', '09:45') -> '8:15 AM–9:45 AM'
+export const formatTimeRange = (startTime, endTime) =>
+  `${formatTime(startTime)}–${formatTime(endTime)}`
+
 // How often a group's meeting happens. A lecture, tutorial or lab group can have
 // several meetings; a student who picks the group attends all of them.
 export const MEETING_FREQUENCIES = Object.freeze({
   WEEKLY: 'weekly',
   BIWEEKLY: 'biweekly',
 })
+
+// Calendars a student can sync their processed schedule to (req 116).
+export const CALENDAR_PROVIDERS = Object.freeze({
+  GOOGLE: 'google',
+})
+
+// The university's time zone: calendar events and term dates use Cairo time.
+export const UNIVERSITY_TIME_ZONE = 'Africa/Cairo'
 
 // Which weeks an every-other-week meeting falls in, as on the GUC timetable: the
 // first week of the academic calendar is odd.
@@ -294,6 +315,111 @@ export const NOTIFICATION_TYPES = Object.freeze({
 export const TRANSACTION_TYPES = Object.freeze({
   REFUND_CREDIT: 'refundCredit',
   PAYMENT_DEBIT: 'paymentDebit',
+})
+
+// ---------------------------------------------------------------------------
+// Sprint 2 requests (statuses fixed by the requirements sheet where it names them)
+// ---------------------------------------------------------------------------
+
+// Whole-schedule swap requests, normal students (reqs 35-39).
+export const SWAP_REQUEST_STATUS = Object.freeze({
+  OPEN: 'open',
+  COMPLETED: 'completed',
+  WITHDRAWN: 'withdrawn',
+  EXPIRED: 'expired',
+})
+
+// Slot-change requests, advising students (reqs 40-48).
+export const SLOT_CHANGE_STATUS = Object.freeze({
+  PENDING: 'pending',
+  APPROVED: 'approved',
+  REJECTED: 'rejected',
+  WITHDRAWN: 'withdrawn',
+})
+
+// Coordinator decisions on mandatory-course removal and exit-exam requests
+// (reqs 64-69, 108-109, 115).
+export const REQUEST_DECISION = Object.freeze({
+  PENDING: 'pending',
+  APPROVED: 'approved',
+  REJECTED: 'rejected',
+})
+
+// Why an Advisor asks to remove a mandatory course (req 64).
+export const MANDATORY_REMOVAL_REASONS = Object.freeze({
+  MAKEUP_ELIGIBILITY: 'makeupEligibility',
+  COMPLETED_OVER_157_HOURS: 'completedOver157Hours',
+  RESTRICTED_PAIR: 'restrictedPair',
+})
+
+// Extra-hours request: the Coordinator's decision (reqs 83-87, 96) and, once
+// approved, how it is settled (reqs 88-102). Two fields, so each owner sets only one.
+export const EXTRA_HOURS_DECISION = Object.freeze({
+  PENDING: 'pending',
+  APPROVED: 'approved',
+  REJECTED: 'rejected',
+  WITHDRAWN: 'withdrawn',
+})
+
+export const SETTLEMENT_STATUS = Object.freeze({
+  AWAITING_PAYMENT_CHOICE: 'awaitingPaymentChoice',
+  PAID: 'paid',
+  DEFERRED_TO_NEXT_INSTALLMENT: 'deferredToNextInstallment',
+  FAILED: 'failed',
+  CANCELLED: 'cancelled',
+  REFUNDED: 'refunded',
+})
+
+// Pay now, or add the amount to the next university installment (req 90).
+export const SETTLEMENT_OPTIONS = Object.freeze({
+  PAY_NOW: 'payNow',
+  NEXT_INSTALLMENT: 'nextInstallment',
+})
+
+// How a "pay now" payment is made (req 91).
+export const PAYMENT_METHODS = Object.freeze({
+  WALLET: 'wallet',
+  GATEWAY: 'gateway',
+})
+
+// One Payment record per attempt (pay now) or per deferred charge (req 92).
+// Pay now: pending -> paid | failed | cancelled; paid -> refunded (req 102).
+// Deferred charge: outstanding -> cancelled (req 102).
+export const PAYMENT_STATUS = Object.freeze({
+  PENDING: 'pending',
+  PAID: 'paid',
+  FAILED: 'failed',
+  CANCELLED: 'cancelled',
+  REFUNDED: 'refunded',
+  OUTSTANDING: 'outstanding',
+})
+
+// EGP per credit hour (req 83). Saved on each request line when it is submitted,
+// so a later price change never alters an existing request or receipt.
+export const EXTRA_HOUR_PRICES = Object.freeze({
+  REPEATED_COURSE: 1000,
+  NEW_COURSE: 800,
+})
+
+// Readable reference numbers (reqs 84, 99), e.g. EH-0001 and DEF-0001.
+export const REFERENCE_PREFIXES = Object.freeze({
+  EXTRA_HOURS_REQUEST: 'EH',
+  DEFERRED_CHARGE: 'DEF',
+  WALLET_PAYMENT: 'WAL',
+})
+
+// Graduation plans (reqs 103-114). Rejection returns the plan to a private draft
+// (req 113), so "rejected" is kept only in the plan's history.
+export const GRADUATION_PLAN_STATUS = Object.freeze({
+  DRAFT: 'draft',
+  SUBMITTED: 'submitted',
+  ACCEPTED: 'accepted',
+})
+
+// Schedule activity history (reqs 123-126): recorded automatically.
+export const SCHEDULE_ACTIVITY_ACTIONS = Object.freeze({
+  PROCESSED: 'processed',
+  REOPENED: 'reopened',
 })
 
 // ---------------------------------------------------------------------------
@@ -449,4 +575,78 @@ export const ADVISING_REASON_LABELS = Object.freeze({
 export const TRANSACTION_TYPE_LABELS = Object.freeze({
   [TRANSACTION_TYPES.REFUND_CREDIT]: 'Refund credit',
   [TRANSACTION_TYPES.PAYMENT_DEBIT]: 'Payment debit',
+})
+
+export const SWAP_REQUEST_STATUS_LABELS = Object.freeze({
+  [SWAP_REQUEST_STATUS.OPEN]: 'Open',
+  [SWAP_REQUEST_STATUS.COMPLETED]: 'Completed',
+  [SWAP_REQUEST_STATUS.WITHDRAWN]: 'Withdrawn',
+  [SWAP_REQUEST_STATUS.EXPIRED]: 'Expired',
+})
+
+export const SLOT_CHANGE_STATUS_LABELS = Object.freeze({
+  [SLOT_CHANGE_STATUS.PENDING]: 'Pending',
+  [SLOT_CHANGE_STATUS.APPROVED]: 'Approved',
+  [SLOT_CHANGE_STATUS.REJECTED]: 'Rejected',
+  [SLOT_CHANGE_STATUS.WITHDRAWN]: 'Withdrawn',
+})
+
+export const REQUEST_DECISION_LABELS = Object.freeze({
+  [REQUEST_DECISION.PENDING]: 'Pending',
+  [REQUEST_DECISION.APPROVED]: 'Approved',
+  [REQUEST_DECISION.REJECTED]: 'Rejected',
+})
+
+export const MANDATORY_REMOVAL_REASON_LABELS = Object.freeze({
+  [MANDATORY_REMOVAL_REASONS.MAKEUP_ELIGIBILITY]:
+    'Incorrectly mandatory: first- or second-makeup eligibility',
+  [MANDATORY_REMOVAL_REASONS.COMPLETED_OVER_157_HOURS]: 'Deferral: more than 157 hours completed',
+  [MANDATORY_REMOVAL_REASONS.RESTRICTED_PAIR]:
+    'Deferral: restricted CS, Math or Physics pair in the same term',
+})
+
+export const EXTRA_HOURS_DECISION_LABELS = Object.freeze({
+  [EXTRA_HOURS_DECISION.PENDING]: 'Pending',
+  [EXTRA_HOURS_DECISION.APPROVED]: 'Approved',
+  [EXTRA_HOURS_DECISION.REJECTED]: 'Rejected',
+  [EXTRA_HOURS_DECISION.WITHDRAWN]: 'Withdrawn',
+})
+
+export const SETTLEMENT_STATUS_LABELS = Object.freeze({
+  [SETTLEMENT_STATUS.AWAITING_PAYMENT_CHOICE]: 'Awaiting payment choice',
+  [SETTLEMENT_STATUS.PAID]: 'Paid',
+  [SETTLEMENT_STATUS.DEFERRED_TO_NEXT_INSTALLMENT]: 'Deferred to next installment',
+  [SETTLEMENT_STATUS.FAILED]: 'Failed',
+  [SETTLEMENT_STATUS.CANCELLED]: 'Cancelled',
+  [SETTLEMENT_STATUS.REFUNDED]: 'Refunded',
+})
+
+export const SETTLEMENT_OPTION_LABELS = Object.freeze({
+  [SETTLEMENT_OPTIONS.PAY_NOW]: 'Pay now',
+  [SETTLEMENT_OPTIONS.NEXT_INSTALLMENT]: 'Next installment',
+})
+
+export const PAYMENT_METHOD_LABELS = Object.freeze({
+  [PAYMENT_METHODS.WALLET]: 'Wallet',
+  [PAYMENT_METHODS.GATEWAY]: 'Payment gateway',
+})
+
+export const PAYMENT_STATUS_LABELS = Object.freeze({
+  [PAYMENT_STATUS.PENDING]: 'Pending',
+  [PAYMENT_STATUS.PAID]: 'Paid',
+  [PAYMENT_STATUS.FAILED]: 'Failed',
+  [PAYMENT_STATUS.CANCELLED]: 'Cancelled',
+  [PAYMENT_STATUS.REFUNDED]: 'Refunded',
+  [PAYMENT_STATUS.OUTSTANDING]: 'Outstanding',
+})
+
+export const GRADUATION_PLAN_STATUS_LABELS = Object.freeze({
+  [GRADUATION_PLAN_STATUS.DRAFT]: 'Draft',
+  [GRADUATION_PLAN_STATUS.SUBMITTED]: 'Submitted',
+  [GRADUATION_PLAN_STATUS.ACCEPTED]: 'Accepted',
+})
+
+export const SCHEDULE_ACTIVITY_ACTION_LABELS = Object.freeze({
+  [SCHEDULE_ACTIVITY_ACTIONS.PROCESSED]: 'Processed',
+  [SCHEDULE_ACTIVITY_ACTIONS.REOPENED]: 'Reopened',
 })
