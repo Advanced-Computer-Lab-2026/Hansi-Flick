@@ -31,7 +31,7 @@ The horizon starts with the current unfinished term (otherwise the next future t
 
 Follow the local setup in `CONTRIBUTING.md` (`npm install`, then a `.env` copied from `.env.example`). Start normally with `npm run dev`. Do not copy production/evaluation database settings for testing.
 
-Seed data is registered through **your existing `server/seed/modules/7amo.js`**. It adds `Graduation Demo Student` (`99-9103`, `graduation.demo@student.guc.edu.eg`, password `Password123`) assigned to the first seeded Advisor. The demo contains two assigned courses, one failed course without an offering, four completed elective slots, a private draft and a pending exam request. Future terms are added only when absent; existing course definitions and other students' records are untouched.
+Seed data is registered through **your existing `server/seed/modules/7amo.js`**. It adds `Karim Ramzy` (`99-9103`, `karim.ramzy@student.guc.edu.eg`, password `Password123`) assigned to the first seeded Advisor. The demo contains two assigned courses, one failed course without an offering, four completed elective slots, a private draft and a pending exam request. Future terms are added only when absent; existing course definitions and other students' records are untouched.
 
 **The repository's `npm run seed` resets the entire configured database. Run it only intentionally against your own disposable database. No real/configured database has been seeded during this implementation.**
 
