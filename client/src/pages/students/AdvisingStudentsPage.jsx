@@ -225,6 +225,7 @@ export default function AdvisingStudentsPage() {
             ? filters.filter((filter) => filter.column !== 'assignedAdvisor')
             : filters
         }
+        hiddenColumns={['studentId']}
         searchPlaceholder="Search by ID, name or email"
         onRowClick={(student) => navigate(`/students/${student._id}`)}
         initialSorting={[{ id: 'fullName', desc: false }]}
