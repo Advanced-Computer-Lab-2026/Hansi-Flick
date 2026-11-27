@@ -4,6 +4,7 @@ import AuthLayout from '@/layout/AuthLayout'
 import ForgotPasswordPage from '@/pages/auth/ForgotPasswordPage'
 import LoginPage from '@/pages/auth/LoginPage'
 import ResetPasswordPage from '@/pages/auth/ResetPasswordPage'
+import { DEV_TOOLS } from '@/components/dev/dev-tools'
 import ComponentsPage from '@/pages/_examples/ComponentsPage'
 import { ROUTED_PAGES } from './pages'
 import { HomeRedirect, NotFound, RequireAuth, RequireRole } from './ProtectedRoute'
@@ -34,9 +35,7 @@ const router = createBrowserRouter([
             ),
           })),
           // Development only: every shared component with example data.
-          ...(import.meta.env.DEV
-            ? [{ path: '/dev/components', element: <ComponentsPage /> }]
-            : []),
+          ...(DEV_TOOLS ? [{ path: '/dev/components', element: <ComponentsPage /> }] : []),
           { path: '*', element: <NotFound /> },
         ],
       },
