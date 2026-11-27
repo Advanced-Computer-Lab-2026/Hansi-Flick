@@ -71,6 +71,22 @@ export default function ExtraHoursRequestsPage() {
   const advisor = user?.role === ROLES.ADVISOR
   const [requests, setRequests] = useState([])
   const [options, setOptions] = useState({ students: [], courses: [] })
+  // Req 83: the chosen student's courses, without the ones they already passed.
+  const [studentCourses, setStudentCourses] = useState(null)
+
+  const chooseStudent = async (form, studentId) => {
+    form.setValue('studentId', studentId, { shouldValidate: true })
+    form.setValue('courseIds', [])
+    setStudentCourses(null)
+    try {
+      const { data } = await api.get('/extra-hours-requests/options', {
+        params: { student: studentId },
+      })
+      setStudentCourses(data?.courses ?? [])
+    } catch (error) {
+      toast.error(getErrorMessage(error))
+    }
+  }
   const [loading, setLoading] = useState(true)
   const [createOpen, setCreateOpen] = useState(false)
   const [action, setAction] = useState(null)
@@ -239,7 +255,18 @@ export default function ExtraHoursRequestsPage() {
               : 'Review requests awaiting your decision'}
           </span>
         }
-        actions={advisor && <Button onClick={() => setCreateOpen(true)}>New request</Button>}
+        actions={
+          advisor && (
+            <Button
+              onClick={() => {
+                setStudentCourses(null)
+                setCreateOpen(true)
+              }}
+            >
+              New request
+            </Button>
+          )
+        }
       />
       <DataTable
         columns={columns}
@@ -302,7 +329,7 @@ export default function ExtraHoursRequestsPage() {
             <>
               <FormField form={form} name="studentId" label="Advising student">
                 {(field) => (
-                  <Select value={field.value} onValueChange={field.onChange}>
+                  <Select value={field.value} onValueChange={(value) => chooseStudent(form, value)}>
                     <SelectTrigger>
                       <SelectValue placeholder="Select a student" />
                     </SelectTrigger>
@@ -319,7 +346,12 @@ export default function ExtraHoursRequestsPage() {
               <FormField form={form} name="courseIds" label="Courses">
                 {(field) => (
                   <div className="max-h-56 space-y-2 overflow-y-auto rounded-md border p-3">
-                    {options.courses.map((course) => (
+                    {!studentCourses && (
+                      <p className="text-sm text-muted-foreground">
+                        Choose a student to see the courses they can still take.
+                      </p>
+                    )}
+                    {(studentCourses ?? []).map((course) => (
                       <label key={course._id} className="flex items-center gap-2 text-sm">
                         <input
                           type="checkbox"
@@ -337,7 +369,7 @@ export default function ExtraHoursRequestsPage() {
                     ))}
                     <p className="pt-1 text-sm text-muted-foreground">
                       Requested hours:{' '}
-                      {options.courses
+                      {(studentCourses ?? [])
                         .filter((course) => field.value.includes(course._id))
                         .reduce((sum, course) => sum + course.creditHours, 0)}
                     </p>
@@ -438,7 +470,10 @@ export default function ExtraHoursRequestsPage() {
                   ))}
                 </div>
                 <div className="mt-2 flex justify-between font-semibold">
-                  <span>Total · {selectedRequest.totalHours} hours</span>
+                  <span>
+                    Total · {selectedRequest.totalHours}{' '}
+                    {selectedRequest.totalHours === 1 ? 'hour' : 'hours'}
+                  </span>
                   <span>{selectedRequest.totalAmount} EGP</span>
                 </div>
               </div>

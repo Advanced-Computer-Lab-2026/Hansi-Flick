@@ -30,7 +30,7 @@
       "value": ""
     },
     {
-      "key": "math103",
+      "key": "csen502",
       "value": ""
     },
     {
@@ -185,14 +185,16 @@
               "  const normal = find(\"59-59011\"), graduating = find(\"79-82001\"), probation = find(\"58-12034\");",
               "  pm.test(\"Seeded students and courses exist (run after a fresh seed)\", () => {",
               "    pm.expect(normal && graduating && probation).to.be.ok;",
-              "    pm.expect(course(\"CSEN 701\") && course(\"MATH 103\") && course(\"DMET 502\")).to.be.ok;",
+              "    pm.expect(course(\"CSEN 701\") && course(\"CSEN 502\") && course(\"DMET 502\")).to.be.ok;",
               "  });",
               "  pm.collectionVariables.set(\"normalStudent\", normal._id);",
               "  pm.collectionVariables.set(\"graduatingStudent\", graduating._id);",
               "  pm.collectionVariables.set(\"probationStudent\", probation._id);",
               "  pm.collectionVariables.set(\"csen701\", course(\"CSEN 701\")._id);",
-              "  pm.collectionVariables.set(\"math103\", course(\"MATH 103\")._id);",
+              "  pm.collectionVariables.set(\"csen502\", course(\"CSEN 502\")._id);",
               "  pm.collectionVariables.set(\"dmet502\", course(\"DMET 502\")._id);",
+              "  // 59-59011 passed MATH 103 (req 83: a passed course cannot be requested).",
+              "  pm.collectionVariables.set(\"passedCourse\", course(\"MATH 103\")._id);",
               "}"
             ]
           }
@@ -243,7 +245,7 @@
         "url": "{{baseUrl}}/extra-hours-requests",
         "body": {
           "mode": "raw",
-          "raw": "{\"studentId\":\"{{normalStudent}}\",\"items\":[{\"courseId\":\"{{csen701}}\",\"creditHours\":2},{\"courseId\":\"{{math103}}\",\"creditHours\":2}]}"
+          "raw": "{\"studentId\":\"{{normalStudent}}\",\"items\":[{\"courseId\":\"{{csen701}}\",\"creditHours\":2},{\"courseId\":\"{{csen502}}\",\"creditHours\":2}]}"
         }
       },
       "event": [
@@ -324,6 +326,63 @@
       ]
     },
     {
+      "name": "A course the student already passed is refused",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-requests",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"studentId\":\"{{normalStudent}}\",\"items\":[{\"courseId\":\"{{passedCourse}}\",\"creditHours\":1}]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "  pm.test(\"Message\", () => pm.expect(pm.response.json().message).to.include(\"already passed\"));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "The course list for a student leaves out what they passed",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-requests/options?student={{normalStudent}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "  const { courses } = pm.response.json().data;",
+              "  pm.test(\"MATH 103 is not offered for this student\", () => {",
+              "    pm.expect(courses.some((c) => c._id === pm.collectionVariables.get(\"passedCourse\"))).to.eql(false);",
+              "    pm.expect(courses.some((c) => c.code === \"CSEN 502\")).to.eql(true);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "Submit 3 hours over two courses with itemized cost",
       "request": {
         "method": "POST",
@@ -336,7 +395,7 @@
         "url": "{{baseUrl}}/extra-hours-requests",
         "body": {
           "mode": "raw",
-          "raw": "{\"studentId\":\"{{normalStudent}}\",\"items\":[{\"courseId\":\"{{csen701}}\",\"creditHours\":2},{\"courseId\":\"{{math103}}\",\"creditHours\":1}]}"
+          "raw": "{\"studentId\":\"{{normalStudent}}\",\"items\":[{\"courseId\":\"{{csen701}}\",\"creditHours\":2},{\"courseId\":\"{{csen502}}\",\"creditHours\":1}]}"
         }
       },
       "event": [
