@@ -111,6 +111,8 @@ async function payWithWallet(request, student) {
   const paymentId = new mongoose.Types.ObjectId()
   let transaction
   try {
+    // A readable reference like the gateway's and deferred charges' ("WAL-0001").
+    const reference = await nextReference(REFERENCE_PREFIXES.WALLET_PAYMENT)
     transaction = await WalletTransaction.create({
       wallet: wallet._id,
       student: student._id,
@@ -128,7 +130,7 @@ async function payWithWallet(request, student) {
       amount,
       settlementOption: SETTLEMENT_OPTIONS.PAY_NOW,
       method: PAYMENT_METHODS.WALLET,
-      transactionReference: String(transaction._id),
+      transactionReference: reference,
       walletTransaction: transaction._id,
       paidAt: new Date(),
     })

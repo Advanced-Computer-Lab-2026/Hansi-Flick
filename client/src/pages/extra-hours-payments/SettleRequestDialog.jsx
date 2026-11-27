@@ -19,7 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { PAYMENT_METHODS, SETTLEMENT_OPTIONS } from '@/constants'
+import { PAYMENT_METHODS, PAYMENT_STATUS, SETTLEMENT_OPTIONS } from '@/constants'
 import api, { getErrorMessage } from '@/lib/api'
 
 export default function SettleRequestDialog({
@@ -61,7 +61,11 @@ export default function SettleRequestDialog({
         })
       }
 
-      toast.success(response.message || 'Settlement processed successfully')
+      // A declined or cancelled gateway attempt is saved, but it is not a success.
+      const failed = [PAYMENT_STATUS.FAILED, PAYMENT_STATUS.CANCELLED].includes(
+        response.data?.payment?.status,
+      )
+      toast[failed ? 'error' : 'success'](response.message || 'Settlement processed successfully')
       onOpenChange(false)
       if (onSuccess) onSuccess(response.data)
     } catch (error) {

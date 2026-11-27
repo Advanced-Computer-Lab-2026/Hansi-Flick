@@ -18,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { PAYMENT_STATUS } from '@/constants'
 import api, { getErrorMessage } from '@/lib/api'
 
 export default function RetryPaymentDialog({ open, onOpenChange, payment, onSuccess }) {
@@ -33,7 +34,11 @@ export default function RetryPaymentDialog({ open, onOpenChange, payment, onSucc
       const response = await api.post(`/extra-hours-payments/payments/${payment._id}/retry`, {
         gatewayOutcome,
       })
-      toast.success(response.message || 'Payment retry processed')
+      // A declined or cancelled retry is saved, but it is not a success.
+      const failed = [PAYMENT_STATUS.FAILED, PAYMENT_STATUS.CANCELLED].includes(
+        response.data?.payment?.status,
+      )
+      toast[failed ? 'error' : 'success'](response.message || 'Payment retry processed')
       onOpenChange(false)
       if (onSuccess) onSuccess(response.data)
     } catch (error) {

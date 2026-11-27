@@ -99,6 +99,18 @@ export default function PaymentsPage() {
   const [costBreakdownRequest, setCostBreakdownRequest] = useState(null)
   const [downloadingId, setDownloadingId] = useState(null)
 
+  // Req 93: only the newest attempt of a request can be retried; an older failed or
+  // cancelled attempt (e.g. one later paid) shows no Retry. The server checks it too.
+  const latestPaymentIds = useMemo(() => {
+    const latest = new Map()
+    for (const p of payments) {
+      const key = String(p.extraHoursRequest?._id ?? p.extraHoursRequest)
+      const current = latest.get(key)
+      if (!current || new Date(p.createdAt) > new Date(current.createdAt)) latest.set(key, p)
+    }
+    return new Set([...latest.values()].map((p) => p._id))
+  }, [payments])
+
   const loadData = async () => {
     setLoading(true)
     try {
@@ -377,18 +389,19 @@ export default function PaymentsPage() {
                   </Button>
                 </>
               )}
-              {(p.status === PAYMENT_STATUS.FAILED || p.status === PAYMENT_STATUS.CANCELLED) && (
-                <Button size="xs" variant="outline" onClick={() => setRetryPaymentItem(p)}>
-                  <RefreshCw className="size-3.5" aria-hidden="true" />
-                  Retry
-                </Button>
-              )}
+              {latestPaymentIds.has(p._id) &&
+                (p.status === PAYMENT_STATUS.FAILED || p.status === PAYMENT_STATUS.CANCELLED) && (
+                  <Button size="xs" variant="outline" onClick={() => setRetryPaymentItem(p)}>
+                    <RefreshCw className="size-3.5" aria-hidden="true" />
+                    Retry
+                  </Button>
+                )}
             </div>
           )
         },
       },
     ],
-    [downloadingId],
+    [downloadingId, latestPaymentIds],
   )
 
   return (
