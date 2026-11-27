@@ -120,6 +120,37 @@ function advisingStatus(schedule, { slotChanges, removals, extraHours, term }, n
     : { status: ADVISING.READY_FOR_STUDENT_REVIEW, blockingStep: 'Student review' }
 }
 
+// Req 52: kinds of request still waiting for an advising student, for list filters.
+export const PENDING_REQUEST_TYPES = Object.freeze({
+  SLOT_CHANGE: 'slotChange',
+  EXTRA_HOURS: 'extraHours',
+  MANDATORY_REMOVAL: 'mandatoryRemoval',
+  PAYMENT_CHOICE: 'paymentChoice',
+  EXIT_EXAM: 'exitExam',
+})
+
+// Uses the same activity as deriveWorkflowStatus (from loadWorkflowActivity).
+export function pendingRequestTypes({ slotChanges = [], removals = [], extraHours = [] } = {}) {
+  const types = []
+  if (slotChanges.some((request) => request.status === SLOT_CHANGE_STATUS.PENDING))
+    types.push(PENDING_REQUEST_TYPES.SLOT_CHANGE)
+  if (extraHours.some((request) => request.decision === EXTRA_HOURS_DECISION.PENDING))
+    types.push(PENDING_REQUEST_TYPES.EXTRA_HOURS)
+  if (removals.some((request) => request.status === REQUEST_DECISION.PENDING))
+    types.push(PENDING_REQUEST_TYPES.MANDATORY_REMOVAL)
+  if (
+    extraHours.some(
+      (request) =>
+        request.decision === EXTRA_HOURS_DECISION.APPROVED &&
+        [SETTLEMENT_STATUS.AWAITING_PAYMENT_CHOICE, SETTLEMENT_STATUS.FAILED].includes(
+          request.settlementStatus,
+        ),
+    )
+  )
+    types.push(PENDING_REQUEST_TYPES.PAYMENT_CHOICE)
+  return types
+}
+
 export function deriveWorkflowStatus(student, schedule, activity = {}, now = Date.now()) {
   const { swaps = [], slotChanges = [], removals = [], extraHours = [], term } = activity
   const result =
