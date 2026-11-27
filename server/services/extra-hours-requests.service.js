@@ -137,6 +137,24 @@ export async function getRequest(user, id) {
   return view(request)
 }
 
+function assertCreditLimits(student, requestedHours, statusCode) {
+  const standardAllowance = getCreditAllowance(student.currentSemester, student.academicStanding)
+  if (standardAllowance == null)
+    throw new AppError(statusCode, 'This student has no standard credit-hour allowance')
+  if (standardAllowance + requestedHours > MAX_TOTAL_CREDIT_HOURS) {
+    throw new AppError(
+      statusCode,
+      `Standard allowance plus requested hours cannot exceed ${MAX_TOTAL_CREDIT_HOURS}`,
+    )
+  }
+  if (student.currentSemester < 9 && requestedHours > 3) {
+    throw new AppError(
+      statusCode,
+      'Students not graduating within a year may request at most 3 hours above their standard allowance',
+    )
+  }
+}
+
 export async function createRequest(advisor, body) {
   const { studentId, termId, items, withBachelorProject = false } = body ?? {}
   if (!studentId || !Array.isArray(items) || items.length === 0) {
@@ -190,25 +208,7 @@ export async function createRequest(advisor, body) {
     return { course: course._id, creditHours, isRepeat: attempted.has(String(course._id)) }
   })
   const requestedHours = normalized.reduce((sum, item) => sum + item.creditHours, 0)
-  const standardAllowance = getCreditAllowance(student.currentSemester, student.academicStanding)
-  if (standardAllowance == null)
-    throw new AppError(400, 'This student has no standard credit-hour allowance')
-  const graduatingWithinYear = student.currentSemester >= 9
-  const maximum = graduatingWithinYear ? MAX_TOTAL_CREDIT_HOURS : standardAllowance + 3
-  if (standardAllowance + requestedHours > MAX_TOTAL_CREDIT_HOURS) {
-    throw new AppError(
-      400,
-      `Standard allowance plus requested hours cannot exceed ${MAX_TOTAL_CREDIT_HOURS}`,
-    )
-  }
-  if (standardAllowance + requestedHours > maximum) {
-    throw new AppError(
-      400,
-      graduatingWithinYear
-        ? `Total hours cannot exceed ${MAX_TOTAL_CREDIT_HOURS}`
-        : 'Students not graduating within a year may request at most 3 hours above their standard allowance',
-    )
-  }
+  assertCreditLimits(student, requestedHours, 400)
   const duplicate = await ExtraHoursRequest.exists({
     student: student._id,
     term: term._id,
@@ -259,12 +259,16 @@ export async function decideRequest(coordinator, id, body) {
     throw new AppError(409, 'Only pending requests can be decided')
   }
   if (decision === EXTRA_HOURS_DECISION.APPROVED) {
-    // Approval confirms the eligibility rules (req 87): a student who has gone on
-    // probation since the request was submitted can no longer receive extra hours.
-    const student = await User.findById(request.student).select('academicStanding').lean()
-    if (student?.academicStanding === ACADEMIC_STANDING.PROBATION) {
+    // Recheck current eligibility before the request becomes available for settlement (req 87).
+    const student = await User.findById(request.student)
+      .select('academicStanding currentSemester')
+      .lean()
+    if (!student) throw new AppError(404, 'Advising student not found')
+    if (student.academicStanding === ACADEMIC_STANDING.PROBATION) {
       throw new AppError(409, 'This student is now on probation and cannot receive extra hours')
     }
+    const requestedHours = request.items.reduce((total, item) => total + item.creditHours, 0)
+    assertCreditLimits(student, requestedHours, 409)
   }
   request.changeStatus(decision, coordinator, note || undefined, 'decision')
   request.decidedBy = coordinator._id

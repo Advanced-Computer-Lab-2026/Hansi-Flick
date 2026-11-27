@@ -49,6 +49,9 @@ const noteSchema = z.object({
 })
 
 const slotName = (slot) => `${SLOT_TYPE_LABELS[slot.slotType]} ${slot.groupNumber}`
+const selectionName = (slot, paired) =>
+  paired ? `${slotName(slot)} and ${slotName(paired)}` : slotName(slot)
+const selectionMeetings = (slot, paired) => [...slot.meetings, ...(paired?.meetings ?? [])]
 
 export default function SlotChangeReviewPage() {
   const { id } = useParams()
@@ -115,7 +118,7 @@ export default function SlotChangeReviewPage() {
   return (
     <>
       <PageHeader
-        title={`${request.course.code} ${SLOT_TYPE_LABELS[request.slotType].toLowerCase()} change`}
+        title={`${request.course.code} ${data.pairedCurrentSlot ? 'tutorial and lab' : SLOT_TYPE_LABELS[request.slotType].toLowerCase()} change`}
         breadcrumbs={breadcrumbs}
         meta={
           <>
@@ -142,7 +145,7 @@ export default function SlotChangeReviewPage() {
                 disabled={Boolean(blockedReason) || !choice?.available}
                 onClick={() => setDialog('approve')}
               >
-                {choice ? `Approve ${slotName(choice)}` : 'Approve'}
+                {choice ? `Approve ${selectionName(choice, choice.pairedSlot)}` : 'Approve'}
               </Button>
             </div>
             <span className="text-xs text-muted-foreground">
@@ -150,7 +153,7 @@ export default function SlotChangeReviewPage() {
                 (!choice
                   ? 'Choose a replacement below to approve'
                   : !choice.available
-                    ? `${slotName(choice)} has a clash or no seats left`
+                    ? `${selectionName(choice, choice.pairedSlot)} has a clash or no seats left`
                     : null)}
             </span>
           </div>
@@ -170,8 +173,10 @@ export default function SlotChangeReviewPage() {
           >
             {data.currentSlot ? (
               <>
-                {slotName(data.currentSlot)}:{' '}
-                {data.currentSlot.meetings.map(describeMeeting).join('; ')}
+                {selectionName(data.currentSlot, data.pairedCurrentSlot)}:{' '}
+                {selectionMeetings(data.currentSlot, data.pairedCurrentSlot)
+                  .map(describeMeeting)
+                  .join('; ')}
               </>
             ) : (
               'No longer exists'
@@ -180,8 +185,10 @@ export default function SlotChangeReviewPage() {
           <Detail label="Student's note">{request.preferenceNote || 'No note'}</Detail>
           {data.replacementSlot && (
             <Detail label="Approved replacement">
-              {slotName(data.replacementSlot)}:{' '}
-              {data.replacementSlot.meetings.map(describeMeeting).join('; ')}
+              {selectionName(data.replacementSlot, data.pairedReplacementSlot)}:{' '}
+              {selectionMeetings(data.replacementSlot, data.pairedReplacementSlot)
+                .map(describeMeeting)
+                .join('; ')}
             </Detail>
           )}
           {request.decidedAt && (
@@ -195,7 +202,11 @@ export default function SlotChangeReviewPage() {
         {request.status === SLOT_CHANGE_STATUS.PENDING && (
           <section className="flex flex-col gap-3">
             <h2 className="font-display text-xl">
-              Other {SLOT_TYPE_LABELS[request.slotType].toLowerCase()} groups
+              Other{' '}
+              {data.pairedCurrentSlot
+                ? 'tutorial and lab'
+                : SLOT_TYPE_LABELS[request.slotType].toLowerCase()}{' '}
+              groups
             </h2>
             <p className="text-sm text-muted-foreground">
               Clashes are checked against every other slot in the student&apos;s week.
@@ -206,7 +217,7 @@ export default function SlotChangeReviewPage() {
               <div className="rounded-xl border bg-card">
                 <EmptyState
                   title="No other groups"
-                  description={`${request.course.code} has no other ${SLOT_TYPE_LABELS[request.slotType].toLowerCase()} groups this term.`}
+                  description={`${request.course.code} has no other ${data.pairedCurrentSlot ? 'matching tutorial and lab' : SLOT_TYPE_LABELS[request.slotType].toLowerCase()} groups this term.`}
                 />
               </div>
             ) : (
@@ -225,16 +236,24 @@ export default function SlotChangeReviewPage() {
                   <TableBody>
                     {data.alternatives.map((slot) => (
                       <TableRow key={slot._id} className={cn(selected === slot._id && 'bg-muted')}>
-                        <TableCell className="font-medium">{slotName(slot)}</TableCell>
+                        <TableCell className="font-medium">
+                          {selectionName(slot, slot.pairedSlot)}
+                        </TableCell>
                         <TableCell>{slot.lectureGroup ?? '–'}</TableCell>
                         <TableCell>
-                          {slot.meetings.map((meeting, index) => (
+                          {selectionMeetings(slot, slot.pairedSlot).map((meeting, index) => (
                             <div key={index}>{describeMeeting(meeting)}</div>
                           ))}
                         </TableCell>
                         <TableCell>
                           <span className={cn(slot.seatsLeft === 0 && 'text-danger-foreground')}>
                             {slot.seatsLeft} of {slot.maxCapacity}
+                            {slot.pairedSlot && (
+                              <div>
+                                {slotName(slot.pairedSlot)}: {slot.pairedSlot.seatsLeft} of{' '}
+                                {slot.pairedSlot.maxCapacity}
+                              </div>
+                            )}
                           </span>
                         </TableCell>
                         <TableCell>
@@ -284,12 +303,14 @@ export default function SlotChangeReviewPage() {
         open={dialog !== null}
         onOpenChange={(next) => !next && setDialog(null)}
         title={
-          dialog === 'approve' && choice ? `Approve ${slotName(choice)}?` : 'Reject this request?'
+          dialog === 'approve' && choice
+            ? `Approve ${selectionName(choice, choice.pairedSlot)}?`
+            : 'Reject this request?'
         }
         description={
           dialog === 'approve' && choice
-            ? `${request.student.fullName} moves from ${slotName(data.currentSlot)} to ${slotName(choice)} (${choice.meetings.map(describeMeeting).join('; ')}). Seats and clashes are checked again. The schedule stays ready for student review.`
-            : `${request.student.fullName} keeps ${data.currentSlot ? slotName(data.currentSlot) : 'the current slot'}.`
+            ? `${request.student.fullName} moves from ${selectionName(data.currentSlot, data.pairedCurrentSlot)} to ${selectionName(choice, choice.pairedSlot)} (${selectionMeetings(choice, choice.pairedSlot).map(describeMeeting).join('; ')}). Seats and clashes are checked again. The schedule stays ready for student review.`
+            : `${request.student.fullName} keeps ${data.currentSlot ? selectionName(data.currentSlot, data.pairedCurrentSlot) : 'the current slot'}.`
         }
         schema={noteSchema}
         defaultValues={{ responseNote: '' }}

@@ -23,6 +23,7 @@ import {
   User,
 } from '../models/index.js'
 import { getAllowance, getProbation } from './advising-details.service.js'
+import { advisingElectiveIssue } from './advising-elective-eligibility.js'
 import { EXTRA_HOURS_EXCLUDED, notOfferedReason } from './mandatory-courses.service.js'
 import { getMandatoryCourseCandidates } from './student-workspace.service.js'
 import AppError from '../utils/app-error.js'
@@ -93,10 +94,8 @@ export function eligibleNonMandatoryOfferings(student, term, offerings, records,
       if (!placement || ![MAJORS.CSEN, MAJORS.DMET].includes(student.major)) return false
       if (course.courseType === COURSE_TYPES.ELECTIVE) {
         return (
-          student.currentSemester >= 9 &&
-          offering.eligibleGroups?.some(
-            (item) => item.major === student.major && item.semester <= student.currentSemester,
-          )
+          advisingElectiveIssue(student.major, student.currentSemester, offering.eligibleGroups) ===
+          null
         )
       }
       return (

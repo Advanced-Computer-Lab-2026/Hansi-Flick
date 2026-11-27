@@ -23,6 +23,7 @@ import {
   SLOT_CHANGE_STATUS,
   SLOT_CHANGE_STATUS_LABELS,
   SLOT_TYPE_LABELS,
+  SLOT_TYPES,
 } from '@/constants'
 import api, { getErrorMessage } from '@/lib/api'
 import { toast } from 'sonner'
@@ -121,14 +122,20 @@ export default function MySlotChangeRequestsPage() {
 
   const slotOptions = useMemo(
     () =>
-      (data?.schedule?.entries ?? []).flatMap((entry) =>
-        (entry.slots ?? []).map((slot) => ({
+      (data?.schedule?.entries ?? []).flatMap((entry) => {
+        const slots = entry.slots ?? []
+        const options = slots.map((slot) => ({
           key: String(slot._id),
           courseId: entry.course._id,
           course: entry.course,
           slot,
-        })),
-      ),
+        }))
+        const tutorial = options.find(({ slot }) => slot.slotType === SLOT_TYPES.TUTORIAL)
+        const lab = slots.find((slot) => slot.slotType === SLOT_TYPES.LAB)
+        if (tutorial && lab)
+          options.push({ ...tutorial, key: `${tutorial.key}-pair`, pairedSlot: lab })
+        return options
+      }),
     [data?.schedule],
   )
 
@@ -142,6 +149,7 @@ export default function MySlotChangeRequestsPage() {
       courseId: selected.courseId,
       slotType: selected.slot.slotType,
       currentSlotId: selected.slot._id,
+      pairedCurrentSlotId: selected.pairedSlot?._id,
       preferenceNote: values.preferenceNote,
     })
     setData((current) => ({
@@ -151,6 +159,7 @@ export default function MySlotChangeRequestsPage() {
           ...request,
           course: selected.course,
           currentSlot: selected.slot,
+          pairedCurrentSlot: selected.pairedSlot,
           replacementSlot: null,
         },
         ...current.requests,
@@ -234,14 +243,12 @@ export default function MySlotChangeRequestsPage() {
             )}
             <div className="flex flex-col gap-1">
               <h2 className="font-display text-lg font-semibold">
-                {deadlinePassed
-                  ? 'Advising deadline passed'
-                  : 'Request a change to one assigned slot'}
+                {deadlinePassed ? 'Advising deadline passed' : 'Request a slot change'}
               </h2>
               <p className="text-sm text-muted-foreground">
                 {deadlinePassed
                   ? 'New slot-change requests are closed for this term.'
-                  : 'Choose the course and current slot. Your advisor will review the request; you cannot change the schedule directly.'}
+                  : 'Choose a slot or a tutorial and lab pair for your advisor to review.'}
               </p>
             </div>
           </div>
@@ -276,7 +283,9 @@ export default function MySlotChangeRequestsPage() {
                   <div>
                     <h3 className="font-display text-lg font-semibold">
                       <span className="font-mono">{request.course?.code}</span> ·{' '}
-                      {SLOT_TYPE_LABELS[request.slotType]}
+                      {request.pairedCurrentSlot
+                        ? 'Tutorial and lab'
+                        : SLOT_TYPE_LABELS[request.slotType]}
                     </h3>
                     <p className="text-xs text-muted-foreground">
                       Submitted {formatDate(request.createdAt)}
@@ -298,9 +307,13 @@ export default function MySlotChangeRequestsPage() {
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   <RequestDetail label="Current slot">
                     {slotLabel(request.currentSlot)}
+                    {request.pairedCurrentSlot && <div>{slotLabel(request.pairedCurrentSlot)}</div>}
                   </RequestDetail>
                   <RequestDetail label="Replacement slot">
                     {slotLabel(request.replacementSlot)}
+                    {request.pairedReplacementSlot && (
+                      <div>{slotLabel(request.pairedReplacementSlot)}</div>
+                    )}
                   </RequestDetail>
                   <RequestDetail label="Preference note">
                     {request.preferenceNote || 'None'}
@@ -324,7 +337,7 @@ export default function MySlotChangeRequestsPage() {
         open={sheetOpen}
         onOpenChange={setSheetOpen}
         title="Submit a slot-change request"
-        description="Select a slot from your schedule and optionally tell your advisor which group or day you prefer."
+        description="Select a slot or a tutorial and lab pair. You can include a preferred group or day."
         schema={requestSchema}
         defaultValues={{ slotId: slotOptions[0]?.key ?? '', preferenceNote: '' }}
         onSubmit={submitRequest}
@@ -347,7 +360,9 @@ export default function MySlotChangeRequestsPage() {
                     {slotOptions.map((option) => (
                       <SelectItem key={option.key} value={option.key}>
                         <span className="font-mono">{option.course.code}</span> ·{' '}
-                        {SLOT_TYPE_LABELS[option.slot.slotType]} {option.slot.groupNumber}
+                        {option.pairedSlot
+                          ? `Tutorial ${option.slot.groupNumber} and lab ${option.pairedSlot.groupNumber}`
+                          : `${SLOT_TYPE_LABELS[option.slot.slotType]} ${option.slot.groupNumber}`}
                       </SelectItem>
                     ))}
                   </SelectContent>

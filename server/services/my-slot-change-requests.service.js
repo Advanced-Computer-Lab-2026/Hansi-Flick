@@ -10,12 +10,14 @@ import { SlotChangeRequest, Term } from '../models/index.js'
 import { loadSchedule } from './schedules.service.js'
 import { notify } from './notification.service.js'
 import AppError from '../utils/app-error.js'
+import { PAIRED_TYPE } from './slot-lecture-group.js'
 
 const requestPopulate = (query) =>
   query
     .populate('course', 'code name')
     .populate('currentSlot', 'slotType groupNumber meetings')
     .populate('replacementSlot', 'slotType groupNumber meetings')
+    .populate('pairedCurrentSlot pairedReplacementSlot', 'slotType groupNumber meetings')
     .populate('decidedBy', 'fullName role')
 
 export async function getMySlotChangeRequests(student) {
@@ -43,7 +45,7 @@ export async function getMySlotChangeRequests(student) {
 }
 
 export async function submitSlotChangeRequest(student, input = {}) {
-  const { courseId, slotType, currentSlotId, preferenceNote } = input
+  const { courseId, slotType, currentSlotId, pairedCurrentSlotId, preferenceNote } = input
 
   if (
     !mongoose.isObjectIdOrHexString(courseId) ||
@@ -80,6 +82,12 @@ export async function submitSlotChangeRequest(student, input = {}) {
     (item) => String(item?._id) === String(currentSlotId) && item.slotType === slotType,
   )
   if (!slot) throw new AppError(400, 'The selected slot is not assigned to this course')
+  const pairedSlot = entry.slots.find(
+    (item) => String(item?._id) === pairedCurrentSlotId && item.slotType === PAIRED_TYPE[slotType],
+  )
+  if (pairedCurrentSlotId !== undefined && !pairedSlot) {
+    throw new AppError(400, 'Choose the assigned tutorial and lab of the same course')
+  }
 
   // One pending request per slot: a second one would ask for the same change twice.
   const alreadyPending = await SlotChangeRequest.exists({
@@ -103,6 +111,7 @@ export async function submitSlotChangeRequest(student, input = {}) {
     offering: entry.offering._id,
     slotType,
     currentSlot: slot._id,
+    pairedCurrentSlot: pairedSlot?._id,
     preferenceNote: note || undefined,
     advisor: student.assignedAdvisor,
     status: SLOT_CHANGE_STATUS.PENDING,

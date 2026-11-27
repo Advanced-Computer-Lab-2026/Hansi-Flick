@@ -19,8 +19,14 @@ export function errorHandler(err, _req, res, _next) {
     return respond.error(res, { status: 400, message: 'Some fields are invalid', errors })
   }
 
-  if (err instanceof mongoose.Error.VersionError || err instanceof mongoose.Error.DocumentNotFoundError) {
-    return respond.error(res, { status: 409, message: 'This record changed. Refresh and try again' })
+  if (
+    err instanceof mongoose.Error.VersionError ||
+    err instanceof mongoose.Error.DocumentNotFoundError
+  ) {
+    return respond.error(res, {
+      status: 409,
+      message: 'This record changed. Refresh and try again',
+    })
   }
 
   if (err instanceof mongoose.Error.CastError) {

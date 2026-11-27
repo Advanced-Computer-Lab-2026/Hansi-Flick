@@ -509,7 +509,7 @@
       ]
     },
     {
-      "name": "010 mandatory fills the allowance (D6)",
+      "name": "010 allowance full with no eligible electives",
       "request": {
         "method": "GET",
         "header": [],
@@ -528,11 +528,9 @@
               "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
               "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
               "pm.test(\"28 of 28 used by mandatory\", () => { pm.expect(data.allowance).to.eql(28); pm.expect(data.usedMandatory).to.eql(28); pm.expect(data.remaining).to.eql(0); });",
-              "pm.test(\"Still listed, all flagged\", () => { pm.expect(data.courses.length).to.be.above(0); data.courses.forEach((c) => pm.expect(c.fitsRemaining).to.eql(false)); });",
-              "pm.test(\"CSEN 701 → MANDATORY\", () => pm.expect(ex(\"CSEN 701\") && ex(\"CSEN 701\").reasonCode).to.eql(\"MANDATORY\"));",
-              "pm.test(\"Only electives are listed\", () => data.courses.forEach((c) => pm.expect(c.courseType).to.eql(\"elective\")));",
-              "pm.test(\"CSEN 911 is eligible\", () => pm.expect(ok(\"CSEN 911\")).to.be.an(\"object\"));",
-              "pm.test(\"CSEN 1090 → ELECTIVE_PARITY\", () => pm.expect(ex(\"CSEN 1090\") && ex(\"CSEN 1090\").reasonCode).to.eql(\"ELECTIVE_PARITY\"));",
+              "pm.test(\"Semester 7 electives are excluded\", () => pm.expect(data.courses.filter((c) => c.courseType === \"elective\")).to.have.lengthOf(0));",
+              "pm.test(\"CSEN 701 remains mandatory\", () => pm.expect(ex(\"CSEN 701\").reasonCode).to.eql(\"MANDATORY\"));",
+              "pm.test(\"CSEN 911 is too early\", () => pm.expect(ex(\"CSEN 911\").reasonCode).to.eql(\"SEMESTER_AHEAD\"));",
               "}"
             ]
           }
@@ -561,9 +559,9 @@
               "pm.test(\"Allowance and remaining null\", () => { pm.expect(data.allowance).to.eql(null); pm.expect(data.remaining).to.eql(null); pm.expect(data.allowanceNote).to.eql(\"Not defined for this semester\"); });",
               "pm.test(\"fitsRemaining null\", () => data.courses.forEach((c) => pm.expect(c.fitsRemaining).to.eql(null)));",
               "pm.test(\"CSEN 701 → SEMESTER_AHEAD\", () => pm.expect(ex(\"CSEN 701\") && ex(\"CSEN 701\").reasonCode).to.eql(\"SEMESTER_AHEAD\"));",
-              "pm.test(\"DMET 913 is eligible\", () => pm.expect(ok(\"DMET 913\")).to.be.an(\"object\"));",
-              "pm.test(\"CSEN 1090 is eligible\", () => pm.expect(ok(\"CSEN 1090\")).to.be.an(\"object\"));",
-              "pm.test(\"CSEN 911 → PREREQ_UNMET\", () => pm.expect(ex(\"CSEN 911\") && ex(\"CSEN 911\").reasonCode).to.eql(\"PREREQ_UNMET\"));",
+              "pm.test(\"DMET 913 is too early\", () => pm.expect(ex(\"DMET 913\").reasonCode).to.eql(\"SEMESTER_AHEAD\"));",
+              "pm.test(\"CSEN 1090 is too early\", () => pm.expect(ex(\"CSEN 1090\").reasonCode).to.eql(\"SEMESTER_AHEAD\"));",
+              "pm.test(\"CSEN 911 has an unmet prerequisite\", () => pm.expect(ex(\"CSEN 911\").reasonCode).to.eql(\"PREREQ_UNMET\"));",
               "}"
             ]
           }
@@ -676,7 +674,7 @@
       ]
     },
     {
-      "name": "016 origin 9 in semester 7 → eligible",
+      "name": "016 semester 7: electives are too early",
       "request": {
         "method": "GET",
         "header": [],
@@ -694,9 +692,8 @@
               "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
               "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
               "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-              "pm.test(\"CSEN 911 is eligible\", () => pm.expect(ok(\"CSEN 911\")).to.be.an(\"object\"));",
-              "pm.test(\"Elective with origin 9\", () => { pm.expect(ok(\"CSEN 911\").courseType).to.eql(\"elective\"); pm.expect(ok(\"CSEN 911\").curriculumSemester).to.eql(9); });",
-              "pm.test(\"CSEN 1090 → ELECTIVE_PARITY\", () => pm.expect(ex(\"CSEN 1090\") && ex(\"CSEN 1090\").reasonCode).to.eql(\"ELECTIVE_PARITY\"));",
+              "pm.test(\"CSEN 911 is too early\", () => pm.expect(ex(\"CSEN 911\").reasonCode).to.eql(\"SEMESTER_AHEAD\"));",
+              "pm.test(\"DMET 913 with no fixed semester is too early\", () => pm.expect(ex(\"DMET 913\").reasonCode).to.eql(\"SEMESTER_AHEAD\"));",
               "}"
             ]
           }
@@ -704,7 +701,7 @@
       ]
     },
     {
-      "name": "017 origin 9 in semester 8 → ELECTIVE_PARITY",
+      "name": "017 semester 8: electives are too early",
       "request": {
         "method": "GET",
         "header": [],
@@ -722,9 +719,8 @@
               "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
               "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
               "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-              "pm.test(\"CSEN 911 → ELECTIVE_PARITY\", () => pm.expect(ex(\"CSEN 911\") && ex(\"CSEN 911\").reasonCode).to.eql(\"ELECTIVE_PARITY\"));",
-              "pm.test(\"Parity reason text\", () => pm.expect(ex(\"CSEN 911\").reason).to.eql(\"Elective for odd semesters (origin 9); student is in semester 8\"));",
-              "pm.test(\"DMET 913 is eligible\", () => pm.expect(ok(\"DMET 913\")).to.be.an(\"object\"));",
+              "pm.test(\"CSEN 911 is too early\", () => pm.expect(ex(\"CSEN 911\").reasonCode).to.eql(\"SEMESTER_AHEAD\"));",
+              "pm.test(\"Semester cutoff is explained\", () => pm.expect(ex(\"CSEN 911\").reason).to.eql(\"Electives are available from semester 9\"));",
               "}"
             ]
           }
@@ -732,7 +728,7 @@
       ]
     },
     {
-      "name": "018 semester 10: origin 9 blocked, no-origin elective eligible",
+      "name": "018 semester 10: matching elective groups are eligible",
       "request": {
         "method": "GET",
         "header": [],
@@ -750,7 +746,7 @@
               "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
               "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
               "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-              "pm.test(\"CSEN 911 → ELECTIVE_PARITY\", () => pm.expect(ex(\"CSEN 911\") && ex(\"CSEN 911\").reasonCode).to.eql(\"ELECTIVE_PARITY\"));",
+              "pm.test(\"CSEN 911 is eligible in semester 10\", () => pm.expect(ok(\"CSEN 911\")).to.be.an(\"object\"));",
               "pm.test(\"DMET 913 is eligible\", () => pm.expect(ok(\"DMET 913\")).to.be.an(\"object\"));",
               "}"
             ]
@@ -759,7 +755,7 @@
       ]
     },
     {
-      "name": "019 semester 10: origin 10 elective eligible",
+      "name": "019 semester 10: elective without a matching group is excluded",
       "request": {
         "method": "GET",
         "header": [],
@@ -777,8 +773,7 @@
               "const ex = (code) => (data.excluded || []).find((c) => c.code === code);",
               "const ok = (code) => (data.courses || []).find((c) => c.code === code);",
               "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-              "pm.test(\"CSEN 1090 is eligible\", () => pm.expect(ok(\"CSEN 1090\")).to.be.an(\"object\"));",
-              "pm.test(\"Origin 10\", () => pm.expect(ok(\"CSEN 1090\").curriculumSemester).to.eql(10));",
+              "pm.test(\"CSEN 1090 has no eligible group\", () => pm.expect(ex(\"CSEN 1090\").reasonCode).to.eql(\"NO_ELIGIBLE_GROUP\"));",
               "}"
             ]
           }

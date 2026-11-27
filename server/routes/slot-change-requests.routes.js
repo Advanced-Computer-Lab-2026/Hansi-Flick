@@ -37,6 +37,8 @@ function summary(request) {
     course: request.course,
     currentSlot: request.currentSlot,
     replacementSlot: request.replacementSlot,
+    pairedCurrentSlot: request.pairedCurrentSlot,
+    pairedReplacementSlot: request.pairedReplacementSlot,
     schedule: request.schedule,
   }
 }
@@ -63,6 +65,10 @@ async function visibleRequestFilter(req, query) {
     .populate('course', 'code name creditHours')
     .populate('currentSlot', 'slotType groupNumber meetings room maxCapacity assignedCount')
     .populate('replacementSlot', 'slotType groupNumber meetings room maxCapacity assignedCount')
+    .populate(
+      'pairedCurrentSlot pairedReplacementSlot',
+      'slotType groupNumber meetings room maxCapacity assignedCount',
+    )
     .populate('schedule', 'status version term')
     .sort({ createdAt: -1 })
     .lean()
