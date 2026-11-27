@@ -4,6 +4,7 @@ import {
   ADVISING_WORKFLOW_STATUS as ADVISING,
   EXTRA_HOURS_DECISION,
   NORMAL_WORKFLOW_STATUS as NORMAL,
+  REQUEST_DECISION,
   ROLES,
   SCHEDULE_STATUS,
   SETTLEMENT_STATUS,
@@ -11,7 +12,12 @@ import {
   SWAP_REQUEST_STATUS,
 } from '../constants/index.js'
 import { ExtraHoursRequest, MandatoryRemovalRequest, SwapRequest, Term } from '../models/index.js'
-import { deriveWorkflowStatus, loadWorkflowActivity } from './workflow.service.js'
+import {
+  PENDING_REQUEST_TYPES as PENDING,
+  deriveWorkflowStatus,
+  loadWorkflowActivity,
+  pendingRequestTypes,
+} from './workflow.service.js'
 
 const normal = { _id: 'normal', role: ROLES.NORMAL_STUDENT }
 const partner = { _id: 'partner', role: ROLES.NORMAL_STUDENT }
@@ -124,4 +130,33 @@ test('advising workflow prioritizes unresolved decisions and tracks settlement a
   request.settlementStatus = SETTLEMENT_STATUS.PAID
   assert.equal(status(review, { extraHours: [request] }), ADVISING.READY_TO_PROCESS)
   assert.equal(status(processed, { extraHours: [request] }), ADVISING.PROCESSED)
+})
+
+test('req 52: pending-request types list every kind still waiting', () => {
+  assert.deepEqual(pendingRequestTypes(), [])
+  assert.deepEqual(
+    pendingRequestTypes({
+      slotChanges: [{ status: SLOT_CHANGE_STATUS.PENDING }],
+      removals: [{ status: REQUEST_DECISION.PENDING }],
+      extraHours: [
+        { decision: EXTRA_HOURS_DECISION.PENDING },
+        {
+          decision: EXTRA_HOURS_DECISION.APPROVED,
+          settlementStatus: SETTLEMENT_STATUS.AWAITING_PAYMENT_CHOICE,
+        },
+      ],
+    }),
+    [PENDING.SLOT_CHANGE, PENDING.EXTRA_HOURS, PENDING.MANDATORY_REMOVAL, PENDING.PAYMENT_CHOICE],
+  )
+  // Decided or settled requests are no longer waiting.
+  assert.deepEqual(
+    pendingRequestTypes({
+      slotChanges: [{ status: SLOT_CHANGE_STATUS.APPROVED }],
+      removals: [{ status: REQUEST_DECISION.REJECTED }],
+      extraHours: [
+        { decision: EXTRA_HOURS_DECISION.APPROVED, settlementStatus: SETTLEMENT_STATUS.PAID },
+      ],
+    }),
+    [],
+  )
 })

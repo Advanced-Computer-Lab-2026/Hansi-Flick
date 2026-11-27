@@ -87,7 +87,10 @@ export default function ExitExamsPage() {
     {
       accessorKey: 'decidedAt',
       header: 'Decision date',
-      cell: ({ getValue }) => (getValue() ? new Date(getValue()).toLocaleDateString() : '—'),
+      cell: ({ getValue }) =>
+        getValue()
+          ? new Date(getValue()).toLocaleDateString('en-GB', { dateStyle: 'medium' })
+          : '—',
     },
     ...(coordinator
       ? [

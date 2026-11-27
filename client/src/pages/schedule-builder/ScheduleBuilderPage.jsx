@@ -289,7 +289,7 @@ function Builder({ studentId, term, user }) {
                     {dirty
                       ? 'Unsaved changes'
                       : data.schedule.updatedAt
-                        ? `Saved ${new Date(data.schedule.updatedAt).toLocaleString()}`
+                        ? `Saved ${new Date(data.schedule.updatedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}`
                         : 'No saved changes'}
                   </span>
                 </div>

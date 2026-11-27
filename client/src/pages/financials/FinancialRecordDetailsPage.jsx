@@ -30,7 +30,7 @@ const REVERSAL_ACTIONS = {
 
 function Detail({ label, children }) {
   return (
-    <div className="flex flex-col gap-1 border-b py-3 last:border-b-0">
+    <div className="flex flex-col gap-1">
       <dt className="text-sm text-muted-foreground">{label}</dt>
       <dd className="text-sm font-medium">{children || 'N/A'}</dd>
     </div>
@@ -136,7 +136,7 @@ function FinancialRecordDetails({ id }) {
         }
       />
 
-      <dl className="rounded-xl border bg-card px-5">
+      <dl className="grid gap-x-6 gap-y-5 rounded-xl border bg-card p-5 sm:grid-cols-2 lg:grid-cols-3">
         <Detail label="Student ID">
           {record.studentId && <StudentId studentId={record.studentId} />}
         </Detail>

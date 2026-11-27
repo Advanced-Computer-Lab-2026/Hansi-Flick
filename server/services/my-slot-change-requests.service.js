@@ -89,6 +89,20 @@ export async function submitSlotChangeRequest(student, input = {}) {
     throw new AppError(400, 'Choose the assigned tutorial and lab of the same course')
   }
 
+  // One pending request per slot: a second one would ask for the same change twice.
+  const alreadyPending = await SlotChangeRequest.exists({
+    student: student._id,
+    schedule: schedule._id,
+    currentSlot: slot._id,
+    status: SLOT_CHANGE_STATUS.PENDING,
+  })
+  if (alreadyPending) {
+    throw new AppError(
+      409,
+      `You already have a pending request for this ${entry.course.code} slot. Withdraw it to ask again`,
+    )
+  }
+
   const request = await SlotChangeRequest.create({
     student: student._id,
     term: term._id,
