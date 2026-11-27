@@ -119,6 +119,9 @@ export default function StudentsPage() {
               {row.original.studentType === STUDENT_TYPES.ADVISING && (
                 <StatusBadge label={STUDENT_TYPE_LABELS[STUDENT_TYPES.ADVISING]} tone="info" />
               )}
+              {row.original.academicStanding === ACADEMIC_STANDING.PROBATION && (
+                <StatusBadge status={ACADEMIC_STANDING.PROBATION} />
+              )}
               {row.original.accountStatus === ACCOUNT_STATUS.INACTIVE && (
                 <StatusBadge status={ACCOUNT_STATUS.INACTIVE} />
               )}
@@ -133,11 +136,8 @@ export default function StudentsPage() {
         cell: ({ getValue }) => MAJOR_LABELS[getValue()] ?? getValue(),
       },
       { accessorKey: 'currentSemester', header: 'Semester' },
-      {
-        accessorKey: 'academicStanding',
-        header: 'Academic standing',
-        cell: ({ getValue }) => <StatusBadge status={getValue()} />,
-      },
+      // Hidden: a Probation tag shows it, and the filter and search still use it.
+      { accessorKey: 'academicStanding', header: 'Academic standing' },
       {
         id: 'assignedAdvisor',
         accessorFn: (student) => student.assignedAdvisor?._id ?? 'unassigned',
@@ -238,7 +238,7 @@ export default function StudentsPage() {
         data={students}
         loading={loading}
         filters={filters}
-        hiddenColumns={['studentId', 'studentType', 'accountStatus']}
+        hiddenColumns={['studentId', 'studentType', 'accountStatus', 'academicStanding']}
         searchPlaceholder="Search by ID, name or email"
         onRowClick={(student) => navigate(`/students/${student._id}`)}
         initialSorting={[{ id: 'fullName', desc: false }]}
