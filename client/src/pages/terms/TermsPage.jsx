@@ -288,7 +288,7 @@ export default function TermsPage() {
               enableSorting: false,
               cell: ({ row }) => (
                 <Button
-                  variant="ghost"
+                  variant="outline"
                   size="sm"
                   disabled={Boolean(openingId)}
                   onClick={() => startEdit(row.original)}

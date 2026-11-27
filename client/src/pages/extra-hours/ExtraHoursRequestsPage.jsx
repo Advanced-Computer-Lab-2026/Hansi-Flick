@@ -330,13 +330,23 @@ export default function ExtraHoursRequestsPage() {
               <FormField form={form} name="studentId" label="Advising student">
                 {(field) => (
                   <Select value={field.value} onValueChange={(value) => chooseStudent(form, value)}>
-                    <SelectTrigger>
+                    <SelectTrigger className="w-full">
                       <SelectValue placeholder="Select a student" />
                     </SelectTrigger>
-                    <SelectContent>
+                    {/* As wide as the field; a long name is cut with "…" (full name on hover). */}
+                    <SelectContent
+                      position="popper"
+                      className="max-w-(--radix-select-trigger-width)"
+                    >
                       {options.students.map((student) => (
-                        <SelectItem key={student._id} value={student._id}>
-                          {student.fullName} ({student.studentId})
+                        <SelectItem
+                          key={student._id}
+                          value={student._id}
+                          title={`${student.fullName} (${student.studentId})`}
+                        >
+                          <span className="truncate">
+                            {student.fullName} ({student.studentId})
+                          </span>
                         </SelectItem>
                       ))}
                     </SelectContent>

@@ -18,7 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { ACCOUNT_STATUS } from '@/constants'
+import { ACCOUNT_STATUS, ACCOUNT_STATUS_LABELS } from '@/constants'
 import api, { getErrorMessage } from '@/lib/api'
 
 const advisorSchema = z.object({
@@ -79,28 +79,34 @@ export default function AdvisorsPage() {
 
   const columns = useMemo(
     () => [
-      { accessorKey: 'fullName', header: 'Advisor' },
+      {
+        // Tags mark the exceptions: removed from advising, inactive account.
+        accessorKey: 'fullName',
+        header: 'Advisor',
+        cell: ({ row }) => (
+          <span className="flex flex-wrap items-center gap-1.5">
+            <span className="font-medium">{row.original.fullName}</span>
+            {!row.original.inAdvisingSystem && (
+              <StatusBadge label="Removed from advising" tone="neutral" />
+            )}
+            {row.original.accountStatus === ACCOUNT_STATUS.INACTIVE && (
+              <StatusBadge status={ACCOUNT_STATUS.INACTIVE} />
+            )}
+          </span>
+        ),
+      },
       {
         accessorKey: 'email',
         header: 'GUC email',
         cell: ({ getValue }) => <span className="font-mono text-xs">{getValue()}</span>,
       },
+      // Hidden: shown as tags, still used by the filters and search.
       {
         id: 'advisingStatus',
         accessorFn: (advisor) => (advisor.inAdvisingSystem ? 'in' : 'removed'),
         header: 'Advising system',
-        cell: ({ getValue }) =>
-          getValue() === 'in' ? (
-            <StatusBadge label="In advising system" tone="success" />
-          ) : (
-            <StatusBadge label="Removed" tone="neutral" />
-          ),
       },
-      {
-        accessorKey: 'accountStatus',
-        header: 'Account',
-        cell: ({ getValue }) => <StatusBadge status={getValue()} />,
-      },
+      { accessorKey: 'accountStatus', header: 'Account' },
       { accessorKey: 'assignedStudentCount', header: 'Assigned students' },
       {
         id: 'actions',
@@ -150,6 +156,7 @@ export default function AdvisorsPage() {
         columns={columns}
         data={advisors}
         loading={loading}
+        hiddenColumns={['advisingStatus', 'accountStatus']}
         searchPlaceholder="Search by advisor name or email"
         filters={[
           {
@@ -159,6 +166,14 @@ export default function AdvisorsPage() {
               { value: 'in', label: 'In advising system' },
               { value: 'removed', label: 'Removed' },
             ],
+          },
+          {
+            column: 'accountStatus',
+            label: 'Account status',
+            options: Object.values(ACCOUNT_STATUS).map((value) => ({
+              value,
+              label: ACCOUNT_STATUS_LABELS[value],
+            })),
           },
         ]}
         emptyState={{

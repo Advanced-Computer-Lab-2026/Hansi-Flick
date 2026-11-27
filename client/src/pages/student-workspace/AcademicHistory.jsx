@@ -137,10 +137,12 @@ const gradeColumn = {
     <ul className="space-y-2">
       {row.original.attempts.map((attempt) => (
         <li key={attempt._id} className="flex h-6 items-center gap-2">
-          {attempt.status !== COURSE_RECORD_STATUS.PASSED && (
+          {/* Only the passing grade; an earlier attempt shows just its tag (e.g. Failed). */}
+          {attempt.status === COURSE_RECORD_STATUS.PASSED ? (
+            <span className="font-mono">{attempt.grade ?? 'Not graded'}</span>
+          ) : (
             <StatusBadge status={attempt.status} />
           )}
-          <span className="font-mono">{attempt.grade ?? 'Not graded'}</span>
         </li>
       ))}
     </ul>

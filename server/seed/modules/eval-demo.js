@@ -689,7 +689,7 @@ async function seedExtraHours(base, examples) {
   }
 }
 
-// Reqs 103-115. Built from 7amo's Graduation Demo Student (99-9103): the same
+// Reqs 103-115. Built from 7amo's graduation demo student, Karim Ramzy (99-9103): the same
 // curriculum, the same two courses left to place and the same failed course with no
 // repeat offering. Submitted and accepted plans are checked with the app's own final
 // validation, so the seed fails loudly if they would not be valid.

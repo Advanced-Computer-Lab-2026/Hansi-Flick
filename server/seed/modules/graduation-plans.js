@@ -98,8 +98,8 @@ export default async function seedGraduationPlans(base) {
   )
   const advisor = base.users.advisors[0]
   const student = await new User({
-    fullName: 'Graduation Demo Student',
-    email: 'graduation.demo@student.guc.edu.eg',
+    fullName: 'Karim Ramzy',
+    email: 'karim.ramzy@student.guc.edu.eg',
     passwordHash: await bcrypt.hash('Password123', 10),
     role: ROLES.ADVISING_STUDENT,
     studentId: '99-9103',

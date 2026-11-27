@@ -565,7 +565,7 @@
         "url": "{{baseUrl}}/auth/login",
         "body": {
           "mode": "raw",
-          "raw": "{\"email\": \"graduation.demo@student.guc.edu.eg\", \"password\": \"Password123\"}",
+          "raw": "{\"email\": \"karim.ramzy@student.guc.edu.eg\", \"password\": \"Password123\"}",
           "options": {
             "raw": {
               "language": "json"

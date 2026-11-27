@@ -10,6 +10,8 @@ export default defineConfig(({ mode }) => {
   const apiPort = env.PORT || 5001
 
   return {
+    // VITE_* settings (e.g. VITE_DEV_TOOLS) come from the same root .env.
+    envDir: '..',
     plugins: [react(), tailwindcss()],
     resolve: {
       // import { Button } from '@/components/ui/button'
