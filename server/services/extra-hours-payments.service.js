@@ -174,7 +174,7 @@ export async function getPaymentReceiptData(student, paymentId) {
 }
 
 // Req 95: View the status and decision history of an extra-hours request.
-// Accessible to Advising Student (their own), Advisor, Coordinator and Administrator.
+// Advisors can view history for students currently assigned to them.
 export async function getExtraHoursRequestHistory(user, requestId) {
   assertObjectId(requestId, 'request ID')
   const request = await ExtraHoursRequest.findById(requestId)
@@ -193,6 +193,15 @@ export async function getExtraHoursRequestHistory(user, requestId) {
     String(request.student?._id ?? request.student) !== String(user._id)
   ) {
     throw new AppError(403, 'You may view only your own requests')
+  }
+  if (user.role === ROLES.ADVISOR) {
+    const assigned =
+      request.student &&
+      (await User.exists({
+        _id: request.student._id,
+        assignedAdvisor: user._id,
+      }))
+    if (!assigned) throw new AppError(403, 'You may view history only for your assigned students')
   }
 
   return {
