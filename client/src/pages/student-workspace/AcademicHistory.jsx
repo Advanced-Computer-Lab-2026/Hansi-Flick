@@ -6,7 +6,12 @@ import StatCard, { StatGroup } from '@/components/StatCard'
 import StatusBadge from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { COURSE_RECORD_STATUS_LABELS, MAJOR_LABELS, SEASON_LABELS } from '@/constants'
+import {
+  COURSE_RECORD_STATUS,
+  COURSE_RECORD_STATUS_LABELS,
+  MAJOR_LABELS,
+  SEASON_LABELS,
+} from '@/constants'
 import api, { getErrorMessage } from '@/lib/api'
 
 const courseColumns = [
@@ -36,6 +41,38 @@ const courseColumns = [
   },
 ]
 
+// Current courses: the term is in the section title, so no term column. A course
+// taken before (e.g. failed, now retaken) gets a Retake tag; the Transcript has its grades.
+const isRetake = (row) => row.attempts.some((a) => a.status !== COURSE_RECORD_STATUS.CURRENT)
+
+const currentCourseColumns = courseColumns.map((column) =>
+  column.accessorKey === 'name'
+    ? {
+        ...column,
+        cell: (context) => (
+          <span className="flex min-w-44 flex-wrap items-center gap-2">
+            {column.cell(context)}
+            {isRetake(context.row.original) && <StatusBadge label="Retake" tone="info" />}
+          </span>
+        ),
+      }
+    : column,
+)
+
+// "2026/2027 Winter", from the current attempts (more than one term is listed).
+const currentTermOf = (rows) =>
+  [
+    ...new Set(
+      rows.flatMap((row) =>
+        row.attempts
+          .filter((a) => a.status === COURSE_RECORD_STATUS.CURRENT)
+          .map((a) => `${a.academicYear} ${SEASON_LABELS[a.season] ?? a.season}`),
+      ),
+    ),
+  ].join(', ')
+
+// A failed attempt shows just its Failed tag; its grade is on the Transcript. Search
+// still finds it.
 const attemptsColumn = {
   id: 'attempts',
   header: 'Recorded attempts and grades',
@@ -55,13 +92,59 @@ const attemptsColumn = {
               {attempt.academicYear} · {SEASON_LABELS[attempt.season] ?? attempt.season}
             </span>
             <StatusBadge status={attempt.status} />
-            <span className="font-mono">{attempt.grade ?? 'Not graded'}</span>
+            {attempt.status !== COURSE_RECORD_STATUS.FAILED && (
+              <span className="font-mono">{attempt.grade ?? 'Not graded'}</span>
+            )}
           </li>
         ))}
       </ul>
     ) : (
       <span className="text-muted-foreground">Not taken</span>
     ),
+}
+
+// Completed courses: the attempts split into Term and Grade, one line per attempt in
+// the same order, so an earlier Failed attempt lines up with its grade. Only Passed
+// goes untagged. Term also carries the status words, so search still finds them.
+const termColumn = {
+  id: 'term',
+  header: 'Term',
+  accessorFn: (row) =>
+    row.attempts
+      .map(
+        (a) =>
+          `${a.academicYear} ${SEASON_LABELS[a.season]} ${COURSE_RECORD_STATUS_LABELS[a.status]}`,
+      )
+      .join(' '),
+  cell: ({ row }) => (
+    <ul className="space-y-2">
+      {row.original.attempts.map((attempt) => (
+        <li key={attempt._id} className="flex h-6 items-center whitespace-nowrap">
+          {attempt.academicYear} · {SEASON_LABELS[attempt.season] ?? attempt.season}
+        </li>
+      ))}
+    </ul>
+  ),
+}
+
+const gradeColumn = {
+  id: 'grade',
+  header: 'Grade',
+  // Sorts by the passing grade.
+  accessorFn: (row) =>
+    row.attempts.find((a) => a.status === COURSE_RECORD_STATUS.PASSED)?.grade ?? null,
+  cell: ({ row }) => (
+    <ul className="space-y-2">
+      {row.original.attempts.map((attempt) => (
+        <li key={attempt._id} className="flex h-6 items-center gap-2">
+          {attempt.status !== COURSE_RECORD_STATUS.PASSED && (
+            <StatusBadge status={attempt.status} />
+          )}
+          <span className="font-mono">{attempt.grade ?? 'Not graded'}</span>
+        </li>
+      ))}
+    </ul>
+  ),
 }
 
 const remainingColumns = [
@@ -174,6 +257,7 @@ function History({ studentId }) {
     )
   if (!result) return null
   const { student, completed, current, remaining, electiveOptions, otherAttempts, issues } = result
+  const currentTerm = currentTermOf(current)
   return (
     <div className="space-y-9">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -219,7 +303,7 @@ function History({ studentId }) {
           Passed courses, with their recorded attempts and grades.
         </p>
         <DataTable
-          columns={[...courseColumns, attemptsColumn]}
+          columns={[...courseColumns, termColumn, gradeColumn]}
           data={completed}
           searchPlaceholder="Search completed courses"
           emptyState={{
@@ -230,13 +314,13 @@ function History({ studentId }) {
       </section>
       <section aria-labelledby="current-heading" className="space-y-4">
         <h3 id="current-heading" className="font-display text-xl font-semibold">
-          Current courses ({current.length})
+          Current courses ({current.length}){currentTerm && ` · ${currentTerm}`}
         </h3>
         <p className="text-sm text-muted-foreground">
           Courses marked as current in the academic record.
         </p>
         <DataTable
-          columns={[...courseColumns, attemptsColumn]}
+          columns={currentCourseColumns}
           data={current}
           searchPlaceholder="Search current courses"
           emptyState={{
