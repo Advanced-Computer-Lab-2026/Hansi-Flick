@@ -405,6 +405,7 @@ export const EXTRA_HOUR_PRICES = Object.freeze({
 export const REFERENCE_PREFIXES = Object.freeze({
   EXTRA_HOURS_REQUEST: 'EH',
   DEFERRED_CHARGE: 'DEF',
+  WALLET_PAYMENT: 'WAL',
 })
 
 // Graduation plans (reqs 103-114). Rejection returns the plan to a private draft
