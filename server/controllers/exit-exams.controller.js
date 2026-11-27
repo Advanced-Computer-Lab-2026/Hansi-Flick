@@ -103,6 +103,22 @@ export async function create(req, res) {
     if (!draft) throw new AppError(404, 'Private draft not found')
   }
   const ctx = await checkEligibility(student, course, undefined, draft)
+  // One pending or approved request per course; say so plainly instead of a raw
+  // duplicate-key error.
+  const existing = await ExitExamRequest.findOne({
+    student: student._id,
+    course,
+    status: { $in: [STATUS.PENDING, STATUS.APPROVED] },
+  })
+    .select('status')
+    .lean()
+  if (existing)
+    throw new AppError(
+      409,
+      existing.status === STATUS.PENDING
+        ? 'An exit-exam request for this course is already waiting for the Coordinator'
+        : 'An exit exam for this course is already approved',
+    )
   const request = new ExitExamRequest({
     student: student._id,
     requestedBy: req.user._id,
