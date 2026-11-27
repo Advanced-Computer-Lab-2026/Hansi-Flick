@@ -95,6 +95,13 @@ export function buildCalendarEvents(schedule, term) {
             courseName: course.name,
             slot: slotLabel,
             time,
+            // The page shows these as separate columns (day, time, odd/even weeks).
+            day: DAY_LABELS[meeting.day],
+            timeRange: formatTimeRange(meeting.startTime, meeting.endTime),
+            weeks:
+              meeting.frequency === MEETING_FREQUENCIES.BIWEEKLY
+                ? (meeting.weeks ?? MEETING_WEEKS.ODD)
+                : null,
             firstDate: date,
             room: meeting.room,
             instructors,

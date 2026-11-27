@@ -358,12 +358,6 @@ function MyRequests({ requests, onWithdraw }) {
       header: 'Term',
     },
     {
-      id: 'kind',
-      accessorFn: (request) =>
-        request.role === 'submitted' ? 'Your request' : "Another student's request",
-      header: 'Request',
-    },
-    {
       id: 'groups',
       accessorFn: (request) =>
         request.role === 'submitted'

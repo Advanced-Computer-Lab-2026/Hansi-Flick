@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import DataTable from '@/components/DataTable'
 import EmptyState from '@/components/EmptyState'
 import PageHeader from '@/components/PageHeader'
@@ -14,6 +14,7 @@ import {
   WORKFLOW_STATUS_LABELS,
 } from '@/constants'
 import api, { getErrorMessage } from '@/lib/api'
+import { ChevronDown, ChevronUp } from 'lucide-react'
 import { toast } from 'sonner'
 
 const TYPE_LABELS = { normal: 'Normal students', advising: 'Advising students' }
@@ -50,6 +51,9 @@ export default function PendingWorkPage() {
   const [payload, setPayload] = useState({ rows: [], grouped: {} })
   const [loading, setLoading] = useState(true)
   const [selectedId, setSelectedId] = useState(null)
+  const panelRef = useRef(null)
+  // The request counts start folded away, so the page opens calm.
+  const [showRequests, setShowRequests] = useState(false)
   const rows = payload.rows
   const selected = rows.find((row) => row._id === selectedId)
 
@@ -64,6 +68,11 @@ export default function PendingWorkPage() {
       setLoading(false)
     }
   }, [])
+
+  // Bring the opened details into view, so the click visibly does something.
+  useEffect(() => {
+    if (selectedId) panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [selectedId])
 
   useEffect(() => {
     // Initial request synchronizes the dashboard with the API.
@@ -187,21 +196,37 @@ export default function PendingWorkPage() {
           </Button>
         }
       />
-      <StatGroup>
+      <StatGroup className={showRequests ? undefined : 'sm:w-fit'}>
         <StatCard label={TYPE_LABELS.normal} value={payload.grouped.byStudentType?.normal ?? 0} />
         <StatCard
           label={TYPE_LABELS.advising}
           value={payload.grouped.byStudentType?.advising ?? 0}
         />
-        {Object.entries(payload.grouped.byRequestType ?? {}).map(([type, count]) => (
-          <StatCard
-            key={type}
-            label={REQUEST_TYPE_LABELS[type] ?? type}
-            value={count}
-            tone="warning"
-          />
-        ))}
+        {showRequests &&
+          Object.entries(payload.grouped.byRequestType ?? {}).map(([type, count]) => (
+            <StatCard
+              key={type}
+              label={REQUEST_TYPE_LABELS[type] ?? type}
+              value={count}
+              tone="warning"
+            />
+          ))}
+        {!showRequests && (
+          <div className="flex items-center justify-center px-4.5 py-3.5">
+            <Button variant="outline" onClick={() => setShowRequests(true)} aria-expanded={false}>
+              Show requests ({Object.keys(payload.grouped.byRequestType ?? {}).length})
+              <ChevronDown aria-hidden="true" />
+            </Button>
+          </div>
+        )}
       </StatGroup>
+      {showRequests && (
+        <div className="-mt-6 flex justify-end">
+          <Button variant="ghost" size="sm" onClick={() => setShowRequests(false)} aria-expanded>
+            Hide requests <ChevronUp aria-hidden="true" />
+          </Button>
+        </div>
+      )}
       {!loading && rows.length === 0 ? (
         <EmptyState
           title="No pending work"
@@ -213,8 +238,10 @@ export default function PendingWorkPage() {
           data={rows}
           loading={loading}
           filters={filters}
+          hiddenColumns={['studentId']}
           searchPlaceholder="Search by student ID, name or email"
           onRowClick={(row) => setSelectedId(row._id)}
+          selectedRowId={selectedId}
           initialSorting={[{ id: 'pendingRequestCount', desc: true }]}
           emptyState={{
             title: 'No matching students',
@@ -223,7 +250,7 @@ export default function PendingWorkPage() {
         />
       )}
       {selected && (
-        <section className="rounded-xl border bg-card p-5">
+        <section ref={panelRef} className="scroll-mt-6 rounded-xl border bg-card p-5">
           <h2 className="font-display text-xl font-semibold">{selected.fullName}</h2>
           <div className="mt-2">
             <StatusBadge status={selected.workflowStatus} />

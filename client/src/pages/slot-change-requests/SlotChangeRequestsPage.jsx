@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import DataTable from '@/components/DataTable'
 import EmptyState from '@/components/EmptyState'
 import PageHeader from '@/components/PageHeader'
@@ -41,6 +41,7 @@ export default function SlotChangeRequestsPage() {
   const [requests, setRequests] = useState([])
   const [loading, setLoading] = useState(true)
   const [selectedId, setSelectedId] = useState(null)
+  const panelRef = useRef(null)
   const [submittedFrom, setSubmittedFrom] = useState('')
   const [submittedTo, setSubmittedTo] = useState('')
 
@@ -67,6 +68,11 @@ export default function SlotChangeRequestsPage() {
       setLoading(false)
     }
   }, [])
+
+  // Bring the opened details into view, so the click visibly does something.
+  useEffect(() => {
+    if (selectedId) panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [selectedId])
 
   useEffect(() => {
     // Initial request synchronizes the page with the API.
@@ -187,8 +193,10 @@ export default function SlotChangeRequestsPage() {
         data={visibleRequests}
         loading={loading}
         filters={filters}
+        hiddenColumns={['studentId']}
         searchPlaceholder="Search by student ID, name or course code"
         onRowClick={(request) => setSelectedId(request._id)}
+        selectedRowId={selectedId}
         initialSorting={[{ id: 'submittedAt', desc: true }]}
         emptyState={{
           title: requests.length ? 'No matching slot-change requests' : 'No slot-change requests',
@@ -199,7 +207,8 @@ export default function SlotChangeRequestsPage() {
       />
       {selected ? (
         <section
-          className="rounded-xl border bg-card p-5"
+          ref={panelRef}
+          className="scroll-mt-6 rounded-xl border bg-card p-5"
           aria-label="Selected slot-change request details"
         >
           <div className="flex flex-wrap items-start justify-between gap-4">

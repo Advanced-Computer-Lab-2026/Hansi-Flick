@@ -22,6 +22,8 @@ const CALLBACK_MESSAGES = {
   failed: 'Google Calendar could not be connected. Try again',
 }
 
+const WEEKS_LABELS = { odd: 'Odd weeks', even: 'Even weeks' }
+
 const formatDate = (value) =>
   value ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(value)) : '—'
 const formatDateTime = (value) =>
@@ -42,18 +44,20 @@ const columns = [
     ),
   },
   { accessorKey: 'slot', header: 'Slot' },
-  { accessorKey: 'time', header: 'Time' },
+  { accessorKey: 'day', header: 'Day' },
+  {
+    // Weekly classes show only the time; every-other-week ones add odd or even weeks.
+    id: 'time',
+    accessorFn: (event) =>
+      event.weeks ? `${event.timeRange} · ${WEEKS_LABELS[event.weeks]}` : event.timeRange,
+    header: 'Time',
+  },
   { accessorKey: 'room', header: 'Room' },
   {
     id: 'instructors',
     accessorFn: (event) => event.instructors.join(', '),
     header: 'Instructor',
     cell: ({ getValue }) => getValue() || '—',
-  },
-  {
-    accessorKey: 'firstDate',
-    header: 'First class',
-    cell: ({ getValue }) => formatDate(getValue()),
   },
 ]
 
@@ -200,8 +204,8 @@ export default function CalendarSyncPage() {
       />
 
       <div className="flex flex-col gap-8">
-        <section className="flex flex-col gap-4 rounded-xl border bg-card p-5">
-          {connection ? (
+        {connection && (
+          <section className="flex flex-col gap-4 rounded-xl border bg-card p-5">
             <dl className="grid gap-4 sm:grid-cols-4">
               <Detail label="Google account">{connection.accountEmail ?? '—'}</Detail>
               <Detail label="Connected">{formatDate(connection.connectedAt)}</Detail>
@@ -217,23 +221,17 @@ export default function CalendarSyncPage() {
                 )}
               </Detail>
             </dl>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              Connect your Google Calendar to add your processed schedule as weekly events in Cairo
-              time. You sign in on Google&apos;s own page; this app never sees your Google password,
-              and you can disconnect at any time.
-            </p>
-          )}
-          {status.blockedReason && connection && (
-            <p className="text-sm text-muted-foreground">{status.blockedReason}.</p>
-          )}
-          {connection && status.canSync && (
-            <p className="text-sm text-muted-foreground">
-              Syncing replaces the events from your last sync, so run it again after your schedule
-              changes.
-            </p>
-          )}
-        </section>
+            {status.blockedReason && (
+              <p className="text-sm text-muted-foreground">{status.blockedReason}.</p>
+            )}
+            {status.canSync && (
+              <p className="text-sm text-muted-foreground">
+                Syncing replaces the events from your last sync, so run it again after your schedule
+                changes.
+              </p>
+            )}
+          </section>
+        )}
 
         <section className="flex flex-col gap-4">
           <div>

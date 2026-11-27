@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import DataTable from '@/components/DataTable'
-import StudentId from '@/components/StudentId'
 import PageHeader from '@/components/PageHeader'
 import StatusBadge from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
@@ -36,14 +35,6 @@ const WORKFLOW_OPTIONS = Object.entries({
 }).map(([key, value]) => ({ value, label: WORKFLOW_STATUS_LABELS[value] ?? key }))
 
 const NO_BLOCKING_STEP = 'none'
-
-const formatDate = (value) => {
-  if (!value) return '—'
-  return new Intl.DateTimeFormat('en-GB', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(new Date(value))
-}
 
 // Owner: Abdelrahman (reqs 6–10). The page intentionally owns only the students
 // module; shared layout and table components are used unchanged.
@@ -109,28 +100,32 @@ export default function StudentsPage() {
 
   const columns = useMemo(
     () => [
-      {
-        accessorKey: 'studentId',
-        header: 'Student ID',
-        cell: ({ getValue }) => <StudentId studentId={getValue()} />,
-      },
+      // Hidden columns: the search box and filters still use them, and the
+      // student's page shows them.
+      { accessorKey: 'studentId', header: 'Student ID' },
+      { accessorKey: 'studentType', header: 'Type' },
+      { accessorKey: 'accountStatus', header: 'Account' },
       {
         // Name and GUC email, so the search box finds either (reqs 7, 51); the name
-        // comes first, so sorting still goes by name.
+        // comes first, so sorting still goes by name. Tags mark the exceptions:
+        // advising students and inactive accounts.
         id: 'fullName',
         accessorFn: (student) => `${student.fullName} ${student.email}`,
         header: 'Student',
         cell: ({ row }) => (
           <div className="flex min-w-44 flex-col">
-            <span className="font-medium">{row.original.fullName}</span>
+            <span className="flex flex-wrap items-center gap-1.5">
+              <span className="font-medium">{row.original.fullName}</span>
+              {row.original.studentType === STUDENT_TYPES.ADVISING && (
+                <StatusBadge label={STUDENT_TYPE_LABELS[STUDENT_TYPES.ADVISING]} tone="info" />
+              )}
+              {row.original.accountStatus === ACCOUNT_STATUS.INACTIVE && (
+                <StatusBadge status={ACCOUNT_STATUS.INACTIVE} />
+              )}
+            </span>
             <span className="text-xs text-muted-foreground">{row.original.email}</span>
           </div>
         ),
-      },
-      {
-        accessorKey: 'studentType',
-        header: 'Type',
-        cell: ({ getValue }) => STUDENT_TYPE_LABELS[getValue()] ?? getValue(),
       },
       {
         accessorKey: 'major',
@@ -159,16 +154,6 @@ export default function StudentsPage() {
         accessorFn: (student) => student.blockingStep ?? NO_BLOCKING_STEP,
         header: 'Blocking step',
         cell: ({ row }) => row.original.blockingStep ?? 'None',
-      },
-      {
-        accessorKey: 'accountStatus',
-        header: 'Account',
-        cell: ({ getValue }) => <StatusBadge status={getValue()} />,
-      },
-      {
-        accessorKey: 'updatedAt',
-        header: 'Last update',
-        cell: ({ getValue }) => <span className="whitespace-nowrap">{formatDate(getValue())}</span>,
       },
       ...(user?.role === ROLES.ADMINISTRATOR
         ? [
@@ -213,25 +198,28 @@ export default function StudentsPage() {
       label: 'Advisor',
       options: advisorOptions,
     },
+    { column: 'status', label: 'Workflow status', options: WORKFLOW_OPTIONS },
     {
       column: 'major',
       label: 'Major',
+      more: true,
       options: Object.values(MAJORS).map((value) => ({ value, label: MAJOR_LABELS[value] })),
     },
-    { column: 'currentSemester', label: 'Semester', options: SEMESTER_OPTIONS },
+    { column: 'currentSemester', label: 'Semester', options: SEMESTER_OPTIONS, more: true },
     {
       column: 'academicStanding',
       label: 'Academic standing',
+      more: true,
       options: Object.values(ACADEMIC_STANDING).map((value) => ({
         value,
         label: ACADEMIC_STANDING_LABELS[value],
       })),
     },
-    { column: 'status', label: 'Workflow status', options: WORKFLOW_OPTIONS },
-    { column: 'blockingStep', label: 'Blocking step', options: blockingStepOptions },
+    { column: 'blockingStep', label: 'Blocking step', options: blockingStepOptions, more: true },
     {
       column: 'accountStatus',
       label: 'Account status',
+      more: true,
       options: Object.values(ACCOUNT_STATUS).map((value) => ({
         value,
         label: ACCOUNT_STATUS_LABELS[value],
@@ -250,6 +238,7 @@ export default function StudentsPage() {
         data={students}
         loading={loading}
         filters={filters}
+        hiddenColumns={['studentId', 'studentType', 'accountStatus']}
         searchPlaceholder="Search by ID, name or email"
         onRowClick={(student) => navigate(`/students/${student._id}`)}
         initialSorting={[{ id: 'fullName', desc: false }]}

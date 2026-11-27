@@ -206,6 +206,7 @@ function ActivityHistory({ studentId }) {
             options: Object.entries(ACTION_LABELS).map(([value, label]) => ({ value, label })),
           },
         ]}
+        hiddenColumns={['studentId']}
         searchPlaceholder="Search displayed activity"
         toolbar={({ matchingRows, loading }) => (
           <Button

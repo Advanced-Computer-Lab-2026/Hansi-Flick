@@ -149,6 +149,7 @@ export default function FinancialRecordsPage() {
             columns={COLUMNS}
             data={dateFilteredRecords}
             loading={loading}
+            hiddenColumns={['studentId']}
             searchPlaceholder="Search by student ID, request ID or reference"
             filters={FILTERS}
             onRowClick={(record) => navigate(`/financial-records/${record._id}`)}

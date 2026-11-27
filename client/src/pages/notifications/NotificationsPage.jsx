@@ -153,7 +153,6 @@ export default function NotificationsPage() {
                   <span className="text-xs text-muted-foreground">{formatDate(n.createdAt)}</span>
                 </span>
                 <span className="block text-sm text-muted-foreground">{n.message}</span>
-                {n.link && <span className="mt-2 block text-xs text-primary">View details</span>}
               </button>
               {!n.read && (
                 <Button
