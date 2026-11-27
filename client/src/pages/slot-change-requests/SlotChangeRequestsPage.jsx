@@ -219,8 +219,24 @@ export default function SlotChangeRequestsPage() {
           <div className="mt-5 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <Detail label="Student" value={selected.student?.fullName} />
             <Detail label="Advisor" value={selected.advisor?.fullName ?? 'Unassigned'} />
-            <Detail label="Current slot" value={slotLabel(selected.currentSlot)} />
-            <Detail label="Replacement slot" value={slotLabel(selected.replacementSlot)} />
+            <Detail
+              label="Current slot"
+              value={
+                [selected.currentSlot, selected.pairedCurrentSlot]
+                  .filter(Boolean)
+                  .map(slotLabel)
+                  .join(' / ') || slotLabel(null)
+              }
+            />
+            <Detail
+              label="Replacement slot"
+              value={
+                [selected.replacementSlot, selected.pairedReplacementSlot]
+                  .filter(Boolean)
+                  .map(slotLabel)
+                  .join(' / ') || slotLabel(null)
+              }
+            />
             <Detail label="Submitted" value={formatDate(selected.submittedAt)} />
             <Detail label="Preference note" value={selected.preferenceNote || 'None'} />
             <Detail label="Response" value={selected.responseNote || 'No response yet'} />

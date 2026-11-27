@@ -10,7 +10,7 @@ import {
 import { Slot, SlotChangeRequest, StudentSchedule } from '../models/index.js'
 import AppError from '../utils/app-error.js'
 import { notify } from './notification.service.js'
-import { lectureGroupConflict } from './slot-lecture-group.js'
+import { lectureGroupConflict, PAIRED_TYPE } from './slot-lecture-group.js'
 
 // Owner: Goda. Comparing and deciding an advising student's slot-change request
 // (reqs 47, 48). Submitting is Nour's (40-42); the staff list is Abdelrahman's (43-46).
@@ -62,10 +62,10 @@ function populateScheduleSlots(schedule, session = null) {
   ])
 }
 
-function otherMeetings(schedule, currentSlotId) {
+function otherMeetings(schedule, currentSlotIds) {
   return schedule.entries.flatMap((entry) =>
     entry.slots
-      .filter((slot) => !same(slot, currentSlotId))
+      .filter((slot) => !currentSlotIds.some((id) => same(slot, id)))
       .flatMap((slot) =>
         slot.meetings.map((meeting) => ({
           courseCode: entry.course.code,
@@ -102,6 +102,36 @@ const slotView = (slot) => ({
   meetings: slot.meetings,
 })
 
+function compareSlots(schedule, request, replacements) {
+  const currentIds = [request.currentSlot, request.pairedCurrentSlot].filter(Boolean)
+  const entry = schedule.entries.find((item) =>
+    currentIds.every((id) => item.slots.some((slot) => same(slot, id))),
+  )
+  if (!entry)
+    return { groupConflict: 'The current slots are no longer in the schedule', clashes: [] }
+
+  const retained = entry.slots.filter((slot) => !currentIds.some((id) => same(slot, id)))
+  const others = otherMeetings(schedule, currentIds)
+  let groupConflict = null
+  const clashes = replacements.flatMap((slot, index) => {
+    const companion = replacements.filter((other) => !same(slot, other))
+    const current = entry.slots.find((other) => same(other, currentIds[index]))
+    groupConflict ??= lectureGroupConflict(slot, [...retained, ...companion], current)
+    return clashesOf(slot, [
+      ...others,
+      ...companion.flatMap((other) =>
+        other.meetings.map((meeting) => ({
+          courseCode: entry.course.code,
+          slotType: other.slotType,
+          groupNumber: other.groupNumber,
+          meeting,
+        })),
+      ),
+    ])
+  })
+  return { groupConflict, clashes }
+}
+
 // ---------------------------------------------------------------------------
 // Req 47: compare the current slot with the alternatives
 // ---------------------------------------------------------------------------
@@ -111,13 +141,20 @@ export async function getReview(user, requestId) {
   if (!request) throw new AppError(404, 'Slot-change request not found')
   assertCanReview(user, request)
 
-  const [schedule, currentSlot, replacementSlot] = await Promise.all([
-    StudentSchedule.findById(request.schedule).select('status version entries').lean(),
-    Slot.findById(request.currentSlot).select(SLOT_FIELDS).lean(),
-    request.replacementSlot
-      ? Slot.findById(request.replacementSlot).select(SLOT_FIELDS).lean()
-      : null,
-  ])
+  const [schedule, currentSlot, replacementSlot, pairedCurrentSlot, pairedReplacementSlot] =
+    await Promise.all([
+      StudentSchedule.findById(request.schedule).select('status version entries').lean(),
+      Slot.findById(request.currentSlot).select(SLOT_FIELDS).lean(),
+      request.replacementSlot
+        ? Slot.findById(request.replacementSlot).select(SLOT_FIELDS).lean()
+        : null,
+      request.pairedCurrentSlot
+        ? Slot.findById(request.pairedCurrentSlot).select(SLOT_FIELDS).lean()
+        : null,
+      request.pairedReplacementSlot
+        ? Slot.findById(request.pairedReplacementSlot).select(SLOT_FIELDS).lean()
+        : null,
+    ])
   if (!schedule) throw new AppError(404, "The student's schedule no longer exists")
 
   // Every other group of the same type in the same offering (e.g. other tutorials).
@@ -130,23 +167,43 @@ export async function getReview(user, requestId) {
     .sort({ groupNumber: 1 })
     .lean()
   const populated = await populateScheduleSlots(schedule)
-  const entry = populated.entries.find((item) =>
-    item.slots.some((slot) => same(slot, request.currentSlot)),
-  )
-  const otherCourseSlots = entry?.slots.filter((slot) => !same(slot, request.currentSlot)) ?? []
-  const others = otherMeetings(populated, request.currentSlot)
-
-  const alternatives = candidates.map((slot) => {
-    const clashes = clashesOf(slot, others)
+  const pairedCandidates = request.pairedCurrentSlot
+    ? await Slot.find({
+        offering: request.offering,
+        slotType: PAIRED_TYPE[request.slotType],
+        _id: { $ne: request.pairedCurrentSlot },
+      })
+        .select(SLOT_FIELDS)
+        .lean()
+    : []
+  const pairedByGroup = new Map(pairedCandidates.map((slot) => [slot.groupNumber, slot]))
+  const alternatives = candidates.flatMap((slot) => {
+    const paired = pairedByGroup.get(slot.groupNumber)
+    if (request.pairedCurrentSlot && !paired) return []
+    const { clashes, groupConflict } = compareSlots(
+      populated,
+      request,
+      paired ? [slot, paired] : [slot],
+    )
     const view = slotView(slot)
-    const groupConflict = lectureGroupConflict(slot, otherCourseSlots, currentSlot)
-    return {
-      ...view,
-      clashes,
-      groupConflict,
-      available: !groupConflict && view.seatsLeft > 0 && clashes.length === 0,
-    }
+    return [
+      {
+        ...view,
+        pairedSlot: paired ? slotView(paired) : null,
+        clashes,
+        groupConflict,
+        available:
+          !groupConflict &&
+          view.seatsLeft > 0 &&
+          (!paired || paired.assignedCount < paired.maxCapacity) &&
+          clashes.length === 0,
+      },
+    ]
   })
+  const others = otherMeetings(
+    populated,
+    [request.currentSlot, request.pairedCurrentSlot].filter(Boolean),
+  )
 
   return {
     request: {
@@ -170,6 +227,8 @@ export async function getReview(user, requestId) {
       ? { ...slotView(currentSlot), clashes: clashesOf(currentSlot, others) }
       : null,
     replacementSlot: replacementSlot ? slotView(replacementSlot) : null,
+    pairedCurrentSlot: pairedCurrentSlot ? slotView(pairedCurrentSlot) : null,
+    pairedReplacementSlot: pairedReplacementSlot ? slotView(pairedReplacementSlot) : null,
     alternatives,
   }
 }
@@ -244,45 +303,54 @@ export async function decide(user, requestId, body) {
         ])
       }
 
-      const populated = await populateScheduleSlots(schedule.toObject(), session)
-      const courseSlots =
-        populated.entries.find((item) => item.slots.some((slot) => same(slot, request.currentSlot)))
-          ?.slots ?? []
-      const current = courseSlots.find((slot) => same(slot, request.currentSlot))
-      const others = courseSlots.filter((slot) => !same(slot, request.currentSlot))
-      const conflict = lectureGroupConflict(replacement, others, current)
-      if (conflict) throw new AppError(409, conflict)
+      const replacements = [replacement]
+      const currentIds = [request.currentSlot]
+      if (request.pairedCurrentSlot) {
+        const paired = await Slot.findOne({
+          offering: request.offering,
+          slotType: PAIRED_TYPE[request.slotType],
+          groupNumber: replacement.groupNumber,
+          _id: { $ne: request.pairedCurrentSlot },
+        })
+          .session(session)
+          .lean()
+        if (!paired) throw new AppError(409, 'No matching replacement tutorial and lab pair exists')
+        replacements.push(paired)
+        currentIds.push(request.pairedCurrentSlot)
+      }
 
-      const clashes = clashesOf(replacement, otherMeetings(populated, request.currentSlot))
+      const populated = await populateScheduleSlots(schedule.toObject(), session)
+      const { groupConflict, clashes } = compareSlots(populated, request, replacements)
+      if (groupConflict) throw new AppError(409, groupConflict)
       if (clashes.length) {
         const first = clashes[0]
         throw new AppError(
           409,
-          `${label(replacement)} clashes with ${first.courseCode} ${SLOT_TYPE_LABELS[first.slotType].toLowerCase()} ${first.groupNumber}`,
+          `The replacement clashes with ${first.courseCode} ${SLOT_TYPE_LABELS[first.slotType].toLowerCase()} ${first.groupNumber}`,
         )
       }
 
-      // Take the seat only if one is left, so the last seat can't be given twice.
-      const taken = await Slot.updateOne(
-        { _id: replacement._id, $expr: { $lt: ['$assignedCount', '$maxCapacity'] } },
-        { $inc: { assignedCount: 1 } },
-        { session },
-      )
-      if (taken.modifiedCount !== 1) {
-        throw new AppError(409, `${label(replacement)} has no seats left`)
+      const replacementsByCurrent = new Map()
+      for (const [index, slot] of replacements.entries()) {
+        const taken = await Slot.updateOne(
+          { _id: slot._id, $expr: { $lt: ['$assignedCount', '$maxCapacity'] } },
+          { $inc: { assignedCount: 1 } },
+          { session },
+        )
+        if (taken.modifiedCount !== 1) throw new AppError(409, `${label(slot)} has no seats left`)
+        await Slot.updateOne(
+          { _id: currentIds[index], assignedCount: { $gt: 0 } },
+          { $inc: { assignedCount: -1 } },
+          { session },
+        )
+        replacementsByCurrent.set(String(currentIds[index]), slot._id)
       }
-      await Slot.updateOne(
-        { _id: request.currentSlot, assignedCount: { $gt: 0 } },
-        { $inc: { assignedCount: -1 } },
-        { session },
-      )
 
-      entry.slots = entry.slots.map((slot) =>
-        same(slot, request.currentSlot) ? replacement._id : slot,
-      )
+      entry.slots = entry.slots.map((slot) => replacementsByCurrent.get(String(slot)) ?? slot)
       // Stays Ready for Student Review; processing is a separate step (req 48).
       await schedule.save({ session })
       request.replacementSlot = replacement._id
+      request.pairedReplacementSlot = replacements[1]?._id
     }
 
     request.decidedBy = user._id
@@ -299,7 +367,7 @@ export async function decide(user, requestId, body) {
       request.student,
       NOTIFICATION_TYPES.SLOT_CHANGE_DECIDED,
       decision === APPROVED
-        ? `Your slot-change request for ${course} was approved. Your schedule has the new slot.`
+        ? `Your slot-change request for ${course} was approved. Your schedule has the new ${request.pairedCurrentSlot ? 'slots' : 'slot'}.`
         : `Your slot-change request for ${course} was rejected.${responseNote ? ` Note: ${responseNote}` : ''}`,
       { link: '/my-schedule' },
     )
