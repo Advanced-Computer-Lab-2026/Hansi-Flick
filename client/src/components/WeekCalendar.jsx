@@ -44,11 +44,14 @@ const slotIndexFor = (startTime) =>
 // size="compact" is the small "week at a glance" version for workspace pages.
 // markClashes={false} is for views that show alternatives side by side (all groups
 // of an offering), where two classes in one cell are not a clash.
+// showDaysOff={false} is for views of part of a week (one course's classes), where a
+// day without classes is not a day off.
 export default function WeekCalendar({
   slots = [],
   caption = 'Weekly schedule',
   size = 'full',
   markClashes = true,
+  showDaysOff = true,
 }) {
   const compact = size === 'compact'
   const courseCodes = [...new Set(slots.map((slot) => slot.courseCode))].sort()
@@ -81,7 +84,7 @@ export default function WeekCalendar({
           </thead>
           <tbody>
             {DAY_ORDER.map((day) => {
-              const off = !daysWithClasses.has(day)
+              const off = showDaysOff && !daysWithClasses.has(day)
               return (
                 <tr key={day}>
                   <th

@@ -397,6 +397,7 @@ export const EXTRA_HOUR_PRICES = Object.freeze({
 export const REFERENCE_PREFIXES = Object.freeze({
   EXTRA_HOURS_REQUEST: 'EH',
   DEFERRED_CHARGE: 'DEF',
+  WALLET_PAYMENT: 'WAL',
 })
 
 // Graduation plans (reqs 103-114). Rejection returns the plan to a private draft
@@ -430,9 +431,11 @@ export const STUDENT_TYPE_LABELS = Object.freeze({
   [STUDENT_TYPES.ADVISING]: 'Advising',
 })
 
+// The short codes everyone at the GUC uses; the product manager asked for them over the
+// full names. The server keeps its own full names.
 export const MAJOR_LABELS = Object.freeze({
-  [MAJORS.CSEN]: 'Computer Science and Engineering',
-  [MAJORS.DMET]: 'Digital Media Engineering and Technology',
+  [MAJORS.CSEN]: 'CSEN',
+  [MAJORS.DMET]: 'DMET',
   [MAJORS.UNDECLARED]: 'Undeclared',
 })
 

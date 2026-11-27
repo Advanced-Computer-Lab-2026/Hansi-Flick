@@ -62,6 +62,8 @@ const STAFF = [COORDINATOR, ADMINISTRATOR]
 // all built from this list, so a page is added in one place.
 //   nav: false    -> routed but not in the sidebar (detail pages)
 //   sprint: 2     -> in the sidebar config but hidden, no route yet
+//   activeOn: [...] -> other pages that highlight this sidebar entry instead of the
+//                      one their address starts with (e.g. a student's builder)
 export const PAGES = [
   // Students
   {
@@ -151,6 +153,7 @@ export const PAGES = [
     title: 'Schedule builder',
     icon: CalendarDays,
     roles: [ADVISOR, COORDINATOR],
+    activeOn: ['/students/:id/schedule-builder', '/students/:id/slot-assignment'],
     element: ScheduleBuilderStudentsPage,
   },
   {
@@ -302,15 +305,23 @@ export const PAGES = [
     element: ExitExamsPage,
   },
 
-  // Everyone
+  // Everyone. Not in the sidebar: opened from the bell and the account menu.
   {
     path: '/notifications',
     title: 'Notifications',
     icon: Bell,
     roles: ALL_ROLES,
+    nav: false,
     element: NotificationsPage,
   },
-  { path: '/profile', title: 'Profile', icon: UserRound, roles: ALL_ROLES, element: ProfilePage },
+  {
+    path: '/profile',
+    title: 'Profile',
+    icon: UserRound,
+    roles: ALL_ROLES,
+    nav: false,
+    element: ProfilePage,
+  },
 ]
 
 // Built pages only (Sprint 2 entries have no element yet).
