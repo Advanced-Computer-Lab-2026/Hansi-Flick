@@ -25,6 +25,14 @@ const DEFAULT_TITLES = Object.freeze({
   [NOTIFICATION_TYPES.SLOT_CHANGE_WITHDRAWN]: 'Slot-change request withdrawn',
   [NOTIFICATION_TYPES.ACTION_REQUIRED]: 'Action required',
   [NOTIFICATION_TYPES.DEADLINE_REMINDER]: 'Advising deadline reminder',
+  [NOTIFICATION_TYPES.MAKE_UP_SCHEDULED]: 'Make-up session scheduled',
+  [NOTIFICATION_TYPES.MAKE_UP_CANCELLED]: 'Make-up session cancelled',
+  [NOTIFICATION_TYPES.APPOINTMENT_BOOKED]: 'Advising appointment booked',
+  [NOTIFICATION_TYPES.APPOINTMENT_CANCELLED]: 'Advising appointment cancelled',
+  [NOTIFICATION_TYPES.APPOINTMENT_COMPLETED]: 'Advising meeting notes added',
+  [NOTIFICATION_TYPES.RECOVERY_PLAN_CREATED]: 'New recovery plan',
+  [NOTIFICATION_TYPES.RECOVERY_PLAN_ACCEPTED]: 'Recovery plan accepted',
+  [NOTIFICATION_TYPES.RECOVERY_PLAN_OFF_TRACK]: 'Recovery plan off track',
 })
 
 export async function notify(user, type, message, { title, link, session } = {}) {
