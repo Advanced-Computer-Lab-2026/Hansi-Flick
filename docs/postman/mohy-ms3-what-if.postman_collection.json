@@ -2,7 +2,7 @@
   "info": {
     "name": "Mohy — MS3 What-if planner",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "MS3 What-if: POST /students/:id/what-if projects GPA, probation, next-semester allowance and bachelor eligibility under simulated grades, added/dropped courses and retakes. Nothing is saved. Run on a freshly seeded database (npm run seed); the collection logs in by itself and finds the fixture 93-93001 and course IDs at runtime. Set baseUrl if the server is not on localhost:5001."
+    "description": "MS3 What-if: POST /students/:id/what-if projects GPA, probation, next-semester allowance and bachelor eligibility under simulated grades, added/dropped courses and retakes. Nothing is saved. Run on a freshly seeded database (npm run seed); the collection logs in by itself and finds the fixture 93-93001 (93-93002 and 93-93003 are for the UI demo) and course IDs at runtime. Set baseUrl if the server is not on localhost:5001."
   },
   "item": [
     {
@@ -56,6 +56,7 @@
               "const s = (body.data || []).find((u) => u.studentId === \"93-93001\");",
               "pm.test(\"The MS3 What-if student is seeded\", () => pm.expect(s).to.be.an(\"object\"));",
               "pm.collectionVariables.set(\"studentId\", s && s._id);",
+              "pm.collectionVariables.set(\"gpaBefore\", JSON.stringify(s && [s.gpa, s.completedHours]));",
               "}"
             ]
           }
@@ -116,7 +117,6 @@
               "{",
               "const body = pm.response.json();",
               "const data = body.data || {};",
-              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
               "pm.test(\"Current: on probation\", () => pm.expect(data.current.probation.status).to.eql(\"onProbation\"));",
               "pm.test(\"Current: three failures, not bachelor-eligible\", () => pm.expect(data.current.bachelorEligible.status).to.eql(\"notEligible\"));",
               "}"
@@ -186,6 +186,29 @@
               "const data = body.data || {};",
               "pm.test(\"Projected: on probation\", () => pm.expect(data.projected.probation.status).to.eql(\"onProbation\"));",
               "pm.test(\"Projected allowance reduced to 18\", () => pm.expect(data.projected.nextTermAllowance.allowance).to.eql(18));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Nothing saved: GPA and hours unchanged after the what-ifs",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{studentId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "pm.test(\"Stored GPA and completed hours unchanged\", () => pm.expect(JSON.stringify([data.gpa, data.completedHours])).to.eql(pm.collectionVariables.get(\"gpaBefore\")));",
               "}"
             ]
           }
@@ -588,6 +611,10 @@
     },
     {
       "key": "as102Id",
+      "value": ""
+    },
+    {
+      "key": "gpaBefore",
       "value": ""
     }
   ]

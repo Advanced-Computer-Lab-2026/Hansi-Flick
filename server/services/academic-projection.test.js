@@ -4,6 +4,7 @@ import { COURSE_RECORD_STATUS as STATUS, MAJORS, ROLES } from '../constants/inde
 import {
   PROBATION_VIEW,
   accessBlockReason,
+  buildWhatIfOptions,
   applyChangesToRecords,
   parseChanges,
   projectFromData,
@@ -161,4 +162,25 @@ test('access: self, assigned advisor and coordinator only', () => {
   assert.equal(accessBlockReason({ _id: id(902), role: ROLES.COORDINATOR }, s), null)
   assert.ok(accessBlockReason({ _id: id(903), role: ROLES.ADVISOR }, s))
   assert.ok(accessBlockReason({ _id: id(904), role: ROLES.NORMAL_STUDENT }, s))
+})
+
+test('options: current, retakes (unresolved failures) and addable courses', () => {
+  const extra = course(6, 'CSEN 801', 8, 4)
+  const far = course(7, 'CSEN 901', 9, 4)
+  const options = buildWhatIfOptions(student(3), {
+    records: [...baseRecords, passed(B)],
+    courses: [...courses, extra, far],
+  })
+  assert.deepEqual(
+    options.current.map((c) => c.code),
+    ['CSEN 701', 'CSEN 703'],
+  )
+  assert.deepEqual(
+    options.retakes.map((c) => c.code),
+    ['CSEN 501', 'CSEN 603'],
+  )
+  assert.deepEqual(
+    options.addable.map((c) => c.code),
+    ['CSEN 801'],
+  )
 })

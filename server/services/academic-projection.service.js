@@ -358,3 +358,84 @@ export async function runWhatIf({ user, studentId, body }) {
     ...projection,
   }
 }
+
+// ---- What-if options (MS3 What-if step 2) ----
+
+// W10: courses offered for "add" are in the student's plan (or English), never attempted
+// (unattended-only is fine), up to this many semesters ahead of the current one.
+// Electives (no fixed semester) are left out of the list.
+export const ADDABLE_MAX_SEMESTERS_AHEAD = 1
+
+const optionOf = (course, major) => ({
+  _id: idOf(course._id),
+  code: course.code,
+  name: course.name ?? null,
+  creditHours: course.creditHours,
+  semester: course.curriculum?.find((placement) => placement.major === major)?.semester ?? null,
+})
+const byCode = (a, b) => a.code.localeCompare(b.code)
+
+// What the planner can change: current courses (grade or drop), unresolved failures
+// (retake) and courses that can be added. Same rules as validateChanges.
+export function buildWhatIfOptions(student, { records, courses }) {
+  const statuses = statusesByCourse(records)
+  const has = (id, status) => Boolean(statuses.get(id)?.has(status))
+  const maxSemester = (student.currentSemester ?? 0) + ADDABLE_MAX_SEMESTERS_AHEAD
+  const current = []
+  const retakes = []
+  const addable = []
+  for (const course of courses) {
+    const id = idOf(course._id)
+    const option = optionOf(course, student.major)
+    if (has(id, FAILED) && !has(id, PASSED)) {
+      const failed = records.findLast((r) => idOf(r.course) === id && r.status === FAILED)
+      retakes.push({
+        ...option,
+        failedGrade: failed?.grade ?? FAIL_GRADE,
+        inProgress: has(id, CURRENT),
+      })
+    } else if (has(id, CURRENT)) {
+      current.push(option)
+    } else if (
+      !has(id, PASSED) &&
+      inPlan(course, student.major) &&
+      option.semester != null &&
+      option.semester <= maxSemester
+    ) {
+      addable.push(option)
+    }
+  }
+  return {
+    current: current.sort(byCode),
+    retakes: retakes.sort(byCode),
+    addable: addable.sort((a, b) => a.semester - b.semester || byCode(a, b)),
+  }
+}
+
+// GET /api/students/:id/what-if/options. Same access as the POST.
+export async function getWhatIfOptions({ user, studentId }) {
+  const student = await findStudent(studentId)
+  const reason = accessBlockReason(user, student)
+  if (reason) throw new AppError(403, reason)
+  const records = await AcademicRecord.find({ student: student._id })
+    .select('course status grade')
+    .lean()
+  const courses = await Course.find({
+    $or: [
+      { 'curriculum.major': student.major },
+      { code: { $in: ENGLISH_COURSE_CODES } },
+      { _id: { $in: records.map((record) => record.course) } },
+    ],
+  })
+    .select('code name creditHours curriculum')
+    .lean()
+  return {
+    student: {
+      _id: student._id,
+      gpa: student.gpa ?? null,
+      completedHours: student.completedHours ?? 0,
+      currentSemester: student.currentSemester ?? null,
+    },
+    ...buildWhatIfOptions(student, { records, courses }),
+  }
+}
