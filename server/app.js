@@ -10,6 +10,7 @@ import devRoutes from './routes/dev.routes.js'
 import financialRecordsRoutes from './routes/financial-records.routes.js'
 import extraHoursPaymentsRoutes from './routes/extra-hours-payments.routes.js'
 import extraHoursRequestsRoutes from './routes/extra-hours-requests.routes.js'
+import appointmentsRoutes from './routes/appointments.routes.js'
 import notificationsRoutes from './routes/notifications.routes.js'
 import mySlotChangeRequestsRoutes from './routes/my-slot-change-requests.routes.js'
 import slotChangeRequestsRoutes from './routes/slot-change-requests.routes.js'
@@ -72,6 +73,7 @@ app.use('/api/slot-change-requests', slotChangeReviewRoutes)
 app.use('/api/electives', electivesRoutes)
 app.use('/api/extra-hours-payments', extraHoursPaymentsRoutes)
 app.use('/api/extra-hours-requests', extraHoursRequestsRoutes)
+app.use('/api/appointments', appointmentsRoutes)
 
 if (env.isDevelopment) {
   app.use('/api/dev', devRoutes)

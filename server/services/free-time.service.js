@@ -18,7 +18,7 @@ import { cairoDay } from './calendar-events.js'
 // A student is busy during:
 //   - their class meetings: every week, or odd/even weeks only (as on the timetable)
 //   - scheduled make-up sessions of any group in their schedule: one date only
-//   - their booked advising appointments: one date only
+//   - their booked or completed advising appointments: one date only
 //
 // Dates are calendar days in Cairo, passed as "YYYY-MM-DD" or a Date, and returned as
 // "YYYY-MM-DD". Times are "HH:mm".
@@ -190,7 +190,8 @@ export async function getBusyTimes(
 
   const appointments = await Appointment.find({
     term: term._id,
-    status: APPOINTMENT_STATUS.BOOKED,
+    // A completed meeting still took place at that time.
+    status: { $in: [APPOINTMENT_STATUS.BOOKED, APPOINTMENT_STATUS.COMPLETED] },
     student: { $in: ids },
     ...(excludeAppointmentId && { _id: { $ne: excludeAppointmentId } }),
   }).lean()
