@@ -1,0 +1,594 @@
+{
+  "info": {
+    "name": "Mohy — MS3 What-if planner",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "MS3 What-if: POST /students/:id/what-if projects GPA, probation, next-semester allowance and bachelor eligibility under simulated grades, added/dropped courses and retakes. Nothing is saved. Run on a freshly seeded database (npm run seed); the collection logs in by itself and finds the fixture 93-93001 and course IDs at runtime. Set baseUrl if the server is not on localhost:5001."
+  },
+  "item": [
+    {
+      "name": "Log in as Coordinator (Tarek Nabil)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"tarek.nabil@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Find the MS3 What-if student",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students?search=MS3%20What-if"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const s = (body.data || []).find((u) => u.studentId === \"93-93001\");",
+              "pm.test(\"The MS3 What-if student is seeded\", () => pm.expect(s).to.be.an(\"object\"));",
+              "pm.collectionVariables.set(\"studentId\", s && s._id);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Look up course IDs (from the student's academic history)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{studentId}}/academic-history"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "const rows = [];",
+              "const walk = (v) => { if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === \"object\") { if (v.code && v.id) rows.push(v); Object.values(v).forEach(walk); } };",
+              "walk(data);",
+              "const id = (code) => rows.find((r) => r.code === code)?.id;",
+              "const ids = { cs501Id: id(\"CSEN 501\"), cs701Id: id(\"CSEN 701\"), as102Id: id(\"AS 102\") };",
+              "pm.test(\"Courses found\", () => Object.values(ids).forEach((v) => pm.expect(v).to.be.a(\"string\")));",
+              "Object.entries(ids).forEach(([k, v]) => pm.collectionVariables.set(k, v));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "No changes: current = projected (on probation, not eligible)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{studentId}}/what-if",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Current: on probation\", () => pm.expect(data.current.probation.status).to.eql(\"onProbation\"));",
+              "pm.test(\"Current: three failures, not bachelor-eligible\", () => pm.expect(data.current.bachelorEligible.status).to.eql(\"notEligible\"));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Retake CSEN 501 with A: off probation, full allowance, eligible",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{studentId}}/what-if",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"retakes\": [{\"course\": \"{{cs501Id}}\", \"grade\": \"A\"}]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "pm.test(\"Projected: not on probation\", () => pm.expect(data.projected.probation.status).to.eql(\"notOnProbation\"));",
+              "pm.test(\"Projected allowance for semester 8 is 24\", () => pm.expect(data.projected.nextTermAllowance.allowance).to.eql(24));",
+              "pm.test(\"Projected: bachelor-eligible\", () => pm.expect(data.projected.bachelorEligible.status).to.eql(\"eligible\"));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "F in CSEN 701: stays on probation, allowance 18",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{studentId}}/what-if",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"grades\": [{\"course\": \"{{cs701Id}}\", \"grade\": 5.0}]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "pm.test(\"Projected: on probation\", () => pm.expect(data.projected.probation.status).to.eql(\"onProbation\"));",
+              "pm.test(\"Projected allowance reduced to 18\", () => pm.expect(data.projected.nextTermAllowance.allowance).to.eql(18));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Grade off the scale (4.5) → 400",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{studentId}}/what-if",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"grades\": [{\"course\": \"{{cs701Id}}\", \"grade\": 4.5}]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Retake of a passed course → 400",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{studentId}}/what-if",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"retakes\": [{\"course\": \"{{as102Id}}\", \"grade\": 2.0}]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Malformed student ID → 400",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/not-an-id/what-if",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Nonexistent student → 404",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/000000000000000000000000/what-if",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log out",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/auth/logout"
+      }
+    },
+    {
+      "name": "No token → 401",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{studentId}}/what-if",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as assigned Advisor (Rania Fathy)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"rania.fathy@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      }
+    },
+    {
+      "name": "Assigned Advisor → 200",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{studentId}}/what-if",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as another Advisor (Omar Khaled)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"omar.khaled@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      }
+    },
+    {
+      "name": "Another Advisor → 403",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{studentId}}/what-if",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as the student themself",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"ms3.what-if@student.guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      }
+    },
+    {
+      "name": "The student themself → 200",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{studentId}}/what-if",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as Administrator (Hoda Mansour)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"hoda.mansour@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      }
+    },
+    {
+      "name": "Administrator → 403",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{studentId}}/what-if",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log out",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/auth/logout"
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "seedPassword",
+      "value": "Password123"
+    },
+    {
+      "key": "studentId",
+      "value": ""
+    },
+    {
+      "key": "cs501Id",
+      "value": ""
+    },
+    {
+      "key": "cs701Id",
+      "value": ""
+    },
+    {
+      "key": "as102Id",
+      "value": ""
+    }
+  ]
+}
