@@ -6,6 +6,7 @@ import {
   createPlan,
   editPlan,
   getPlan,
+  getPlanOptions,
   listStudentPlans,
   saveMidtermGrades,
 } from '../services/recovery-plan.service.js'
@@ -22,6 +23,12 @@ export async function postRecoveryPlan(req, res) {
 // GET /api/students/:id/recovery-plans
 export async function readStudentRecoveryPlans(req, res) {
   const data = await listStudentPlans({ user: req.user, studentId: req.params.id })
+  respond.success(res, { data })
+}
+
+// GET /api/students/:id/recovery-plans/options
+export async function readRecoveryPlanOptions(req, res) {
+  const data = await getPlanOptions({ user: req.user, studentId: req.params.id })
   respond.success(res, { data })
 }
 

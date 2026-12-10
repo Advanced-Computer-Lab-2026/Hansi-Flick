@@ -13,7 +13,7 @@ import { Course, RecoveryPlan } from '../models/index.js'
 import AppError from '../utils/app-error.js'
 import { nextReference } from '../utils/next-reference.js'
 import {
-  accessBlockReason,
+  buildWhatIfOptions,
   findStudent,
   loadProjectionData,
   projectFromData,
@@ -43,10 +43,37 @@ export const UNREGISTERED_COURSE_IS_ADDED = true
 export const PROJECT_TARGETS_ON_CREATE = true
 // R5: sending a mid-term grade of null clears it (back to the target grade).
 export const NULL_CLEARS_MIDTERM = true
-// R6: who may view a plan: the student, the plan's Advisor and Coordinators.
-export const VIEW_ROLES = Object.freeze([ROLES.COORDINATOR])
-// R7: every notification links to the plan.
-export const planLink = (plan) => `/recovery-plans/${plan._id}`
+// Mid-term marks are entered as a percentage (0-100) and converted to the GUC grade
+// with this table; a boundary goes to the higher grade (78 → B, 77.9 → B-).
+export const MIDTERM_PERCENT_SCALE = Object.freeze([
+  Object.freeze({ min: 94, letter: 'A+', grade: 0.7 }),
+  Object.freeze({ min: 90, letter: 'A', grade: 1.0 }),
+  Object.freeze({ min: 86, letter: 'A-', grade: 1.3 }),
+  Object.freeze({ min: 82, letter: 'B+', grade: 1.7 }),
+  Object.freeze({ min: 78, letter: 'B', grade: 2.0 }),
+  Object.freeze({ min: 74, letter: 'B-', grade: 2.3 }),
+  Object.freeze({ min: 70, letter: 'C+', grade: 2.7 }),
+  Object.freeze({ min: 65, letter: 'C', grade: 3.0 }),
+  Object.freeze({ min: 60, letter: 'C-', grade: 3.3 }),
+  Object.freeze({ min: 55, letter: 'D+', grade: 3.7 }),
+  Object.freeze({ min: 50, letter: 'D', grade: 4.0 }),
+  Object.freeze({ min: 0, letter: 'F', grade: 5.0 }),
+])
+export const MIDTERM_PERCENT_RANGE = Object.freeze({ min: 0, max: 100 })
+// R10: the entered percentage is stored only once RecoveryPlan has
+// courses[].midtermPercentage (shared-model change pending); midtermGrade always holds
+// the converted GUC grade.
+export const STORES_MIDTERM_PERCENTAGE = Boolean(
+  RecoveryPlan.schema.path('courses')?.schema?.path('midtermPercentage'),
+)
+// R6: who may view a student's plans: the student themself, any Advisor (read-only
+// unless assigned, like the other workspace tabs) and Coordinators.
+export const VIEW_ROLES = Object.freeze([ROLES.COORDINATOR, ROLES.ADVISOR])
+// R7: the student's notifications open their Academic record's Recovery plan tab; the
+// Advisor's open that student's workspace on the same tab.
+export const RECOVERY_TAB = 'recovery-plan'
+export const studentPlanLink = () => `/academic-record?tab=${RECOVERY_TAB}`
+export const advisorPlanLink = (plan) => `/students/${idOf(plan.student)}?tab=${RECOVERY_TAB}`
 // R8: the term is the one in the body (`term`), otherwise the current term.
 export const TERM_FROM_BODY_OR_CURRENT = true
 // R9: "accepted" and "off track" go to the student's current assigned Advisor; only a
@@ -62,8 +89,9 @@ const CANCEL_REASON_MAX = 500
 export const MESSAGES = Object.freeze({
   INVALID_PLAN: 'Invalid recovery plan ID',
   PLAN_NOT_FOUND: 'Recovery plan not found',
-  ONLY_ASSIGNED_ADVISOR: "Only the student's assigned advisor can create a recovery plan",
-  ONLY_CURRENT_ADVISOR: "Only the student's assigned advisor can change this recovery plan",
+  ONLY_ASSIGNED_ADVISOR: 'Only the assigned Advisor can create a plan',
+  ONLY_CURRENT_ADVISOR: 'Only the assigned Advisor can edit',
+  WAITING_FOR_STUDENT: 'Waiting for the student to accept',
   ONLY_STUDENT: 'Only the student can accept their recovery plan',
   NOT_ALLOWED_VIEW:
     "Only the student, their assigned advisor, the plan's creator or a coordinator can view this plan",
@@ -84,7 +112,8 @@ export const MESSAGES = Object.freeze({
   INVALID_NOTE: `note must be text of at most ${NOTE_MAX} characters`,
   UNREACHABLE: (best) =>
     `The target GPA can't be reached: even the best grade in every plan course gives ${best}`,
-  INVALID_GRADES: 'grades must be a non-empty list of { course, grade }',
+  INVALID_GRADES: 'grades must be a non-empty list of { course, percentage }',
+  INVALID_PERCENTAGE: 'A mid-term mark must be a percentage from 0 to 100',
   GRADE_NOT_IN_PLAN: 'A mid-term grade is for a course that is not in the plan',
   CANCEL_REASON_REQUIRED: `cancelReason is required (at most ${CANCEL_REASON_MAX} characters)`,
   WRONG_STATUS: (action, status) => `Can't ${action} a recovery plan that is ${status}`,
@@ -96,7 +125,9 @@ export const MESSAGES = Object.freeze({
   COMPLETED: 'Recovery plan completed',
 })
 
-const idOf = (value) => String(value?._id ?? value)
+function idOf(value) {
+  return String(value?._id ?? value)
+}
 const sameId = (a, b) => a != null && b != null && idOf(a) === idOf(b)
 
 // ---- Pure rules (unit-tested) ----
@@ -136,6 +167,35 @@ export function actorBlockReason(action, user, plan, student) {
   }
   if (action === 'accept') return sameId(user._id, plan.student) ? null : MESSAGES.ONLY_STUDENT
   return isCurrentAdvisor ? null : MESSAGES.ONLY_CURRENT_ADVISOR
+}
+
+// Why the user can't do an action now (who first, then status), or null. A draft's
+// mid-term grades and completion wait for the student.
+export function actionReason(action, user, plan, student) {
+  const actor = actorBlockReason(action, user, plan, student)
+  if (actor) return actor
+  if (plan.status === DRAFT && ['midterm', 'complete'].includes(action)) {
+    return MESSAGES.WAITING_FOR_STUDENT
+  }
+  return statusBlockReason(action, plan.status)
+}
+
+// Flags for the UI, so it never repeats these rules.
+export function planPermissions(user, plan, student) {
+  const blockedReasons = Object.fromEntries(
+    Object.keys(ACTION_STATUSES).map((action) => [
+      action,
+      actionReason(action, user, plan, student),
+    ]),
+  )
+  return {
+    canEdit: !blockedReasons.edit,
+    canAccept: !blockedReasons.accept,
+    canEnterGrades: !blockedReasons.midterm,
+    canCancel: !blockedReasons.cancel,
+    canComplete: !blockedReasons.complete,
+    blockedReasons,
+  }
 }
 
 export function creatorBlockReason(user, student) {
@@ -181,6 +241,22 @@ const projected = (student, courses, data, gradeOf) =>
 // The grade used for progress: the mid-term grade where entered, the target otherwise.
 export const progressGrade = (entry) => entry.midtermGrade ?? entry.targetGrade
 
+// A 400 that the form shows under the field it belongs to (respond's `errors` list).
+const fieldError = (field, message) => new AppError(400, message, [{ field, message }])
+
+// The projection's own 400s (course not current, retake of a passed course, ...) are
+// about the plan's courses.
+function asCoursesError(fn) {
+  try {
+    return fn()
+  } catch (error) {
+    if (error instanceof AppError && error.statusCode === 400 && !error.errors?.length) {
+      throw fieldError('courses', error.message)
+    }
+    throw error
+  }
+}
+
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
 
 // Shape checks for create (all fields) and edit (only the fields sent).
@@ -198,40 +274,42 @@ export function parsePlanBody(body, { partial = false } = {}) {
       value < GPA_SCALE.BEST ||
       value >= PROBATION_GPA_THRESHOLD
     ) {
-      throw new AppError(400, MESSAGES.INVALID_TARGET_GPA)
+      throw fieldError('targetGpa', MESSAGES.INVALID_TARGET_GPA)
     }
     result.targetGpa = value
   }
   if (want('maxCreditHours')) {
     const value = source.maxCreditHours
-    if (!Number.isInteger(value) || value < 1) throw new AppError(400, MESSAGES.INVALID_MAX_HOURS)
+    if (!Number.isInteger(value) || value < 1)
+      throw fieldError('maxCreditHours', MESSAGES.INVALID_MAX_HOURS)
     result.maxCreditHours = value
   }
   if (want('courses')) {
     const list = source.courses
-    if (!Array.isArray(list) || list.length === 0) throw new AppError(400, MESSAGES.INVALID_COURSES)
+    if (!Array.isArray(list) || list.length === 0)
+      throw fieldError('courses', MESSAGES.INVALID_COURSES)
     const seen = new Set()
     result.courses = list.map((entry) => {
-      if (!isObject(entry)) throw new AppError(400, MESSAGES.INVALID_COURSES)
+      if (!isObject(entry)) throw fieldError('courses', MESSAGES.INVALID_COURSES)
       if (!mongoose.isObjectIdOrHexString(entry.course)) {
-        throw new AppError(400, MESSAGES.INVALID_COURSE)
+        throw fieldError('courses', MESSAGES.INVALID_COURSE)
       }
       const course = String(entry.course)
-      if (seen.has(course)) throw new AppError(400, MESSAGES.DUPLICATE_COURSE)
+      if (seen.has(course)) throw fieldError('courses', MESSAGES.DUPLICATE_COURSE)
       seen.add(course)
       if (entry.isRetake !== undefined && typeof entry.isRetake !== 'boolean') {
-        throw new AppError(400, MESSAGES.INVALID_RETAKE)
+        throw fieldError('courses', MESSAGES.INVALID_RETAKE)
       }
       return {
         course,
         isRetake: entry.isRetake ?? false,
-        targetGrade: toGrade(entry.targetGrade, 'targetGrade'),
+        targetGrade: asCoursesError(() => toGrade(entry.targetGrade, 'targetGrade')),
       }
     })
   }
   if (source.note !== undefined) {
     if (typeof source.note !== 'string' || source.note.length > NOTE_MAX) {
-      throw new AppError(400, MESSAGES.INVALID_NOTE)
+      throw fieldError('note', MESSAGES.INVALID_NOTE)
     }
     result.note = source.note.trim()
   }
@@ -242,18 +320,20 @@ export function parsePlanBody(body, { partial = false } = {}) {
 // projection) and reachability. Returns the projected GPA with the target grades.
 export function checkPlanRules(student, plan, data) {
   const { allowance } = getAllowance(planSemester(student), student.gpa ?? null)
-  if (allowance == null) throw new AppError(400, MESSAGES.NO_ALLOWANCE)
-  if (plan.maxCreditHours > allowance) throw new AppError(400, MESSAGES.OVER_ALLOWANCE(allowance))
+  if (allowance == null) throw fieldError('maxCreditHours', MESSAGES.NO_ALLOWANCE)
+  if (plan.maxCreditHours > allowance)
+    throw fieldError('maxCreditHours', MESSAGES.OVER_ALLOWANCE(allowance))
 
-  const best = projected(student, plan.courses, data, () => GPA_SCALE.BEST)
+  const best = asCoursesError(() => projected(student, plan.courses, data, () => GPA_SCALE.BEST))
   if (COURSE_HOURS_WITHIN_MAX) {
     const byId = new Map(data.courses.map((course) => [idOf(course._id), course]))
     const hours = plan.courses.reduce((sum, e) => sum + byId.get(idOf(e.course)).creditHours, 0)
     if (hours > plan.maxCreditHours) {
-      throw new AppError(400, MESSAGES.COURSES_OVER_MAX(hours, plan.maxCreditHours))
+      throw fieldError('courses', MESSAGES.COURSES_OVER_MAX(hours, plan.maxCreditHours))
     }
   }
-  if (best == null || best > plan.targetGpa) throw new AppError(400, MESSAGES.UNREACHABLE(best))
+  if (best == null || best > plan.targetGpa)
+    throw fieldError('targetGpa', MESSAGES.UNREACHABLE(best))
   return projected(student, plan.courses, data, (entry) => entry.targetGrade)
 }
 
@@ -269,11 +349,31 @@ export function parseMidtermGrades(body, planCourses) {
     }
     const course = String(entry.course)
     if (!inPlan.has(course)) throw new AppError(400, MESSAGES.GRADE_NOT_IN_PLAN)
-    const clear = NULL_CLEARS_MIDTERM && entry.grade === null
-    grades.set(course, clear ? null : toGrade(entry.grade, 'grade'))
+    const clear = NULL_CLEARS_MIDTERM && entry.percentage === null
+    if (clear) grades.set(course, { percentage: null, grade: null })
+    else {
+      const percentage = parsePercentage(entry.percentage)
+      grades.set(course, { percentage, grade: percentageToGrade(percentage) })
+    }
   }
   return grades
 }
+
+export function parsePercentage(value) {
+  if (
+    typeof value !== 'number' ||
+    !Number.isFinite(value) ||
+    value < MIDTERM_PERCENT_RANGE.min ||
+    value > MIDTERM_PERCENT_RANGE.max
+  ) {
+    throw new AppError(400, MESSAGES.INVALID_PERCENTAGE)
+  }
+  return value
+}
+
+// 0-100 → GUC grade from MIDTERM_PERCENT_SCALE (validate with parsePercentage first).
+export const percentageToGrade = (percentage) =>
+  MIDTERM_PERCENT_SCALE.find((step) => percentage >= step.min).grade
 
 // ---- Database steps ----
 
@@ -285,9 +385,14 @@ const PLAN_POPULATE = [
   { path: 'history.by', select: 'fullName role' },
 ]
 
-async function toView(plan) {
+async function toView(plan, user, student) {
   await plan.populate(PLAN_POPULATE)
-  return plan.toObject()
+  return { ...plan.toObject(), ...planPermissions(user, plan, student) }
+}
+
+function listBlockReason(user, student) {
+  if (VIEW_ROLES.includes(user.role) || sameId(user._id, student._id)) return null
+  return MESSAGES.NOT_ALLOWED_VIEW
 }
 
 // Projection data for this student plus any plan course outside the usual catalogue.
@@ -364,26 +469,62 @@ export async function createPlan({ user, studentId, body }) {
     student._id,
     NOTIFICATION_TYPES.RECOVERY_PLAN_CREATED,
     `Your advisor created recovery plan ${plan.reference}. Review it and accept it.`,
-    { link: planLink(plan) },
+    { link: studentPlanLink(plan) },
   )
-  return toView(plan)
+  return toView(plan, user, student)
 }
 
 // GET /api/students/:id/recovery-plans: the student's plans, newest first.
 export async function listStudentPlans({ user, studentId }) {
   const student = await findStudent(studentId)
-  const reason = accessBlockReason(user, student)
-  if (reason) throw new AppError(403, MESSAGES.NOT_ALLOWED_VIEW)
+  const reason = listBlockReason(user, student)
+  if (reason) throw new AppError(403, reason)
   const plans = await RecoveryPlan.find({ student: student._id })
     .sort({ createdAt: -1 })
     .populate(PLAN_POPULATE)
-  return plans.map((plan) => plan.toObject())
+  return plans.map((plan) => ({ ...plan.toObject(), ...planPermissions(user, plan, student) }))
+}
+
+// GET /api/students/:id/recovery-plans/options: what the create/edit form offers
+// (current courses, retakes, addable courses, the allowance and target range) and
+// whether this user can create a plan now, with the reason when not.
+export async function getPlanOptions({ user, studentId }) {
+  const student = await findStudent(studentId)
+  const reason = listBlockReason(user, student)
+  if (reason) throw new AppError(403, reason)
+  const data = await loadProjectionData(student)
+  const { allowance } = getAllowance(planSemester(student), student.gpa ?? null)
+  const term = await resolveTerm()
+  const openPlan = await RecoveryPlan.exists({
+    student: student._id,
+    term: term._id,
+    status: { $in: [DRAFT, ACTIVE] },
+  })
+  const createBlockedReason =
+    creatorBlockReason(user, student) ??
+    (!isOnProbation(student) ? MESSAGES.NOT_ON_PROBATION : null) ??
+    (openPlan ? MESSAGES.OPEN_PLAN_EXISTS : null)
+  return {
+    student: {
+      _id: student._id,
+      gpa: student.gpa ?? null,
+      currentSemester: student.currentSemester ?? null,
+      onProbation: isOnProbation(student),
+    },
+    allowance,
+    targetGpa: { min: GPA_SCALE.BEST, below: PROBATION_GPA_THRESHOLD },
+    midtermScale: MIDTERM_PERCENT_SCALE,
+    midtermRange: MIDTERM_PERCENT_RANGE,
+    courses: buildWhatIfOptions(student, data),
+    canCreate: !createBlockedReason,
+    createBlockedReason,
+  }
 }
 
 // GET /api/students/recovery-plans/:planId
 export async function getPlan({ user, planId }) {
-  const { plan } = await planFor('view', user, planId)
-  return toView(plan)
+  const { plan, student } = await planFor('view', user, planId)
+  return toView(plan, user, student)
 }
 
 // PATCH /api/students/recovery-plans/:planId: the Advisor edits a draft. Every rule
@@ -407,7 +548,7 @@ export async function editPlan({ user, planId, body }) {
   plan.set({ ...merged, ...(fields.note !== undefined && { note: fields.note }) })
   if (PROJECT_TARGETS_ON_CREATE) plan.projectedGpa = targetProjection
   await plan.save()
-  return toView(plan)
+  return toView(plan, user, student)
 }
 
 // POST /api/students/recovery-plans/:planId/accept: only the student, only a draft.
@@ -420,9 +561,9 @@ export async function acceptPlan({ user, planId }) {
     advisorToNotify(plan, student),
     NOTIFICATION_TYPES.RECOVERY_PLAN_ACCEPTED,
     `${user.fullName ?? 'The student'} accepted recovery plan ${plan.reference}.`,
-    { link: planLink(plan) },
+    { link: advisorPlanLink(plan) },
   )
-  return toView(plan)
+  return toView(plan, user, student)
 }
 
 // PUT /api/students/recovery-plans/:planId/midterm-grades: body { grades: [{ course,
@@ -433,7 +574,10 @@ export async function saveMidtermGrades({ user, planId, body, now = new Date() }
   const grades = parseMidtermGrades(body, plan.courses)
   for (const entry of plan.courses) {
     const id = idOf(entry.course)
-    if (grades.has(id)) entry.midtermGrade = grades.get(id)
+    if (!grades.has(id)) continue
+    const { percentage, grade } = grades.get(id)
+    entry.midtermGrade = grade
+    if (STORES_MIDTERM_PERCENTAGE) entry.set('midtermPercentage', percentage)
   }
   const data = await projectionData(student, plan.courses)
   const previous = plan.progress
@@ -444,18 +588,22 @@ export async function saveMidtermGrades({ user, planId, body, now = new Date() }
 
   if (isOffTrackTransition(previous, plan.progress)) {
     const message = `Recovery plan ${plan.reference} is off track: projected GPA ${plan.projectedGpa} is worse than the target ${plan.targetGpa}.`
-    for (const recipient of [plan.student, advisorToNotify(plan, student)]) {
-      await notify(recipient, NOTIFICATION_TYPES.RECOVERY_PLAN_OFF_TRACK, message, {
-        link: planLink(plan),
-      })
-    }
+    await notify(plan.student, NOTIFICATION_TYPES.RECOVERY_PLAN_OFF_TRACK, message, {
+      link: studentPlanLink(plan),
+    })
+    await notify(
+      advisorToNotify(plan, student),
+      NOTIFICATION_TYPES.RECOVERY_PLAN_OFF_TRACK,
+      message,
+      { link: advisorPlanLink(plan) },
+    )
   }
-  return toView(plan)
+  return toView(plan, user, student)
 }
 
 // POST /api/students/recovery-plans/:planId/cancel: body { cancelReason }.
 export async function cancelPlan({ user, planId, body }) {
-  const { plan } = await planFor('cancel', user, planId)
+  const { plan, student } = await planFor('cancel', user, planId)
   const reason = body?.cancelReason
   if (typeof reason !== 'string' || !reason.trim() || reason.trim().length > CANCEL_REASON_MAX) {
     throw new AppError(400, MESSAGES.CANCEL_REASON_REQUIRED)
@@ -463,14 +611,14 @@ export async function cancelPlan({ user, planId, body }) {
   plan.cancelReason = reason.trim()
   plan.changeStatus(CANCELLED, user, plan.cancelReason)
   await plan.save()
-  return toView(plan)
+  return toView(plan, user, student)
 }
 
 // POST /api/students/recovery-plans/:planId/complete
 export async function completePlan({ user, planId }) {
-  const { plan } = await planFor('complete', user, planId)
+  const { plan, student } = await planFor('complete', user, planId)
   plan.changeStatus(COMPLETED, user)
   plan.completedAt = new Date()
   await plan.save()
-  return toView(plan)
+  return toView(plan, user, student)
 }

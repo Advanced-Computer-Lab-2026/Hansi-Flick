@@ -13,11 +13,14 @@ import {
   isOffTrackTransition,
   isOnProbation,
   parseMidtermGrades,
+  parsePercentage,
+  percentageToGrade,
   parsePlanBody,
   planChanges,
   progressGrade,
   statusBlockReason,
   actorBlockReason,
+  planPermissions,
   advisorToNotify,
   creatorBlockReason,
 } from './recovery-plan.service.js'
@@ -115,7 +118,9 @@ test('who may act: assigned Advisor creates, current assigned Advisor changes, o
   assert.ok(actorBlockReason('cancel', self, doc, student))
   assert.ok(actorBlockReason('edit', coordinator, doc, student))
   assert.equal(actorBlockReason('view', coordinator, doc, student), null)
-  assert.ok(actorBlockReason('view', other, doc, student))
+  // Any Advisor reads (R6); a student only their own plan.
+  assert.equal(actorBlockReason('view', other, doc, student), null)
+  assert.ok(actorBlockReason('view', { _id: ID.other, role: ROLES.ADVISING_STUDENT }, doc, student))
 })
 
 test('reassigned student: the new Advisor takes over the plan, the creator only views', () => {
@@ -162,6 +167,26 @@ test('plan rules: reachable target, allowance, hours, retake only for a failed c
   assertStatus(() => checkPlanRules(student, badRetake, data), 400)
   const missingRetake = plan({ courses: planCourses({ [ID.db1]: { isRetake: false } }) })
   assertStatus(() => checkPlanRules(student, missingRetake, data), 400)
+  // Each rule error names its form field, so the UI shows it next to that field.
+  const fieldOf = (fn) => {
+    try {
+      fn()
+    } catch (error) {
+      return error.errors?.[0]?.field
+    }
+  }
+  assert.equal(
+    fieldOf(() => checkPlanRules(student, plan({ targetGpa: 3.3 }), data)),
+    'targetGpa',
+  )
+  assert.equal(
+    fieldOf(() => checkPlanRules(student, plan({ maxCreditHours: 24 }), data)),
+    'maxCreditHours',
+  )
+  assert.equal(
+    fieldOf(() => checkPlanRules(student, missingRetake, data)),
+    'courses',
+  )
 })
 
 test('body checks: target below the probation line, whole hours, no duplicate courses', () => {
@@ -173,20 +198,59 @@ test('body checks: target below the probation line, whole hours, no duplicate co
   assert.deepEqual(parsePlanBody({ note: ' x ' }, { partial: true }), { note: 'x' })
 })
 
-test('mid-term grades: only plan courses, null clears', () => {
+test('mid-term marks: percentages only, converted per course, null clears', () => {
   const grades = parseMidtermGrades(
     {
       grades: [
-        { course: ID.db2, grade: 'F' },
-        { course: ID.lab, grade: null },
+        { course: ID.db2, percentage: 40 },
+        { course: ID.lab, percentage: null },
       ],
     },
     planCourses(),
   )
-  assert.equal(grades.get(ID.db2), 5.0)
-  assert.equal(grades.get(ID.lab), null)
+  assert.deepEqual(grades.get(ID.db2), { percentage: 40, grade: 5.0 })
+  assert.deepEqual(grades.get(ID.lab), { percentage: null, grade: null })
   assertStatus(
-    () => parseMidtermGrades({ grades: [{ course: ID.other, grade: 1.0 }] }, planCourses()),
+    () => parseMidtermGrades({ grades: [{ course: ID.other, percentage: 90 }] }, planCourses()),
     400,
+  )
+  assertStatus(
+    () => parseMidtermGrades({ grades: [{ course: ID.db2, percentage: 'B' }] }, planCourses()),
+    400,
+  )
+})
+
+test('percentage → GUC grade boundaries (a boundary goes to the higher grade)', () => {
+  const grade = (value) => percentageToGrade(parsePercentage(value))
+  assert.equal(grade(100), 0.7)
+  assert.equal(grade(94), 0.7)
+  assert.equal(grade(93.9), 1.0)
+  assert.equal(grade(78), 2.0)
+  assert.equal(grade(77.9), 2.3)
+  assert.equal(grade(50), 4.0)
+  assert.equal(grade(49.9), 5.0)
+  assert.equal(grade(0), 5.0)
+  assertStatus(() => parsePercentage(-1), 400)
+  assertStatus(() => parsePercentage(101), 400)
+  assertStatus(() => parsePercentage(Number.NaN), 400)
+})
+
+test('UI flags and reasons: a draft waits for the student, a non-assigned Advisor reads only', () => {
+  const draft = { student: ID.student, advisor: ID.advisor, status: PLAN.DRAFT }
+  const advisor = { _id: ID.advisor, role: ROLES.ADVISOR }
+  const self = { _id: ID.student, role: ROLES.ADVISING_STUDENT }
+  const asAdvisor = planPermissions(advisor, draft, student)
+  assert.equal(asAdvisor.canEdit, true)
+  assert.equal(asAdvisor.canAccept, false)
+  assert.equal(asAdvisor.canEnterGrades, false)
+  assert.equal(asAdvisor.blockedReasons.midterm, 'Waiting for the student to accept')
+  assert.equal(planPermissions(self, draft, student).canAccept, true)
+  const other = planPermissions({ _id: ID.other, role: ROLES.ADVISOR }, draft, student)
+  assert.equal(other.canEdit, false)
+  assert.equal(other.blockedReasons.edit, 'Only the assigned Advisor can edit')
+  const active = planPermissions(advisor, { ...draft, status: PLAN.ACTIVE }, student)
+  assert.deepEqual(
+    [active.canEdit, active.canEnterGrades, active.canCancel, active.canComplete],
+    [false, true, true, true],
   )
 })

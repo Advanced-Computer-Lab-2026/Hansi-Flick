@@ -62,6 +62,7 @@ import {
   postRecoveryPlan,
   putMidtermGrades,
   readRecoveryPlan,
+  readRecoveryPlanOptions,
   readStudentRecoveryPlans,
 } from '../controllers/recovery-plan.controller.js'
 import { STUDENT_ROLES } from '../constants/index.js'
@@ -284,6 +285,13 @@ router.get(
   authenticate,
   requireRole(...RECOVERY_VIEW_ROLES),
   readStudentRecoveryPlans,
+)
+// The create/edit form's choices and whether this user can create a plan now.
+router.get(
+  '/:id/recovery-plans/options',
+  authenticate,
+  requireRole(...RECOVERY_VIEW_ROLES),
+  readRecoveryPlanOptions,
 )
 // End MS3 Recovery (Mohy)
 

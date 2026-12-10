@@ -31,6 +31,11 @@ import DraftSchedule from './DraftSchedule'
 // Req 64 (Mohy)
 import MandatoryRemovalRequests from './MandatoryRemovalRequests'
 // End Req 64 (Mohy)
+// MS3 Recovery (Mohy)
+import { useSearchParams } from 'react-router'
+import RecoveryPlan from './RecoveryPlan'
+const RECOVERY_TAB = 'recovery-plan'
+// End MS3 Recovery (Mohy)
 import SchedulingPreferences from './SchedulingPreferences'
 import StudentDetailsCard from './StudentDetailsCard'
 import Transcript from './Transcript'
@@ -109,6 +114,12 @@ function StudentWorkspace({ id, role }) {
   const [summaryVersion, setSummaryVersion] = useState(0)
   const refreshSummary = () => setSummaryVersion((value) => value + 1)
   // End Req 62 (Mohy)
+  // MS3 Recovery (Mohy): Advisors only; notifications open ?tab=recovery-plan
+  const canViewRecoveryPlan = canViewAdvisingTabs && role === ROLES.ADVISOR
+  const [searchParams] = useSearchParams()
+  const initialTab =
+    searchParams.get('tab') === RECOVERY_TAB && canViewRecoveryPlan ? RECOVERY_TAB : 'schedule'
+  // End MS3 Recovery (Mohy)
 
   useEffect(() => {
     if (!allowed) return
@@ -172,10 +183,11 @@ function StudentWorkspace({ id, role }) {
           {/* Req 62 (Mohy): remount to refetch the workflow after a create */}
           <StudentDetailsCard key={summaryVersion} studentId={id} />
           {/* End Req 62 (Mohy) */}
-          <Tabs defaultValue="schedule">
+          <Tabs key={initialTab} defaultValue={initialTab} className="min-w-0">
+            {/* MS3 Recovery (Mohy): one row that scrolls sideways, at any width */}
             <TabsList
               aria-label="Student workspace"
-              className="h-auto max-w-full flex-wrap justify-start gap-y-3"
+              className="h-auto w-full max-w-full flex-nowrap justify-start overflow-x-auto pb-2 group-data-horizontal/tabs:h-auto"
             >
               <TabsTrigger value="schedule">Schedule</TabsTrigger>
               {/* Req 59 (Mohy): start */}
@@ -204,6 +216,9 @@ function StudentWorkspace({ id, role }) {
                 <TabsTrigger value="draft-schedule">Draft schedule</TabsTrigger>
               )}
               {/* End Req 62 (Mohy) */}
+              {/* MS3 Recovery (Mohy) */}
+              {canViewRecoveryPlan && <TabsTrigger value={RECOVERY_TAB}>Recovery plan</TabsTrigger>}
+              {/* End MS3 Recovery (Mohy) */}
             </TabsList>
             <TabsContent value="schedule" className="pt-5">
               <StudentScheduleView studentId={id} />
@@ -252,6 +267,13 @@ function StudentWorkspace({ id, role }) {
               </TabsContent>
             )}
             {/* End Req 62 (Mohy) */}
+            {/* MS3 Recovery (Mohy) */}
+            {canViewRecoveryPlan && (
+              <TabsContent value={RECOVERY_TAB} className="pt-5">
+                <RecoveryPlan studentId={id} />
+              </TabsContent>
+            )}
+            {/* End MS3 Recovery (Mohy) */}
           </Tabs>
         </>
       )}

@@ -466,7 +466,7 @@
         "url": "{{baseUrl}}/students/recovery-plans/{{planId}}/midterm-grades",
         "body": {
           "mode": "raw",
-          "raw": "{\"grades\": [{\"course\": \"{{c604}}\", \"grade\": 1.0}]}"
+          "raw": "{\"grades\": [{\"course\": \"{{c604}}\", \"percentage\": 90}]}"
         }
       },
       "event": [
@@ -606,7 +606,7 @@
         "url": "{{baseUrl}}/students/recovery-plans/{{planId}}/midterm-grades",
         "body": {
           "mode": "raw",
-          "raw": "{\"grades\": [{\"course\": \"{{c604}}\", \"grade\": 1.0}]}"
+          "raw": "{\"grades\": [{\"course\": \"{{c604}}\", \"percentage\": 90}]}"
         }
       },
       "event": [
@@ -639,7 +639,7 @@
       }
     },
     {
-      "name": "Mid-term F in CSEN 604 → off track",
+      "name": "Mid-term 40% (F) in CSEN 604 → off track",
       "request": {
         "method": "PUT",
         "header": [
@@ -651,7 +651,7 @@
         "url": "{{baseUrl}}/students/recovery-plans/{{planId}}/midterm-grades",
         "body": {
           "mode": "raw",
-          "raw": "{\"grades\": [{\"course\": \"{{c604}}\", \"grade\": \"F\"}]}"
+          "raw": "{\"grades\": [{\"course\": \"{{c604}}\", \"percentage\": 40}]}"
         }
       },
       "event": [
@@ -668,7 +668,7 @@
       ]
     },
     {
-      "name": "Mid-term A in CSEN 604 → on track",
+      "name": "Mid-term 90% (A) in CSEN 604 → on track",
       "request": {
         "method": "PUT",
         "header": [
@@ -680,7 +680,7 @@
         "url": "{{baseUrl}}/students/recovery-plans/{{planId}}/midterm-grades",
         "body": {
           "mode": "raw",
-          "raw": "{\"grades\": [{\"course\": \"{{c604}}\", \"grade\": 1.0}]}"
+          "raw": "{\"grades\": [{\"course\": \"{{c604}}\", \"percentage\": 90}]}"
         }
       },
       "event": [
