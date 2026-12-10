@@ -27,6 +27,7 @@ import {
   planPermissions,
   advisorToNotify,
   creatorBlockReason,
+  projectableCourses,
 } from './recovery-plan.service.js'
 
 // Same numbers as the MS3 Recovery seed fixture (95-95001): semester 6, GPA 3.90 over
@@ -322,4 +323,31 @@ test('dashboard filters: status, progress, advisor and search by ID or name', ()
     advisor: undefined,
     search: '96',
   })
+})
+
+test('plan rules: the target grades themselves must reach the target GPA', () => {
+  // Best case 3.32 is reachable, but the B targets give 3.52, worse than 3.4.
+  let error
+  try {
+    checkPlanRules(student, plan({ targetGpa: 3.4 }), data)
+  } catch (caught) {
+    error = caught
+  }
+  assert.equal(error?.statusCode, 400)
+  assert.equal(error.errors[0].field, 'courses')
+  assert.match(error.message, /3\.52/)
+})
+
+test('mid-term projection skips plan courses that were finished or dropped since', () => {
+  const finished = {
+    ...data,
+    records: [
+      data.records[0],
+      { course: ID.db2, status: STATUS.PASSED, grade: 2.0 },
+      data.records[2],
+    ],
+  }
+  const kept = projectableCourses(student, planCourses(), finished).map((entry) => entry.course)
+  assert.deepEqual(kept, [ID.db1, ID.lab])
+  assert.equal(projectableCourses(student, planCourses(), data).length, 3)
 })

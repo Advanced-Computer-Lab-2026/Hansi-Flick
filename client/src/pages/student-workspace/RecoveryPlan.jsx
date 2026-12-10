@@ -250,6 +250,9 @@ export default function RecoveryPlan({ studentId }) {
                   value={field.value}
                   onChange={field.onChange}
                   choices={options.courses}
+                  savedCourses={
+                    formMode === 'edit' && plan ? plan.courses.map((entry) => entry.course) : []
+                  }
                 />
               )}
             </FormField>
@@ -291,7 +294,16 @@ function FormErrorSummary({ form }) {
 }
 
 // Courses grouped as the server offers them: failed (retake), in progress, addable.
-function CourseChooser({ value, onChange, choices }) {
+function CourseChooser({ value, onChange, choices, savedCourses = [] }) {
+  const [removing, setRemoving] = useState(null)
+  const offered = new Set(
+    [...choices.retakes, ...choices.current, ...choices.addable].map((course) => course._id),
+  )
+  // Saved plan courses the form no longer offers (finished, dropped or out of range):
+  // shown so the Advisor can see and remove them before saving.
+  const others = savedCourses.filter(
+    (course) => !offered.has(course._id) && value.some((entry) => entry.course === course._id),
+  )
   const groups = [
     { title: 'Failed courses', items: choices.retakes, retake: true },
     { title: 'Current courses', items: choices.current, retake: false },
@@ -300,18 +312,60 @@ function CourseChooser({ value, onChange, choices }) {
   const byId = new Map(value.map((entry) => [entry.course, entry]))
   const update = (courseId, patch) =>
     onChange(value.map((entry) => (entry.course === courseId ? { ...entry, ...patch } : entry)))
-  const toggle = (courseId, retake, checked) =>
-    onChange(
-      checked
-        ? [...value, { course: courseId, isRetake: retake, targetGrade: DEFAULT_TARGET_GRADE }]
-        : value.filter((entry) => entry.course !== courseId),
-    )
+  const remove = (courseId) => onChange(value.filter((entry) => entry.course !== courseId))
+  // Unchecking loses the target grade and retake choice, so it asks first.
+  const toggle = (course, retake, checked) =>
+    checked
+      ? onChange([
+          ...value,
+          { course: course._id, isRetake: retake, targetGrade: DEFAULT_TARGET_GRADE },
+        ])
+      : setRemoving(course)
+  const confirmRemove = (
+    <ConfirmDialog
+      open={Boolean(removing)}
+      onOpenChange={(open) => !open && setRemoving(null)}
+      title={`Remove ${removing?.code ?? 'this course'} from the plan?`}
+      description="Its target grade and retake choice are cleared. Nothing is saved until you save the plan."
+      confirmLabel="Remove course"
+      destructive
+      onConfirm={() => {
+        remove(removing._id)
+        toast.success(`${removing.code} removed from the plan`)
+        setRemoving(null)
+      }}
+    />
+  )
 
-  if (!groups.length) {
+  if (!groups.length && !others.length) {
     return <p className="text-sm text-muted-foreground">No courses can be planned.</p>
   }
   return (
     <div className="space-y-4">
+      {others.length > 0 && (
+        <fieldset className="space-y-2">
+          <legend className="text-xs text-muted-foreground">
+            Plan courses that can no longer be planned
+          </legend>
+          {others.map((course) => (
+            <div
+              key={course._id}
+              className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/40 p-3"
+            >
+              <span className="min-w-0 flex-1 text-sm">
+                <span className="font-mono">{course.code}</span>
+                <span className="text-muted-foreground">
+                  {' '}
+                  is already finished, dropped or out of range. Remove it to save the plan.
+                </span>
+              </span>
+              <Button type="button" variant="outline" size="sm" onClick={() => setRemoving(course)}>
+                Remove
+              </Button>
+            </div>
+          ))}
+        </fieldset>
+      )}
       {groups.map((group) => (
         <fieldset key={group.title} className="space-y-2">
           <legend className="text-xs text-muted-foreground">{group.title}</legend>
@@ -326,7 +380,7 @@ function CourseChooser({ value, onChange, choices }) {
                 <Checkbox
                   id={checkboxId}
                   checked={Boolean(entry)}
-                  onCheckedChange={(checked) => toggle(course._id, group.retake, checked === true)}
+                  onCheckedChange={(checked) => toggle(course, group.retake, checked === true)}
                 />
                 <Label htmlFor={checkboxId} className="min-w-0 flex-1 font-normal">
                   <span className="font-mono">{course.code}</span>
@@ -373,6 +427,7 @@ function CourseChooser({ value, onChange, choices }) {
           })}
         </fieldset>
       ))}
+      {confirmRemove}
     </div>
   )
 }

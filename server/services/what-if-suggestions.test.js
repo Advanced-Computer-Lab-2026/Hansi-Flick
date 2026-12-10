@@ -155,3 +155,22 @@ test('bounded: answers quickly', () => {
   suggest(GOALS.OUT_OF_ADVISING, {})
   assert.ok(Date.now() - start < 1000)
 })
+
+test('out of advising: an unattended course outside the study plan blocks, without a 400', () => {
+  const other = {
+    _id: id(300),
+    code: 'DMET 501',
+    name: 'DMET 501',
+    creditHours: 4,
+    curriculum: [{ major: MAJORS.DMET, semester: 5 }],
+  }
+  const recs = [...records, rec(other, STATUS.UNATTENDED)]
+  const result = suggestFromData(student(), request(GOALS.OUT_OF_ADVISING), {
+    records: recs,
+    courses: [...courses, other],
+    stats: [],
+  })
+  assert.equal(result.reached, false)
+  assert.equal(result.blockedBy.constraint, CONSTRAINTS.NOT_IN_PLAN)
+  assert.match(result.blockedBy.message, /DMET 501/)
+})

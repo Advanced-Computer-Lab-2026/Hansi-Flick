@@ -184,3 +184,42 @@ test('options: current, retakes (unresolved failures) and addable courses', () =
     ['CSEN 801'],
   )
 })
+
+test('400: a course repeated in one list or across lists (only add + grade may overlap)', () => {
+  const tripleGrade = {
+    add: [id(201)],
+    grades: [1, 2, 3].map(() => ({ course: id(201), grade: 0.7 })),
+  }
+  const extra = course(201, 'CSEN 999', 8, 4)
+  const withExtra = { records: baseRecords, courses: [...courses, extra] }
+  assert.throws(() => projectFromData(student(3.0), changes(tripleGrade), withExtra), {
+    statusCode: 400,
+  })
+  assert.throws(() => run(student(3.0), { add: [id(201), id(201)] }, baseRecords), {
+    statusCode: 400,
+  })
+  assert.throws(
+    () => run(student(3.0), { grades: [{ course: D._id, grade: 1 }], drop: [D._id] }, baseRecords),
+    { statusCode: 400 },
+  )
+  const ok = projectFromData(
+    student(3.0),
+    changes({ add: [id(201)], grades: [{ course: id(201), grade: 0.7 }] }),
+    withExtra,
+  )
+  assert.equal(ok.projected.completedHours, 104)
+})
+
+test('stored GPA with 0 completed hours is weighted by the graded records, never off the scale', () => {
+  // 4 English courses (8h) passed + 3 failed (18h) = 26 graded hours behind GPA 2.0.
+  const s = student(2.0, 0)
+  const withF = run(s, { grades: [{ course: D._id, grade: 5.0 }] }, baseRecords)
+  assert.equal(withF.projected.gpa, Number(((2.0 * 26 + 5 * 5) / 31).toFixed(2)))
+  // No graded records at all: the retake counts as a new grade, not a negative swap.
+  const empty = run(
+    s,
+    { retakes: [{ course: A._id, grade: 0.7 }] },
+    [failed(A)].map((r) => ({ ...r, status: STATUS.FAILED })),
+  )
+  assert.ok(empty.projected.gpa >= 0.7 && empty.projected.gpa <= 5.0)
+})

@@ -127,7 +127,7 @@ function StudentWorkspace({ id, role }) {
     searchParams.get('tab') === RECOVERY_TAB && canViewRecoveryPlan ? RECOVERY_TAB : 'schedule'
   // End MS3 Recovery (Mohy)
   // MS3 What-if (Mohy): Advisor or Coordinator, for the same students as the transcript.
-  // Only the assigned Advisor gets results (the server says why otherwise).
+  // Only the assigned Advisor or a Coordinator gets results (the server says why otherwise).
   const canViewWhatIf = canViewTranscript && [ROLES.ADVISOR, ROLES.COORDINATOR].includes(role)
   // End MS3 What-if (Mohy)
 

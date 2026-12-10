@@ -7,6 +7,7 @@ import {
   applyChangesToRecords,
   buildWhatIfOptions,
   findStudent,
+  inPlan,
   loadProjectionData,
   projectFromData,
 } from './academic-projection.service.js'
@@ -60,6 +61,7 @@ export const CONSTRAINTS = Object.freeze({
   GRADES: 'grades',
   ADVISING_REASON: 'advisingReason',
   MAJOR: 'major',
+  NOT_IN_PLAN: 'notInPlan',
 })
 
 export const SUGGESTION_MESSAGES = Object.freeze({
@@ -75,6 +77,8 @@ export const SUGGESTION_MESSAGES = Object.freeze({
     [CONSTRAINTS.ADVISING_REASON]: () =>
       "Can't be reached through grades: the advising reason is an undeclared major or a transfer",
     [CONSTRAINTS.MAJOR]: () => 'Cannot be determined without a declared CSEN or DMET major',
+    [CONSTRAINTS.NOT_IN_PLAN]: (codes) =>
+      `Can't be reached through grades: ${codes} is unattended and not in the student's study plan`,
   },
 })
 
@@ -219,7 +223,8 @@ export function buildCandidates(student, goal, { records, courses }, difficulty)
   for (const id of unattended) {
     if (!forced || !unattendedOpen(id) || list.some((c) => c.course._id === id)) continue
     const course = byId.get(id)
-    if (!course) continue
+    // Outside the study plan it can't be added (suggestFromData reports it instead).
+    if (!course || !inPlan(course, student.major)) continue
     list.push({
       course: {
         _id: id,
@@ -410,6 +415,20 @@ export function pickSuggestions(found, preferences) {
   return picked.sort(compareBy(rankKeys(preferences)))
 }
 
+// Codes of unattended, never-passed courses that aren't in the student's study plan.
+function unattendedOutsidePlan(student, { records, courses }) {
+  const byId = new Map(courses.map((course) => [idOf(course._id), course]))
+  const passed = new Set(records.filter((r) => r.status === PASSED).map((r) => idOf(r.course)))
+  const codes = new Set()
+  for (const record of records) {
+    const id = idOf(record.course)
+    const course = byId.get(id)
+    if (record.status !== UNATTENDED || passed.has(id) || !course) continue
+    if (!inPlan(course, student.major)) codes.add(course.code)
+  }
+  return [...codes].sort()
+}
+
 const blocked = (constraint, value) => ({
   constraint,
   message: SUGGESTION_MESSAGES.BLOCKED[constraint](value),
@@ -437,6 +456,17 @@ export function suggestFromData(student, { goal, preferences }, data) {
     baseline.current.bachelorEligible.status === BACHELOR_ELIGIBILITY.CANNOT_BE_DETERMINED
   ) {
     return result({ reached: false, blockedBy: blocked(CONSTRAINTS.MAJOR), suggestions: [] })
+  }
+
+  if (goal === GOALS.OUT_OF_ADVISING) {
+    const outsidePlan = unattendedOutsidePlan(student, data)
+    if (outsidePlan.length) {
+      return result({
+        reached: false,
+        blockedBy: blocked(CONSTRAINTS.NOT_IN_PLAN, outsidePlan.join(', ')),
+        suggestions: [],
+      })
+    }
   }
 
   const difficulty = difficultyByCourse(data.stats ?? [])

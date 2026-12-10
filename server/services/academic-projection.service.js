@@ -146,26 +146,34 @@ function statusesByCourse(records) {
   return map
 }
 
-const inPlan = (course, major) =>
+export const inPlan = (course, major) =>
   ENGLISH_COURSE_CODES.includes(course.code) ||
   Boolean(course.curriculum?.some((placement) => placement.major === major))
 
 // Throws 400 when a change doesn't fit the student's records. `courseById` maps every
 // changed course ID to its catalogue entry.
 export function validateChanges(changes, { records, courseById, major }) {
-  const ids = changedCourseIds(changes)
-  const seen = new Set()
-  for (const id of ids) {
-    const course = courseById.get(id)
-    if (!course) throw new AppError(400, MESSAGES.UNKNOWN_COURSE)
-    // A course added and then graded is the one allowed repeat.
-    if (
-      seen.has(id) &&
-      !(changes.add.includes(id) && changes.grades.some((g) => g.course === id))
-    ) {
-      throw new AppError(400, MESSAGES.DUPLICATE_COURSE(course.code))
+  // Each course appears at most once per list, and in one list only, except a course that
+  // is added and then graded.
+  const lists = {
+    grades: changes.grades.map((entry) => entry.course),
+    add: changes.add,
+    drop: changes.drop,
+    retakes: changes.retakes.map((entry) => entry.course),
+  }
+  const listsOf = new Map()
+  for (const [name, list] of Object.entries(lists)) {
+    for (const id of list) {
+      if (!courseById.get(id)) throw new AppError(400, MESSAGES.UNKNOWN_COURSE)
+      if (!listsOf.has(id)) listsOf.set(id, [])
+      listsOf.get(id).push(name)
     }
-    seen.add(id)
+  }
+  for (const [id, names] of listsOf) {
+    const addedThenGraded = names.length === 2 && names.includes('add') && names.includes('grades')
+    if (names.length > 1 && !addedThenGraded) {
+      throw new AppError(400, MESSAGES.DUPLICATE_COURSE(courseById.get(id).code))
+    }
   }
 
   const statuses = statusesByCourse(records)
@@ -197,8 +205,27 @@ export function validateChanges(changes, { records, courseById, major }) {
 
 // Weighted GPA after the changes (W1, W2, W5). Ungraded, added or dropped courses
 // don't change the GPA.
+// The hours the stored GPA is weighted by. A stored GPA with no completed hours (seed or
+// imported data) is weighted by the hours of the graded records instead, so one simulated
+// grade can't replace it.
+function startingHours({ gpa, completedHours }, records, courseById) {
+  if (gpa == null) return MISSING_GPA_STARTS_EMPTY ? 0 : (completedHours ?? 0)
+  if (completedHours > 0) return completedHours
+  return records.reduce(
+    (sum, record) =>
+      record.status === PASSED || record.status === FAILED
+        ? sum + (courseById.get(idOf(record.course))?.creditHours ?? 0)
+        : sum,
+    0,
+  )
+}
+
+const clampGpa = (value) => Math.min(GPA_SCALE.WORST, Math.max(GPA_SCALE.BEST, value))
+
+// Weighted GPA after the changes (W1, W2, W5). Ungraded, added or dropped courses
+// don't change the GPA.
 export function projectGpa({ gpa, completedHours }, changes, { records, courseById }) {
-  const startHours = gpa == null && MISSING_GPA_STARTS_EMPTY ? 0 : (completedHours ?? 0)
+  const startHours = startingHours({ gpa, completedHours }, records, courseById)
   let hours = startHours
   let points = gpa == null ? 0 : gpa * startHours
   for (const { course, grade } of changes.grades) {
@@ -207,14 +234,21 @@ export function projectGpa({ gpa, completedHours }, changes, { records, courseBy
     hours += creditHours
   }
   for (const { course, grade } of changes.retakes) {
+    const creditHours = courseById.get(course).creditHours
+    if (startHours === 0) {
+      // No weighted history to replace the failed grade in: count the retake as a new grade.
+      points += grade * creditHours
+      hours += creditHours
+      continue
+    }
     const failed = records.findLast(
       (record) => idOf(record.course) === course && record.status === FAILED,
     )
     const oldGrade = failed?.grade ?? FAIL_GRADE
-    points += (grade - oldGrade) * courseById.get(course).creditHours
+    points += (grade - oldGrade) * creditHours
   }
   return {
-    gpa: hours > 0 ? round(points / hours) : gpa == null ? null : gpa,
+    gpa: hours > 0 ? round(clampGpa(points / hours)) : gpa == null ? null : gpa,
     completedHours: hours,
   }
 }
@@ -326,18 +360,18 @@ export async function findStudent(id) {
 
 // `changes` are already parsed (parseChanges). Loads the records and catalogue.
 export async function projectStudent(student, changes) {
-  const [records, courses] = await Promise.all([
-    AcademicRecord.find({ student: student._id }).select('course status grade').lean(),
-    Course.find({
-      $or: [
-        { 'curriculum.major': student.major },
-        { code: { $in: ENGLISH_COURSE_CODES } },
-        { _id: { $in: changedCourseIds(changes) } },
-      ],
-    })
-      .select('code name creditHours curriculum')
-      .lean(),
-  ])
+  const records = await AcademicRecord.find({ student: student._id })
+    .select('course status grade')
+    .lean()
+  const courses = await Course.find({
+    $or: [
+      { 'curriculum.major': student.major },
+      { code: { $in: ENGLISH_COURSE_CODES } },
+      { _id: { $in: [...changedCourseIds(changes), ...records.map((record) => record.course)] } },
+    ],
+  })
+    .select('code name creditHours curriculum')
+    .lean()
   return projectFromData(student, changes, { records, courses })
 }
 

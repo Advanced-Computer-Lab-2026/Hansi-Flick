@@ -55,7 +55,7 @@ const formatGpa = (gpa) => (gpa == null ? '—' : gpa.toFixed(2))
 function toRequestBody(changes) {
   const graded = (map) =>
     Object.entries(map)
-      .filter(([, grade]) => grade !== NO_GRADE)
+      .filter(([course, grade]) => grade !== NO_GRADE && !changes.drop.includes(course))
       .map(([course, grade]) => ({ course, grade: Number(grade) }))
   return {
     grades: graded(changes.grades),
@@ -117,12 +117,10 @@ function CurrentCourses({ courses, added, changes, setChanges, onRemoveAdded }) 
     setChanges((prev) => ({ ...prev, grades: { ...prev.grades, [id]: grade } }))
   const toggleDrop = (id) =>
     setChanges((prev) => {
+      // The expected grade is kept (not sent while dropped), so Undo drop restores it.
       const dropped = prev.drop.includes(id)
-      const grades = { ...prev.grades }
-      delete grades[id]
       return {
         ...prev,
-        grades,
         drop: dropped ? prev.drop.filter((value) => value !== id) : [...prev.drop, id],
       }
     })
@@ -304,7 +302,16 @@ const RESULT_ROWS = [
   },
 ]
 
-function Results({ result, calculating }) {
+function Results({ result, calculating, failed }) {
+  if (failed) {
+    return (
+      <Section title="Results">
+        <p role="alert" className="text-sm text-destructive">
+          {failed.replace(/\.$/, '')}. Change or undo the last edit to see results again.
+        </p>
+      </Section>
+    )
+  }
   if (!result) return <Skeleton className="h-56 w-full" />
   return (
     <Section
@@ -420,6 +427,11 @@ function SuggestPanel({ studentId, onApply }) {
   const [maxCourses, setMaxCourses] = useState('')
   const [loading, setLoading] = useState(false)
   const [response, setResponse] = useState(null)
+  // Suggestions belong to the goal and preferences they were made for.
+  const changed = (setter) => (value) => {
+    setter(value)
+    setResponse(null)
+  }
 
   const suggest = () => {
     setLoading(true)
@@ -433,7 +445,14 @@ function SuggestPanel({ studentId, onApply }) {
           maxCourses: toNumberOrNull(maxCourses),
         },
       })
-      .then(({ data }) => setResponse(data))
+      .then(({ data }) => {
+        setResponse(data)
+        toast.success(
+          data.suggestions.length
+            ? `Found ${data.suggestions.length} plan${data.suggestions.length === 1 ? '' : 's'}`
+            : 'No plan reaches this goal',
+        )
+      })
       .catch((error) => toast.error(getErrorMessage(error, 'Could not suggest a plan')))
       .finally(() => setLoading(false))
   }
@@ -446,7 +465,7 @@ function SuggestPanel({ studentId, onApply }) {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="space-y-2">
           <Label htmlFor="what-if-goal">Goal</Label>
-          <Select value={goal} onValueChange={setGoal}>
+          <Select value={goal} onValueChange={changed(setGoal)}>
             <SelectTrigger id="what-if-goal" className="w-full">
               <SelectValue />
             </SelectTrigger>
@@ -467,7 +486,7 @@ function SuggestPanel({ studentId, onApply }) {
             min={1}
             placeholder="No limit"
             value={maxCreditHours}
-            onChange={(event) => setMaxCreditHours(event.target.value)}
+            onChange={(event) => changed(setMaxCreditHours)(event.target.value)}
           />
         </div>
         <div className="space-y-2">
@@ -478,7 +497,7 @@ function SuggestPanel({ studentId, onApply }) {
             min={1}
             placeholder="No limit"
             value={maxCourses}
-            onChange={(event) => setMaxCourses(event.target.value)}
+            onChange={(event) => changed(setMaxCourses)(event.target.value)}
           />
         </div>
         <div className="space-y-3 pt-1">
@@ -486,7 +505,7 @@ function SuggestPanel({ studentId, onApply }) {
             <Checkbox
               id="what-if-easiest"
               checked={easiest}
-              onCheckedChange={(value) => setEasiest(value === true)}
+              onCheckedChange={(value) => changed(setEasiest)(value === true)}
             />
             <Label htmlFor="what-if-easiest">Easiest courses</Label>
           </div>
@@ -494,7 +513,7 @@ function SuggestPanel({ studentId, onApply }) {
             <Checkbox
               id="what-if-fewest"
               checked={fewest}
-              onCheckedChange={(value) => setFewest(value === true)}
+              onCheckedChange={(value) => changed(setFewest)(value === true)}
             />
             <Label htmlFor="what-if-fewest">Fewest courses</Label>
           </div>
@@ -534,6 +553,7 @@ export default function WhatIfPlanner({ studentId }) {
   const [reload, setReload] = useState(0)
   const [changes, setChanges] = useState(EMPTY_CHANGES)
   const [result, setResult] = useState(null)
+  const [failed, setFailed] = useState(null)
   const [calculating, setCalculating] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
   const [removing, setRemoving] = useState(null)
@@ -568,11 +588,16 @@ export default function WhatIfPlanner({ studentId }) {
           signal: controller.signal,
         })
         .then(({ data }) => {
-          if (!controller.signal.aborted) setResult(data)
+          if (controller.signal.aborted) return
+          setResult(data)
+          setFailed(null)
         })
         .catch((error) => {
           if (controller.signal.aborted) return
-          toast.error(getErrorMessage(error, 'Could not recalculate'))
+          // The old numbers no longer match the inputs on screen.
+          const message = getErrorMessage(error, 'Could not recalculate')
+          setFailed(message)
+          toast.error(message)
         })
         .finally(() => {
           if (!controller.signal.aborted) setCalculating(false)
@@ -611,6 +636,7 @@ export default function WhatIfPlanner({ studentId }) {
       add: suggestion.changes.add,
       drop: [],
     })
+    toast.success('Plan applied to the simulation')
   }
   const requestApply = (suggestion) =>
     hasChanges(changes) ? setPendingApply(suggestion) : applySuggestion(suggestion)
@@ -690,7 +716,7 @@ export default function WhatIfPlanner({ studentId }) {
               <Retakes courses={options.retakes} changes={changes} setChanges={setChanges} />
             </Section>
           </div>
-          <Results result={result} calculating={calculating} />
+          <Results result={result} calculating={calculating} failed={failed} />
         </div>
       )}
 
@@ -703,7 +729,10 @@ export default function WhatIfPlanner({ studentId }) {
         description="Every expected grade, retake, added and dropped course is cleared. Nothing was saved."
         confirmLabel="Reset"
         destructive
-        onConfirm={() => setChanges(EMPTY_CHANGES)}
+        onConfirm={() => {
+          setChanges(EMPTY_CHANGES)
+          toast.success('Simulation reset')
+        }}
       />
       <ConfirmDialog
         open={Boolean(removing)}
@@ -712,7 +741,10 @@ export default function WhatIfPlanner({ studentId }) {
         description="The course and its expected grade are taken out of the simulation."
         confirmLabel="Remove course"
         destructive
-        onConfirm={() => removeAdded(removing)}
+        onConfirm={() => {
+          removeAdded(removing)
+          toast.success(`${removing.code} removed from the simulation`)
+        }}
       />
       <ConfirmDialog
         open={Boolean(pendingApply)}
