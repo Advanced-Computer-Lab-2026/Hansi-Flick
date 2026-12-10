@@ -13,7 +13,7 @@ import { AcademicRecord, Course, User } from '../../models/index.js'
 import { recordDocs } from './mohy-eligible-courses.js'
 
 // Owner: Mohy (MS3 What-if). Three fixture students, searchable by "MS3 What-if", for
-// the what-if demo and Postman collection. Full seed only (not --eval). Additive: each
+// the what-if demo and Postman collection. Full seed (mohy.js) and evaluation seed (goda.js). Additive: each
 // is created only when missing. Every CSEN course below the student's semester is
 // passed except what `records` overrides; completedHours is every graded course's
 // hours (W1). All three are Rania Fathy's advising students.

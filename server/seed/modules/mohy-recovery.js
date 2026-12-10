@@ -15,7 +15,7 @@ import { AcademicRecord, Course, RecoveryPlan, Term, User } from '../../models/i
 import { nextReference } from '../../utils/next-reference.js'
 
 // Owner: Mohy (MS3 Recovery). Fixture students, searchable by "MS3 Recovery", for the
-// recovery-plan pages and Postman collection. Full seed only (not --eval). Additive:
+// recovery-plan pages and Postman collection. Full seed (mohy.js) and evaluation seed (goda.js). Additive:
 // each student, record and plan is created only when missing.
 //
 // Every probation fixture: semester 6, GPA 3.90 over 80 hours (allowance 23),
