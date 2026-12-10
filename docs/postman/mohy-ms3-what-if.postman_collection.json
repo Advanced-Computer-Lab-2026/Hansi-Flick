@@ -56,6 +56,7 @@
               "const s = (body.data || []).find((u) => u.studentId === \"93-93001\");",
               "pm.test(\"The MS3 What-if student is seeded\", () => pm.expect(s).to.be.an(\"object\"));",
               "pm.collectionVariables.set(\"studentId\", s && s._id);",
+              "pm.collectionVariables.set(\"bachelorStudentId\", ((body.data || []).find((u) => u.studentId === \"93-93003\") || {})._id);",
               "pm.collectionVariables.set(\"gpaBefore\", JSON.stringify(s && [s.gpa, s.completedHours]));",
               "}"
             ]
@@ -344,6 +345,167 @@
       ]
     },
     {
+      "name": "Suggest: off probation, fewest → CSEN 501 alone first",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{studentId}}/what-if/suggestions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"goal\": \"offProbation\", \"preferences\": {\"fewest\": true}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Plan 1 is the CSEN 501 retake alone, with difficulty data\", () => { const c = data.suggestions[0].courses; pm.expect(c.map((x) => x.code)).to.eql([\"CSEN 501\"]); pm.expect(c[0].kind).to.eql(\"retake\"); pm.expect(c[0].difficulty.level).to.eql(\"hard\"); });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Suggest: out of advising with max 2 courses → blocked (3 failed courses required)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{studentId}}/what-if/suggestions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"goal\": \"outOfAdvising\", \"preferences\": {\"maxCourses\": 2}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "pm.test(\"Blocked by maxCourses\", () => pm.expect(data.blockedBy && data.blockedBy.constraint).to.eql(\"maxCourses\"));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Suggest: unknown goal → 400",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{studentId}}/what-if/suggestions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"goal\": \"graduate\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Suggest: bad number → 400",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{studentId}}/what-if/suggestions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"goal\": \"offProbation\", \"preferences\": {\"maxCreditHours\": -3}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Suggest: bachelor eligible for 93-93003 (pass CSEN 604)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{bachelorStudentId}}/what-if/suggestions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"goal\": \"bachelorEligible\", \"preferences\": {\"fewest\": true}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "const body = pm.response.json();",
+              "const data = body.data || {};",
+              "pm.test(\"Plan passes CSEN 604 and is eligible\", () => { const s = data.suggestions[0]; pm.expect(s.courses.map((c) => c.code)).to.include(\"CSEN 604\"); pm.expect(s.projected.bachelorEligible.status).to.eql(\"eligible\"); });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "Log out",
       "request": {
         "method": "POST",
@@ -615,6 +777,10 @@
     },
     {
       "key": "gpaBefore",
+      "value": ""
+    },
+    {
+      "key": "bachelorStudentId",
       "value": ""
     }
   ]

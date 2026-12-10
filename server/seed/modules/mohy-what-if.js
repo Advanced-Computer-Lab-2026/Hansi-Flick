@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs'
+import mongoose from 'mongoose'
 import {
   ACADEMIC_STANDING,
   ACCOUNT_STATUS,
@@ -20,12 +21,15 @@ import { recordDocs } from './mohy-eligible-courses.js'
 // 93-93001 (semester 7, GPA 3.72, on probation): three failures, so not
 //   bachelor-eligible. Retaking CSEN 501 with an A flips both probation (3.59) and
 //   eligibility; an F in CSEN 701 keeps them on probation (allowance 18).
-// 93-93002 (semester 5, GPA 3.68, 133 hours): near the 3.70 line. An F in CSEN 605
-//   (3.72) or CSEN 501 puts them on probation; a D does not.
+// 93-93002 (semester 5, GPA 3.68, 129 hours): near the 3.70 line. An F in CSEN 605
+//   (3.72) or CSEN 501 puts them on probation; a D does not. CSEN 403 (4h) was
+//   unattended, so "out of advising" needs it passed (a D keeps them at 3.69).
 // 93-93003 (semester 7, GPA 2.50): one course from bachelor eligibility. Passing
 //   CSEN 604 (in progress) completes semesters 1-6.
+// Suggestion goals (step 3): 93001 off probation, 93002 out of advising, 93003
+// bachelor eligible.
 
-const { CURRENT, FAILED } = COURSE_RECORD_STATUS
+const { CURRENT, FAILED, UNATTENDED } = COURSE_RECORD_STATUS
 const THIS_TERM = ['2026/2027', RECORD_SEASONS.WINTER]
 
 export const WHAT_IF_FIXTURES = Object.freeze([
@@ -54,8 +58,9 @@ export const WHAT_IF_FIXTURES = Object.freeze([
     semester: 5,
     gpa: 3.68,
     standing: ACADEMIC_STANDING.GOOD,
-    reasons: [],
+    reasons: [ADVISING_REASONS.UNATTENDED_COURSES],
     records: [
+      ['CSEN 403', UNATTENDED],
       ['CSEN 501', CURRENT, ...THIS_TERM],
       ['CSEN 605', CURRENT, ...THIS_TERM],
     ],
@@ -77,6 +82,61 @@ export const WHAT_IF_FIXTURES = Object.freeze([
 ])
 export const WHAT_IF_ADVISOR_EMAIL = 'rania.fathy@guc.edu.eg'
 
+// Step 3 difficulty data: graded records from past students (synthetic student IDs
+// with no account, so no list, page or other student's history shows them). Each
+// course gets HISTORY_STUDENTS records; with base.js's records this makes CSEN 501 and
+// CSEN 603 hard and CSEN 605, 604 and 403 easy. [grade, count] pairs, 5.0 = failed.
+export const HISTORY_STUDENTS = 60
+export const WHAT_IF_HISTORY = Object.freeze({
+  'CSEN 501': [
+    [5.0, 30],
+    [3.3, 15],
+    [4.0, 15],
+  ],
+  'CSEN 603': [
+    [5.0, 25],
+    [3.7, 20],
+    [3.0, 15],
+  ],
+  'CSEN 605': [
+    [1.0, 30],
+    [1.3, 20],
+    [1.7, 10],
+  ],
+  'CSEN 604': [
+    [0.7, 30],
+    [1.3, 30],
+  ],
+  'CSEN 403': [
+    [1.0, 40],
+    [1.7, 20],
+  ],
+})
+const HISTORY_ID_PREFIX = '9393000000000000'
+export const historyStudentId = (n) =>
+  new mongoose.Types.ObjectId(HISTORY_ID_PREFIX + n.toString(16).padStart(8, '0'))
+
+export function historyRecordDocs(courses) {
+  const docs = []
+  for (const [code, spread] of Object.entries(WHAT_IF_HISTORY)) {
+    if (!courses[code]) throw new Error(`MS3 What-if seed requires the course ${code}`)
+    const grades = spread.flatMap(([grade, count]) => Array(count).fill(grade))
+    if (grades.length !== HISTORY_STUDENTS)
+      throw new Error(`${code}: history must have ${HISTORY_STUDENTS} grades`)
+    grades.forEach((grade, n) =>
+      docs.push({
+        student: historyStudentId(n + 1),
+        course: courses[code]._id,
+        academicYear: '2024/2025',
+        season: RECORD_SEASONS.WINTER,
+        status: grade > 4.0 ? FAILED : COURSE_RECORD_STATUS.PASSED,
+        grade,
+      }),
+    )
+  }
+  return docs
+}
+
 export default async function seedWhatIfFixtures() {
   const advisor = await User.findOne({ email: WHAT_IF_ADVISOR_EMAIL, role: ROLES.ADVISOR })
   if (!advisor) throw new Error(`MS3 What-if seed requires the advisor ${WHAT_IF_ADVISOR_EMAIL}`)
@@ -84,6 +144,10 @@ export default async function seedWhatIfFixtures() {
   const courses = Object.fromEntries(list.map((course) => [course.code, course]))
   const hoursOf = (id) => list.find((course) => course._id.equals(id)).creditHours
   const passwordHash = await bcrypt.hash('Password123', 10)
+
+  if (!(await AcademicRecord.exists({ student: historyStudentId(1) }))) {
+    await AcademicRecord.create(historyRecordDocs(courses))
+  }
 
   let created = 0
   for (const spec of WHAT_IF_FIXTURES) {

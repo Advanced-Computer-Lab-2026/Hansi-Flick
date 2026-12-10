@@ -53,7 +53,11 @@ import {
 import { BACHELOR_PROJECT_ROLES } from '../services/bachelor-project.service.js'
 // Req 60 (Mohy): end
 // MS3 What-if (Mohy)
-import { postWhatIf, readWhatIfOptions } from '../controllers/what-if.controller.js'
+import {
+  postWhatIf,
+  postWhatIfSuggestions,
+  readWhatIfOptions,
+} from '../controllers/what-if.controller.js'
 import { WHAT_IF_ROLES } from '../services/academic-projection.service.js'
 // End MS3 What-if (Mohy)
 
@@ -233,6 +237,13 @@ router.post(
 router.post('/:id/what-if', authenticate, requireRole(...WHAT_IF_ROLES), postWhatIf)
 // The courses the planner can grade, drop, retake or add.
 router.get('/:id/what-if/options', authenticate, requireRole(...WHAT_IF_ROLES), readWhatIfOptions)
+// Up to three plans (courses + worst passing grades) that reach a goal. Read-only.
+router.post(
+  '/:id/what-if/suggestions',
+  authenticate,
+  requireRole(...WHAT_IF_ROLES),
+  postWhatIfSuggestions,
+)
 // End MS3 What-if (Mohy)
 
 export default router

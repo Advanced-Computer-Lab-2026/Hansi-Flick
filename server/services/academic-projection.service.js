@@ -314,7 +314,9 @@ export function accessBlockReason(user, student) {
 export async function findStudent(id) {
   if (!mongoose.isObjectIdOrHexString(id)) throw new AppError(400, MESSAGES.INVALID_STUDENT)
   const student = await User.findById(id)
-    .select('fullName studentId role major currentSemester gpa completedHours assignedAdvisor')
+    .select(
+      'fullName studentId role major currentSemester gpa completedHours assignedAdvisor advisingReasons',
+    )
     .lean()
   if (!student || !STUDENT_ROLES.includes(student.role)) {
     throw new AppError(404, MESSAGES.STUDENT_NOT_FOUND)
@@ -412,11 +414,9 @@ export function buildWhatIfOptions(student, { records, courses }) {
   }
 }
 
-// GET /api/students/:id/what-if/options. Same access as the POST.
-export async function getWhatIfOptions({ user, studentId }) {
-  const student = await findStudent(studentId)
-  const reason = accessBlockReason(user, student)
-  if (reason) throw new AppError(403, reason)
+// The student's attempts and every course the planner can touch: the major's plan,
+// the English courses and anything the student has a record in.
+export async function loadProjectionData(student) {
   const records = await AcademicRecord.find({ student: student._id })
     .select('course status grade')
     .lean()
@@ -429,6 +429,15 @@ export async function getWhatIfOptions({ user, studentId }) {
   })
     .select('code name creditHours curriculum')
     .lean()
+  return { records, courses }
+}
+
+// GET /api/students/:id/what-if/options. Same access as the POST.
+export async function getWhatIfOptions({ user, studentId }) {
+  const student = await findStudent(studentId)
+  const reason = accessBlockReason(user, student)
+  if (reason) throw new AppError(403, reason)
+  const { records, courses } = await loadProjectionData(student)
   return {
     student: {
       _id: student._id,
