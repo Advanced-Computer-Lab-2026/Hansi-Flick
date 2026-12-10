@@ -55,5 +55,17 @@ makeUpSessionSchema.pre('validate', function () {
 // Free-time and room checks: sessions on a date in a term.
 makeUpSessionSchema.index({ term: 1, date: 1, status: 1 })
 makeUpSessionSchema.index({ slot: 1, status: 1 })
+// The database itself refuses two scheduled sessions in one room at one time, or two
+// for one group at one time, so two bookings sent together can't both get through.
+// Cancelled sessions free the room and time again.
+const scheduledOnly = { partialFilterExpression: { status: MAKE_UP_SESSION_STATUS.SCHEDULED } }
+makeUpSessionSchema.index(
+  { room: 1, date: 1, startTime: 1 },
+  { ...scheduledOnly, unique: true, name: 'room_time_held' },
+)
+makeUpSessionSchema.index(
+  { slot: 1, date: 1, startTime: 1 },
+  { ...scheduledOnly, unique: true, name: 'group_time_held' },
+)
 
 export default mongoose.model('MakeUpSession', makeUpSessionSchema)

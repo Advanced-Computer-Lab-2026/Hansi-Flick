@@ -151,6 +151,26 @@ async function loadGroup(slotId) {
   return slot
 }
 
+// A group of the current term: only those are listed, planned and shown to students,
+// so a session for another term's group could never be seen or cancelled.
+async function loadCurrentGroup(slotId) {
+  const [slot, term] = await Promise.all([loadGroup(slotId), currentTerm()])
+  if (String(slot.term?._id ?? slot.term) !== String(term._id)) {
+    throw new AppError(409, 'Make-up sessions can only be planned for groups of the current term')
+  }
+  return slot
+}
+
+// The message for a booking the database refused because another one took the same
+// room or group time first (the unique indexes on the model), or null.
+export function bookingConflictMessage(error, values) {
+  if (error?.code !== 11000) return null
+  const keys = Object.keys(error.keyPattern ?? {})
+  if (keys.includes('room')) return `${values.room} was just booked at that time. Pick another room`
+  if (keys.includes('slot')) return 'This group already has a make-up session at that time'
+  return null
+}
+
 const populateSession = (query) =>
   query
     .populate({
@@ -222,7 +242,7 @@ export async function listGroups() {
 // Times that have already started are left out. Each clash names the student and
 // what they have then.
 export async function getFreeTimes(query = {}, { now = new Date() } = {}) {
-  const slot = await loadGroup(query.slot)
+  const slot = await loadCurrentGroup(query.slot)
   const today = cairoNow(now)
   const range = parseRange(query, today.date)
   const result = await findGroupFreeTimes({ slotId: slot._id, ...range })
@@ -257,7 +277,7 @@ export async function getFreeTimes(query = {}, { now = new Date() } = {}) {
 
 // The rooms free at a dated time, the group's own usual rooms first.
 export async function getFreeRooms(query = {}) {
-  const slot = await loadGroup(query.slot)
+  const slot = await loadCurrentGroup(query.slot)
   const date = text(query.date)
   if (!ISO_DATE.test(date)) throw new AppError(400, 'Choose a date')
   const time = TIME_SLOTS.find((t) => t.startTime === query.startTime)
@@ -277,7 +297,7 @@ export async function getFreeRooms(query = {}) {
 
 export async function bookSession(user, body, { now = new Date() } = {}) {
   const values = parseBooking(body)
-  const slot = await loadGroup(values.slot)
+  const slot = await loadCurrentGroup(values.slot)
   const { term } = slot
   const today = cairoNow(now)
 
@@ -332,7 +352,15 @@ export async function bookSession(user, body, { now = new Date() } = {}) {
     createdBy: user._id,
   })
   session.changeStatus(SCHEDULED, user)
-  await session.save()
+  try {
+    await session.save()
+  } catch (error) {
+    // Another booking took the room or the group's time between the checks above
+    // and this save; nobody has been notified yet.
+    const message = bookingConflictMessage(error, values)
+    if (message) throw new AppError(409, message)
+    throw error
+  }
 
   const name = groupName(slot.offering?.course?.code, slot)
   await notifyGroup(
