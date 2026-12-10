@@ -23,6 +23,8 @@ const planCourseSchema = new mongoose.Schema(
     targetGrade: { ...gradeField, required: true },
     // Entered by the Advisor during the term; null until then.
     midtermGrade: { ...gradeField, default: null },
+    // The mid-term mark as entered by the Advisor (0–100); midtermGrade is its GUC grade.
+    midtermPercentage: { type: Number, min: 0, max: 100, default: null },
   },
   { _id: false },
 )
