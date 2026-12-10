@@ -1,0 +1,819 @@
+{
+  "info": {
+    "name": "Mohy MS3 Recovery plan",
+    "description": "Probation recovery plan backend (MS3 Recovery). Needs a fresh `npm run seed` (fixtures 95-95001 and 95-95002). Re-runnable: the plan is completed at the end, so no open plan is left.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "No login → 401",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{missingId}}/recovery-plans",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => { pm.response.to.have.status(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as Coordinator (Tarek Nabil)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"tarek.nabil@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      }
+    },
+    {
+      "name": "Find the MS3 Recovery students",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students?search=MS3%20Recovery"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const s = pm.response.json().data;",
+              "const p = s.find((x) => x.studentId === '95-95001'); const g = s.find((x) => x.studentId === '95-95002');",
+              "pm.test('Both MS3 Recovery students are seeded', () => { pm.expect(p).to.be.an('object'); pm.expect(g).to.be.an('object'); });",
+              "pm.collectionVariables.set('probId', p._id); pm.collectionVariables.set('goodId', g._id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Coordinator can't create → 403",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{probId}}/recovery-plans",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"targetGpa\": 3.6, \"maxCreditHours\": 20, \"courses\": [{\"course\": \"{{c501}}\", \"isRetake\": true, \"targetGrade\": 2.0}, {\"course\": \"{{c604}}\", \"isRetake\": false, \"targetGrade\": 2.0}, {\"course\": \"{{c602}}\", \"isRetake\": false, \"targetGrade\": 2.0}], \"note\": \"MS3 Recovery Postman plan\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => { pm.response.to.have.status(403); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as Administrator (Hoda Mansour)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"hoda.mansour@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      }
+    },
+    {
+      "name": "Look up the plan course IDs",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const c = pm.response.json().data; const id = (code) => c.find((x) => x.code === code)._id;",
+              "pm.collectionVariables.set('c501', id('CSEN 501')); pm.collectionVariables.set('c604', id('CSEN 604')); pm.collectionVariables.set('c602', id('DMET 602'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as another Advisor (Omar Khaled)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"omar.khaled@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      }
+    },
+    {
+      "name": "Not the assigned Advisor → 403",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{probId}}/recovery-plans",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"targetGpa\": 3.6, \"maxCreditHours\": 20, \"courses\": [{\"course\": \"{{c501}}\", \"isRetake\": true, \"targetGrade\": 2.0}, {\"course\": \"{{c604}}\", \"isRetake\": false, \"targetGrade\": 2.0}, {\"course\": \"{{c602}}\", \"isRetake\": false, \"targetGrade\": 2.0}], \"note\": \"MS3 Recovery Postman plan\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => { pm.response.to.have.status(403); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as assigned Advisor (Rania Fathy)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"rania.fathy@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      }
+    },
+    {
+      "name": "Malformed student ID → 400",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{badId}}/recovery-plans",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"targetGpa\": 3.6, \"maxCreditHours\": 20, \"courses\": [{\"course\": \"{{c501}}\", \"isRetake\": true, \"targetGrade\": 2.0}, {\"course\": \"{{c604}}\", \"isRetake\": false, \"targetGrade\": 2.0}, {\"course\": \"{{c602}}\", \"isRetake\": false, \"targetGrade\": 2.0}], \"note\": \"MS3 Recovery Postman plan\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Nonexistent student → 404",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{missingId}}/recovery-plans",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"targetGpa\": 3.6, \"maxCreditHours\": 20, \"courses\": [{\"course\": \"{{c501}}\", \"isRetake\": true, \"targetGrade\": 2.0}, {\"course\": \"{{c604}}\", \"isRetake\": false, \"targetGrade\": 2.0}, {\"course\": \"{{c602}}\", \"isRetake\": false, \"targetGrade\": 2.0}], \"note\": \"MS3 Recovery Postman plan\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => { pm.response.to.have.status(404); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student not on probation → 409",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{goodId}}/recovery-plans",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"targetGpa\": 3.6, \"maxCreditHours\": 20, \"courses\": [{\"course\": \"{{c501}}\", \"isRetake\": true, \"targetGrade\": 2.0}, {\"course\": \"{{c604}}\", \"isRetake\": false, \"targetGrade\": 2.0}, {\"course\": \"{{c602}}\", \"isRetake\": false, \"targetGrade\": 2.0}], \"note\": \"MS3 Recovery Postman plan\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => { pm.response.to.have.status(409); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unreachable target (best case 3.32) → 400",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{probId}}/recovery-plans",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"targetGpa\": 3.0, \"maxCreditHours\": 20, \"courses\": [{\"course\": \"{{c501}}\", \"isRetake\": true, \"targetGrade\": 2.0}, {\"course\": \"{{c604}}\", \"isRetake\": false, \"targetGrade\": 2.0}, {\"course\": \"{{c602}}\", \"isRetake\": false, \"targetGrade\": 2.0}], \"note\": \"MS3 Recovery Postman plan\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "maxCreditHours over the probation allowance (23) → 400",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{probId}}/recovery-plans",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"targetGpa\": 3.6, \"maxCreditHours\": 24, \"courses\": [{\"course\": \"{{c501}}\", \"isRetake\": true, \"targetGrade\": 2.0}, {\"course\": \"{{c604}}\", \"isRetake\": false, \"targetGrade\": 2.0}, {\"course\": \"{{c602}}\", \"isRetake\": false, \"targetGrade\": 2.0}], \"note\": \"MS3 Recovery Postman plan\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "isRetake on a course that was never failed → 400",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{probId}}/recovery-plans",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"targetGpa\": 3.6, \"maxCreditHours\": 20, \"courses\": [{\"course\": \"{{c604}}\", \"isRetake\": true, \"targetGrade\": 2.0}], \"note\": \"MS3 Recovery Postman plan\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create the plan → 201 draft",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{probId}}/recovery-plans",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"targetGpa\": 3.6, \"maxCreditHours\": 20, \"courses\": [{\"course\": \"{{c501}}\", \"isRetake\": true, \"targetGrade\": 2.0}, {\"course\": \"{{c604}}\", \"isRetake\": false, \"targetGrade\": 2.0}, {\"course\": \"{{c602}}\", \"isRetake\": false, \"targetGrade\": 2.0}], \"note\": \"MS3 Recovery Postman plan\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const d = pm.response.json().data; pm.collectionVariables.set('planId', d && d._id);",
+              "pm.test('HTTP 201', () => { pm.response.to.have.status(201); });",
+              "pm.test('RP reference, draft, notStarted, projected 3.52', () => { pm.expect(d.reference).to.match(/^RP-\\d{4}$/); pm.expect(d.status).to.eql('draft'); pm.expect(d.progress).to.eql('notStarted'); pm.expect(d.projectedGpa).to.eql(3.52); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Second open plan this term → 409",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/{{probId}}/recovery-plans",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"targetGpa\": 3.6, \"maxCreditHours\": 20, \"courses\": [{\"course\": \"{{c501}}\", \"isRetake\": true, \"targetGrade\": 2.0}, {\"course\": \"{{c604}}\", \"isRetake\": false, \"targetGrade\": 2.0}, {\"course\": \"{{c602}}\", \"isRetake\": false, \"targetGrade\": 2.0}], \"note\": \"MS3 Recovery Postman plan\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => { pm.response.to.have.status(409); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Edit the draft",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/recovery-plans/{{planId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"note\": \"Edited by Postman\", \"targetGpa\": 3.55}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Draft edited', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.targetGpa).to.eql(3.55); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Mid-term grades on a draft → 409",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/recovery-plans/{{planId}}/midterm-grades",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"grades\": [{\"course\": \"{{c604}}\", \"grade\": 1.0}]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => { pm.response.to.have.status(409); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Malformed plan ID → 400",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/recovery-plans/{{badId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Nonexistent plan → 404",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/recovery-plans/{{missingId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => { pm.response.to.have.status(404); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Advisor can't accept → 403",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/recovery-plans/{{planId}}/accept",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => { pm.response.to.have.status(403); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as the student (MS3 Recovery Probation)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"ms3.recovery@student.guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      }
+    },
+    {
+      "name": "Student accepts → active",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/recovery-plans/{{planId}}/accept",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const d = pm.response.json().data;",
+              "pm.test('Active with acceptedAt', () => { pm.response.to.have.status(200); pm.expect(d.status).to.eql('active'); pm.expect(d.acceptedAt).to.be.a('string'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student can't enter mid-term grades → 403",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/recovery-plans/{{planId}}/midterm-grades",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"grades\": [{\"course\": \"{{c604}}\", \"grade\": 1.0}]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => { pm.response.to.have.status(403); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as assigned Advisor (Rania Fathy) again",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"rania.fathy@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      }
+    },
+    {
+      "name": "Mid-term F in CSEN 604 → off track",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/recovery-plans/{{planId}}/midterm-grades",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"grades\": [{\"course\": \"{{c604}}\", \"grade\": \"F\"}]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const d = pm.response.json().data;",
+              "pm.test('Projected 3.66 > 3.55 → offTrack', () => { pm.response.to.have.status(200); pm.expect(d.projectedGpa).to.eql(3.66); pm.expect(d.progress).to.eql('offTrack'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Mid-term A in CSEN 604 → on track",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/recovery-plans/{{planId}}/midterm-grades",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"grades\": [{\"course\": \"{{c604}}\", \"grade\": 1.0}]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const d = pm.response.json().data;",
+              "pm.test('Projected 3.48 ≤ 3.55 → onTrack', () => { pm.expect(d.projectedGpa).to.eql(3.48); pm.expect(d.progress).to.eql('onTrack'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cancel without a reason → 400",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/recovery-plans/{{planId}}/cancel",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Complete the plan",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/students/recovery-plans/{{planId}}/complete",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const d = pm.response.json().data;",
+              "pm.test('Completed with completedAt', () => { pm.response.to.have.status(200); pm.expect(d.status).to.eql('completed'); pm.expect(d.completedAt).to.be.a('string'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List the student's plans",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/{{probId}}/recovery-plans"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const d = pm.response.json().data;",
+              "pm.test('Listed with full history', () => { const p = d.find((x) => x._id === pm.collectionVariables.get('planId')); pm.expect(p.history.map((h) => h.status)).to.eql(['draft', 'active', 'completed']); });"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "seedPassword",
+      "value": "Password123"
+    },
+    {
+      "key": "badId",
+      "value": "not-an-id"
+    },
+    {
+      "key": "missingId",
+      "value": "000000000000000000000000"
+    },
+    {
+      "key": "probId",
+      "value": ""
+    },
+    {
+      "key": "goodId",
+      "value": ""
+    },
+    {
+      "key": "c501",
+      "value": ""
+    },
+    {
+      "key": "c604",
+      "value": ""
+    },
+    {
+      "key": "c602",
+      "value": ""
+    },
+    {
+      "key": "planId",
+      "value": ""
+    }
+  ]
+}
