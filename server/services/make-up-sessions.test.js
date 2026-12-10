@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { DAYS, SLOT_TYPES } from '../constants/index.js'
 import { MAX_SEARCH_DAYS } from './free-time.service.js'
 import {
+  bookingConflictMessage,
   DEFAULT_SEARCH_DAYS,
   describeSession,
   groupName,
@@ -79,4 +80,20 @@ test('groupName and describeSession read like the notifications', () => {
     }),
     'Saturday 12 Dec 2026, 10:00 AM–11:30 AM in C7.201',
   )
+})
+
+test('bookingConflictMessage explains a booking the database refused', () => {
+  const values = { room: 'C7.201' }
+  const duplicate = (keyPattern) => Object.assign(new Error('E11000'), { code: 11000, keyPattern })
+  assert.equal(
+    bookingConflictMessage(duplicate({ room: 1, date: 1, startTime: 1 }), values),
+    'C7.201 was just booked at that time. Pick another room',
+  )
+  assert.equal(
+    bookingConflictMessage(duplicate({ slot: 1, date: 1, startTime: 1 }), values),
+    'This group already has a make-up session at that time',
+  )
+  // Other duplicate keys (e.g. the reference) and other errors are not booking clashes.
+  assert.equal(bookingConflictMessage(duplicate({ reference: 1 }), values), null)
+  assert.equal(bookingConflictMessage(new Error('boom'), values), null)
 })
