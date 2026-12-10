@@ -9,6 +9,7 @@ import {
 import { createOffering, HOURS_FIELD } from '../../services/offerings.service.js'
 import seedBuilder from './layal-builder.js'
 import seedProcessing from './layal-processing.js'
+import seedMakeUps from './layal-make-up.js'
 
 // Owner: Layal. A complete, unassigned draft with multi-meeting groups, suitable
 // for edit/delete/publish checks. Base already supplies used/published examples.
@@ -16,6 +17,8 @@ import seedProcessing from './layal-processing.js'
 export default async function seed(base) {
   if (!process.argv.includes('--eval')) await seedBuilder(base)
   if (!process.argv.includes('--eval')) await seedProcessing(base)
+  // Sprint 3 make-up sessions, in both seed modes.
+  await seedMakeUps(base)
   const course = base.courses['MATH 103']
   const term = base.terms.current
   if (!course || !term || (await CourseOffering.exists({ course: course._id, term: term._id })))
