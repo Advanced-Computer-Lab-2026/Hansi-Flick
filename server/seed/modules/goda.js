@@ -7,6 +7,7 @@ import {
 } from '../../constants/index.js'
 import { ScheduleTemplate, Slot, User } from '../../models/index.js'
 import seedEvalDemo from './eval-demo.js'
+import seedAppointments from './goda-appointments.js'
 
 // Owner: Goda. Extra seed data for schedule templates and schedules (reqs 28–34, 49).
 // Runs after seed/base.js; `base` holds everything base created (see the end of
@@ -18,7 +19,8 @@ import seedEvalDemo from './eval-demo.js'
 // - a published Spring 2026 template, so the templates page has a second term;
 // - two CSEN semester 7 normal students with no group yet, to assign (req 30);
 // - a full DMET 703 tutorial, for slot assignment (reqs 75-78, below);
-// - the Sprint 2 evaluation demo cases (eval-demo.js), in both seed modes.
+// - the Sprint 2 evaluation demo cases (eval-demo.js), in both seed modes;
+// - Sprint 3 advising appointments (goda-appointments.js), in both seed modes.
 export default async function seed(base) {
   const { spring } = base.offerings
   const entry = (code, slotTypes) => {
@@ -75,4 +77,5 @@ export default async function seed(base) {
   await tutorial.save()
 
   await seedEvalDemo(base)
+  await seedAppointments(base)
 }

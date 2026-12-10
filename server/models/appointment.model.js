@@ -55,10 +55,16 @@ appointmentSchema.pre('validate', function () {
   if (this.status === APPOINTMENT_STATUS.COMPLETED) this.completedAt ??= new Date()
 })
 
-// One booking per Advisor time (cancelled ones free the time again).
+// One appointment per Advisor time: booked and completed ones hold the time,
+// cancelled ones free it again.
+const TIME_HOLDING_STATUSES = [APPOINTMENT_STATUS.BOOKED, APPOINTMENT_STATUS.COMPLETED]
 appointmentSchema.index(
   { advisor: 1, date: 1, startTime: 1 },
-  { unique: true, partialFilterExpression: { status: APPOINTMENT_STATUS.BOOKED } },
+  {
+    unique: true,
+    name: 'advisor_time_held',
+    partialFilterExpression: { status: { $in: TIME_HOLDING_STATUSES } },
+  },
 )
 appointmentSchema.index({ student: 1, date: -1 })
 appointmentSchema.index({ term: 1, date: 1, status: 1 })

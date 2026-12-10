@@ -1,6 +1,7 @@
 import {
   Bell,
   BookOpen,
+  CalendarClock,
   CalendarDays,
   CalendarRange,
   CalendarSync,
@@ -24,6 +25,7 @@ import GraduationPlansPage from '@/pages/graduation-plans/GraduationPlansPage'
 import MandatoryRemovalRequestsPage from '@/pages/mandatory-removal/MandatoryRemovalRequestsPage'
 import ExitExamsPage from '@/pages/exit-exams/ExitExamsPage'
 import AdvisorsPage from '@/pages/advisors/AdvisorsPage'
+import AppointmentsPage from '@/pages/appointments/AppointmentsPage'
 import CataloguePage from '@/pages/catalogue/CataloguePage'
 import ElectivesPage from '@/pages/electives/ElectivesPage'
 import NotificationsPage from '@/pages/notifications/NotificationsPage'
@@ -146,6 +148,14 @@ export const PAGES = [
     icon: Users,
     roles: [ADVISOR],
     element: AdvisingStudentsPage,
+  },
+  // Sprint 3: students see it after their own pages, advisors after their student list.
+  {
+    path: '/appointments',
+    title: 'Advising appointments',
+    icon: CalendarClock,
+    roles: [ADVISING_STUDENT, ADVISOR],
+    element: AppointmentsPage,
   },
   { path: '/students', title: 'Students', icon: Users, roles: STAFF, element: StudentsPage },
   {
