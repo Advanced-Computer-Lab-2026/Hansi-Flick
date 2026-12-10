@@ -3,6 +3,7 @@ import {
   BookOpen,
   CalendarClock,
   CalendarDays,
+  CalendarPlus,
   CalendarRange,
   CalendarSync,
   ClipboardList,
@@ -37,6 +38,7 @@ import ProfilePage from '@/pages/profile/ProfilePage'
 import ScheduleBuilderPage from '@/pages/schedule-builder/ScheduleBuilderPage'
 import ScheduleBuilderStudentsPage from '@/pages/schedule-builder/ScheduleBuilderStudentsPage'
 import MySchedulePage from '@/pages/schedules/MySchedulePage'
+import MakeUpSessionsPage from '@/pages/make-up-sessions/MakeUpSessionsPage'
 import MySlotChangeRequestsPage from '@/pages/my-slot-change-requests/MySlotChangeRequestsPage'
 import ScheduleSwapPage from '@/pages/schedules/ScheduleSwapPage'
 import PreferencesPage from '@/pages/student-self/PreferencesPage'
@@ -156,6 +158,14 @@ export const PAGES = [
     icon: CalendarClock,
     roles: [ADVISING_STUDENT, ADVISOR],
     element: AppointmentsPage,
+  },
+  // Sprint 3: the Coordinator plans make-up sessions; students see their groups' ones.
+  {
+    path: '/make-up-sessions',
+    title: 'Make-up sessions',
+    icon: CalendarPlus,
+    roles: [NORMAL_STUDENT, ADVISING_STUDENT, COORDINATOR],
+    element: MakeUpSessionsPage,
   },
   { path: '/students', title: 'Students', icon: Users, roles: STAFF, element: StudentsPage },
   {
