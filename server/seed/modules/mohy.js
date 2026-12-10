@@ -36,6 +36,9 @@ import seedEligibleCourseFixtures from './mohy-eligible-courses.js'
 // Req 64 (Mohy)
 import seedMandatoryRemovalFixtures from './mohy-mandatory-removal.js'
 // End Req 64 (Mohy)
+// MS3 Recovery (Mohy)
+import seedRecoveryFixtures from './mohy-recovery.js'
+// End MS3 Recovery (Mohy)
 // MS3 What-if (Mohy)
 import seedWhatIfFixtures from './mohy-what-if.js'
 // End MS3 What-if (Mohy)
@@ -69,6 +72,9 @@ export default async function seed(base) {
     // Req 64 (Mohy)
     await seedMandatoryRemovalFixtures()
     // End Req 64 (Mohy)
+    // MS3 Recovery (Mohy)
+    await seedRecoveryFixtures()
+    // End MS3 Recovery (Mohy)
     // MS3 What-if (Mohy)
     await seedWhatIfFixtures()
     // End MS3 What-if (Mohy)

@@ -9,6 +9,7 @@ import {
   ClipboardList,
   GraduationCap,
   History,
+  LifeBuoy,
   Layers,
   ListChecks,
   ListOrdered,
@@ -24,6 +25,7 @@ import {
 import { ELECTIVE_SEMESTERS, ROLES } from '@/constants'
 import GraduationPlansPage from '@/pages/graduation-plans/GraduationPlansPage'
 import MandatoryRemovalRequestsPage from '@/pages/mandatory-removal/MandatoryRemovalRequestsPage'
+import RecoveryPlansDashboardPage from '@/pages/recovery-plans/RecoveryPlansDashboardPage'
 import ExitExamsPage from '@/pages/exit-exams/ExitExamsPage'
 import AdvisorsPage from '@/pages/advisors/AdvisorsPage'
 import AppointmentsPage from '@/pages/appointments/AppointmentsPage'
@@ -239,6 +241,13 @@ export const PAGES = [
     icon: ClipboardList,
     roles: [COORDINATOR],
     element: MandatoryRemovalRequestsPage,
+  },
+  {
+    path: '/recovery-plans',
+    title: 'Recovery plans',
+    icon: LifeBuoy,
+    roles: [COORDINATOR],
+    element: RecoveryPlansDashboardPage,
   },
   {
     path: '/graduation-plans',
