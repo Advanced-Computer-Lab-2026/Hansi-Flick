@@ -1,0 +1,502 @@
+{
+  "info": {
+    "name": "Layal - make-up session planner (Sprint 3, feature 2)",
+    "description": "Run right after `npm run seed` (or seed:eval) with the API on port 5001, on a teaching day. Uses the Coordinator Tarek Nabil and the group with the most students.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "slotId",
+      "value": ""
+    },
+    {
+      "key": "date",
+      "value": ""
+    },
+    {
+      "key": "startTime",
+      "value": ""
+    },
+    {
+      "key": "room",
+      "value": ""
+    },
+    {
+      "key": "sessionId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Log in as the Coordinator (Tarek Nabil)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"tarek.nabil@guc.edu.eg\", \"password\": \"Password123\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Logged in', () => pm.response.to.have.status(200))"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Courses and groups of the current term",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/make-up-sessions/groups"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  const { data } = pm.response.json()",
+              "  pm.test('Lists offerings with their groups and student counts', () => {",
+              "    pm.response.to.have.status(200)",
+              "    pm.expect(data.offerings.length).to.be.above(0)",
+              "    pm.expect(data.offerings[0].groups[0]).to.have.property('studentCount')",
+              "  })",
+              "  const groups = data.offerings.flatMap((o) => o.groups)",
+              "  const busiest = groups.sort((a, b) => b.studentCount - a.studentCount)[0]",
+              "  pm.test('Has a group with students', () => pm.expect(busiest.studentCount).to.be.above(0))",
+              "  pm.collectionVariables.set('slotId', busiest._id)",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Free times for the group, best first",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/make-up-sessions/free-times?slot={{slotId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  const { data } = pm.response.json()",
+              "  pm.test('Every daily slot over two weeks, fewest clashes first', () => {",
+              "    pm.response.to.have.status(200)",
+              "    pm.expect(data.options.length).to.be.above(0)",
+              "    const counts = data.options.map((o) => o.clashCount)",
+              "    pm.expect(counts).to.eql([...counts].sort((a, b) => a - b))",
+              "  })",
+              "  const busy = data.options.find((o) => o.clashCount > 0)",
+              "  pm.test('A clash names the student and why they are busy', () => {",
+              "    pm.expect(busy.clashes[0].student).to.have.property('fullName')",
+              "    pm.expect(busy.clashes[0].reasons[0]).to.be.a('string')",
+              "  })",
+              "  pm.collectionVariables.set('date', data.options[0].date)",
+              "  pm.collectionVariables.set('startTime', data.options[0].startTime)",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Free rooms at the best time",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/make-up-sessions/free-rooms?slot={{slotId}}&date={{date}}&startTime={{startTime}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  const { data } = pm.response.json()",
+              "  pm.test('Lists free rooms', () => {",
+              "    pm.response.to.have.status(200)",
+              "    pm.expect(data.rooms.length).to.be.above(0)",
+              "  })",
+              "  pm.collectionVariables.set('room', data.rooms[0])",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Book the make-up session",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/make-up-sessions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"slot\": \"{{slotId}}\", \"date\": \"{{date}}\", \"startTime\": \"{{startTime}}\", \"room\": \"{{room}}\", \"reason\": \"Lecture cancelled for the faculty meeting\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  const { data } = pm.response.json()",
+              "  pm.test('Booked as MU-####, scheduled', () => {",
+              "    pm.response.to.have.status(201)",
+              "    pm.expect(data.session.reference).to.match(/^MU-\\d{4}$/)",
+              "    pm.expect(data.session.status).to.eql('scheduled')",
+              "    pm.expect(data.session.room).to.eql(pm.collectionVariables.get('room'))",
+              "  })",
+              "  pm.collectionVariables.set('sessionId', data.session._id)",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Booking the same group and time again is refused",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/make-up-sessions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"slot\": \"{{slotId}}\", \"date\": \"{{date}}\", \"startTime\": \"{{startTime}}\", \"room\": \"{{room}}\", \"reason\": \"Lecture cancelled for the faculty meeting\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('409 with a clear message', () => {",
+              "  pm.response.to.have.status(409)",
+              "  pm.expect(pm.response.json().message).to.include('already has a make-up session')",
+              "})"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Booking a time that has passed is refused",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/make-up-sessions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"slot\": \"{{slotId}}\", \"date\": \"2026-10-01\", \"startTime\": \"{{startTime}}\", \"room\": \"{{room}}\", \"reason\": \"Lecture cancelled for the faculty meeting\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('409: already passed', () => {",
+              "  pm.response.to.have.status(409)",
+              "  pm.expect(pm.response.json().message).to.eql('That time has already passed')",
+              "})"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Booking without a reason or a standard time is refused",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/make-up-sessions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"slot\": \"{{slotId}}\", \"date\": \"{{date}}\", \"startTime\": \"09:00\", \"room\": \"{{room}}\", \"reason\": \"\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('400 with field errors', () => {",
+              "  pm.response.to.have.status(400)",
+              "  const fields = pm.response.json().errors.map((e) => e.field)",
+              "  pm.expect(fields).to.include.members(['startTime', 'reason'])",
+              "})"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "The new session now counts as busy time for the group",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/make-up-sessions/free-times?slot={{slotId}}&from={{date}}&to={{date}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  const { data } = pm.response.json()",
+              "  const option = data.options.find((o) => o.startTime === pm.collectionVariables.get('startTime'))",
+              "  pm.test('Every student is busy with the make-up session', () => {",
+              "    pm.expect(option.clashCount).to.eql(data.totalStudents)",
+              "    pm.expect(option.clashes[0].reasons.join(' ')).to.include('make-up session')",
+              "  })",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Every session of the term",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/make-up-sessions"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Includes the new session', () => {",
+              "  pm.response.to.have.status(200)",
+              "  const ids = pm.response.json().data.sessions.map((s) => s._id)",
+              "  pm.expect(ids).to.include(pm.collectionVariables.get('sessionId'))",
+              "})"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cancelling without a reason is refused",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/make-up-sessions/{{sessionId}}/cancel",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('400: reason required', () => pm.response.to.have.status(400))"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cancel the session with a reason",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/make-up-sessions/{{sessionId}}/cancel",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"reason\": \"The lecturer is back early\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Cancelled with the reason saved', () => {",
+              "  pm.response.to.have.status(200)",
+              "  const { data } = pm.response.json()",
+              "  pm.expect(data.status).to.eql('cancelled')",
+              "  pm.expect(data.cancelReason).to.eql('The lecturer is back early')",
+              "})"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as Ahmed Hossam (advising student)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"ahmed.hossam@student.guc.edu.eg\", \"password\": \"Password123\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Logged in', () => pm.response.to.have.status(200))"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student sees their own groups' sessions",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/make-up-sessions"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 with a list', () => {",
+              "  pm.response.to.have.status(200)",
+              "  pm.expect(pm.response.json().data.sessions).to.be.an('array')",
+              "})"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Students cannot book",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/make-up-sessions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"slot\": \"{{slotId}}\", \"date\": \"{{date}}\", \"startTime\": \"{{startTime}}\", \"room\": \"{{room}}\", \"reason\": \"Lecture cancelled for the faculty meeting\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('403', () => pm.response.to.have.status(403))"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

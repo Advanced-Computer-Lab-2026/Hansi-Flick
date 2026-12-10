@@ -29,6 +29,7 @@ import api, { getErrorMessage } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import StudentScheduleView from '@/pages/schedules/StudentScheduleView'
 import { describeMeeting } from '@/pages/schedules/schedule-helpers'
+import AutoAssignSheet from './AutoAssignSheet'
 
 // Owner: Goda (reqs 75-78). An Advisor or Coordinator picks the lecture, tutorial and
 // lab groups for each course in an advising student's draft schedule: choose a
@@ -54,6 +55,8 @@ export default function SlotAssignmentPage() {
   const [busySlot, setBusySlot] = useState(null)
   const [confirm, setConfirm] = useState(null) // { kind: 'change' | 'remove', slot, current }
   const [weekKey, setWeekKey] = useState(0)
+  const [autoOpen, setAutoOpen] = useState(false)
+  const [autoKey, setAutoKey] = useState(0)
 
   const loadOverview = useCallback(() => {
     api
@@ -170,6 +173,30 @@ export default function SlotAssignmentPage() {
             )}
           </>
         }
+        actions={
+          // Disabled rather than hidden; the reason is already on the page (the
+          // blocked banner, or "Every course has all its slots").
+          overview.schedule &&
+          overview.courses.length > 0 && (
+            <Button
+              disabled={!overview.canEdit || missingCount === 0}
+              onClick={() => {
+                setAutoKey((key) => key + 1)
+                setAutoOpen(true)
+              }}
+            >
+              Auto-assign slots
+            </Button>
+          )
+        }
+      />
+      <AutoAssignSheet
+        open={autoOpen}
+        onOpenChange={setAutoOpen}
+        requestKey={autoKey}
+        studentId={id}
+        studentName={student.fullName}
+        onApplied={applied}
       />
 
       <div className="flex flex-col gap-8">

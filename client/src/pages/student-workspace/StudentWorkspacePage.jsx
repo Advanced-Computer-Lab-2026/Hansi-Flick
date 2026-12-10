@@ -39,6 +39,9 @@ const RECOVERY_TAB = 'recovery-plan'
 import SchedulingPreferences from './SchedulingPreferences'
 import StudentDetailsCard from './StudentDetailsCard'
 import Transcript from './Transcript'
+// MS3 What-if (Mohy)
+import WhatIfPlanner from './WhatIfPlanner'
+// End MS3 What-if (Mohy)
 
 const columns = [
   {
@@ -123,6 +126,10 @@ function StudentWorkspace({ id, role }) {
   const initialTab =
     searchParams.get('tab') === RECOVERY_TAB && canViewRecoveryPlan ? RECOVERY_TAB : 'schedule'
   // End MS3 Recovery (Mohy)
+  // MS3 What-if (Mohy): Advisor or Coordinator, for the same students as the transcript.
+  // Only the assigned Advisor gets results (the server says why otherwise).
+  const canViewWhatIf = canViewTranscript && [ROLES.ADVISOR, ROLES.COORDINATOR].includes(role)
+  // End MS3 What-if (Mohy)
 
   useEffect(() => {
     if (!allowed) return
@@ -222,6 +229,9 @@ function StudentWorkspace({ id, role }) {
               {/* MS3 Recovery (Mohy) */}
               {canViewRecoveryPlan && <TabsTrigger value={RECOVERY_TAB}>Recovery plan</TabsTrigger>}
               {/* End MS3 Recovery (Mohy) */}
+              {/* MS3 What-if (Mohy) */}
+              {canViewWhatIf && <TabsTrigger value="what-if">What-if</TabsTrigger>}
+              {/* End MS3 What-if (Mohy) */}
             </TabsList>
             <TabsContent value="schedule" className="pt-5">
               <StudentScheduleView studentId={id} />
@@ -277,6 +287,13 @@ function StudentWorkspace({ id, role }) {
               </TabsContent>
             )}
             {/* End MS3 Recovery (Mohy) */}
+            {/* MS3 What-if (Mohy) */}
+            {canViewWhatIf && (
+              <TabsContent value="what-if" className="pt-5">
+                <WhatIfPlanner studentId={id} />
+              </TabsContent>
+            )}
+            {/* End MS3 What-if (Mohy) */}
           </Tabs>
         </>
       )}

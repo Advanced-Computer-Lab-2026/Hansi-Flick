@@ -1,0 +1,352 @@
+{
+  "info": {
+    "name": "Goda - preference-aware auto-scheduler (Sprint 3, feature 4)",
+    "description": "Run right after `npm run seed` (or seed:eval) with the API on port 5001. Nour Saeed (Rania Fathy's advising student) has a draft with four courses and no slots, and ranked preferences: Thursday off, nothing at 8:15, tutorial group 2. Applying assigns her slots, so reseed before running it again.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "nourId",
+      "value": ""
+    },
+    {
+      "key": "bestPicks",
+      "value": "[]"
+    }
+  ],
+  "item": [
+    {
+      "name": "Log in as Nour Saeed (advising student)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"nour.saeed@student.guc.edu.eg\", \"password\": \"Password123\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('Logged in', () => pm.response.to.have.status(200))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Nour's id",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  const user = pm.response.json().data.user ?? pm.response.json().data",
+              "  pm.collectionVariables.set('nourId', user._id)",
+              "  pm.test('Got the id', () => pm.expect(user._id).to.be.a('string'))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A student can't ask for options (403)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/slot-assignments/{{nourId}}/auto-options"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('Forbidden', () => pm.response.to.have.status(403))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as Omar Khaled (another advisor)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"omar.khaled@guc.edu.eg\", \"password\": \"Password123\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('Logged in', () => pm.response.to.have.status(200))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Another advisor can't ask for options (403)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/slot-assignments/{{nourId}}/auto-options"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('Forbidden', () => pm.response.to.have.status(403))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as Rania Fathy (Nour's advisor)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"rania.fathy@guc.edu.eg\", \"password\": \"Password123\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('Logged in', () => pm.response.to.have.status(200))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Options scored against Nour's preferences",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/slot-assignments/{{nourId}}/auto-options"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('200', () => pm.response.to.have.status(200))",
+              "  const { data } = pm.response.json()",
+              "  pm.test('Preferences were used', () => pm.expect(data.preference.submitted).to.equal(true))",
+              "  pm.test('Two or three options, best first', () => {",
+              "    pm.expect(data.options.length).to.be.within(2, 3)",
+              "    const scores = data.options.map((o) => o.score)",
+              "    pm.expect(scores).to.eql([...scores].sort((a, b) => b - a))",
+              "  })",
+              "  const best = data.options[0]",
+              "  pm.test('Best option keeps Thursday off and has a reason per preference', () => {",
+              "    pm.expect(best.daysOff).to.include('thursday')",
+              "    pm.expect(best.reasons.length).to.be.at.least(3)",
+              "    pm.expect(best.unplaced).to.eql([])",
+              "  })",
+              "  pm.test('Every course gets its missing slots', () => pm.expect(best.picks.length).to.equal(data.courses.length))",
+              "  pm.collectionVariables.set('bestPicks', JSON.stringify(best.picks.map((p) => ({ courseId: p.courseId, slotIds: p.slots.map((s) => s._id) }))))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Apply with nothing chosen (400)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/slot-assignments/{{nourId}}/auto-assign",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"picks\": []}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('Bad request', () => pm.response.to.have.status(400))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Apply the best option",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/slot-assignments/{{nourId}}/auto-assign",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"picks\": {{bestPicks}}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('200', () => pm.response.to.have.status(200))",
+              "  const { data } = pm.response.json()",
+              "  pm.test('No slot is missing any more', () => pm.expect(data.courses.every((c) => c.missingTypes.length === 0)).to.equal(true))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Applying the same option again is refused (409)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/slot-assignments/{{nourId}}/auto-assign",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"picks\": {{bestPicks}}}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('Conflict', () => pm.response.to.have.status(409))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "No options once every slot is assigned (409)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/slot-assignments/{{nourId}}/auto-options"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('Conflict', () => pm.response.to.have.status(409))",
+              "}"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

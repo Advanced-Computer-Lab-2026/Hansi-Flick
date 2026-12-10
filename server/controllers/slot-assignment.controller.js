@@ -1,3 +1,4 @@
+import * as autoScheduler from '../services/auto-scheduler.service.js'
 import * as assignment from '../services/slot-assignment.service.js'
 import respond from '../utils/respond.js'
 
@@ -53,6 +54,23 @@ export async function remove(req, res) {
     studentId,
     courseId,
     slotId,
+    req.query,
+  )
+  respond.success(res, { data, message })
+}
+
+// Sprint 3 feature 4: clash-free options scored against the student's preferences.
+export async function autoOptions(req, res) {
+  respond.success(res, {
+    data: await autoScheduler.getAutoOptions(req.user, req.params.studentId, req.query),
+  })
+}
+
+export async function autoAssign(req, res) {
+  const { data, message } = await autoScheduler.applyAutoOption(
+    req.user,
+    req.params.studentId,
+    req.body,
     req.query,
   )
   respond.success(res, { data, message })

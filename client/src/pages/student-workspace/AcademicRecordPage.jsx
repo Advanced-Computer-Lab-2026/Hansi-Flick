@@ -8,6 +8,9 @@ const RECOVERY_TAB = 'recovery-plan'
 // End MS3 Recovery (Mohy)
 import AcademicHistory from './AcademicHistory'
 import Transcript from './Transcript'
+// MS3 What-if (Mohy)
+import WhatIfPlanner from './WhatIfPlanner'
+// End MS3 What-if (Mohy)
 
 // Owner: Mohy (reqs 54–56). Server resolves "me" to the authenticated student.
 export default function AcademicRecordPage() {
@@ -29,6 +32,9 @@ export default function AcademicRecordPage() {
           {/* MS3 Recovery (Mohy) */}
           <TabsTrigger value={RECOVERY_TAB}>Recovery plan</TabsTrigger>
           {/* End MS3 Recovery (Mohy) */}
+          {/* MS3 What-if (Mohy) */}
+          <TabsTrigger value="what-if">What-if</TabsTrigger>
+          {/* End MS3 What-if (Mohy) */}
         </TabsList>
         <TabsContent value="history" className="pt-5">
           <AcademicHistory key={user._id} studentId="me" />
@@ -41,6 +47,11 @@ export default function AcademicRecordPage() {
           <StudentRecoveryPlan key={user._id} studentId={user._id} />
         </TabsContent>
         {/* End MS3 Recovery (Mohy) */}
+        {/* MS3 What-if (Mohy): the server checks it is the student themself */}
+        <TabsContent value="what-if" className="pt-5">
+          <WhatIfPlanner key={user._id} studentId={user._id} />
+        </TabsContent>
+        {/* End MS3 What-if (Mohy) */}
       </Tabs>
     </div>
   )
