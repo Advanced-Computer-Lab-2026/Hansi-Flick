@@ -34,6 +34,9 @@ import MandatoryRemovalRequests from './MandatoryRemovalRequests'
 import SchedulingPreferences from './SchedulingPreferences'
 import StudentDetailsCard from './StudentDetailsCard'
 import Transcript from './Transcript'
+// MS3 What-if (Mohy)
+import WhatIfPlanner from './WhatIfPlanner'
+// End MS3 What-if (Mohy)
 
 const columns = [
   {
@@ -109,6 +112,10 @@ function StudentWorkspace({ id, role }) {
   const [summaryVersion, setSummaryVersion] = useState(0)
   const refreshSummary = () => setSummaryVersion((value) => value + 1)
   // End Req 62 (Mohy)
+  // MS3 What-if (Mohy): Advisor or Coordinator, for the same students as the transcript.
+  // Only the assigned Advisor gets results (the server says why otherwise).
+  const canViewWhatIf = canViewTranscript && [ROLES.ADVISOR, ROLES.COORDINATOR].includes(role)
+  // End MS3 What-if (Mohy)
 
   useEffect(() => {
     if (!allowed) return
@@ -204,6 +211,9 @@ function StudentWorkspace({ id, role }) {
                 <TabsTrigger value="draft-schedule">Draft schedule</TabsTrigger>
               )}
               {/* End Req 62 (Mohy) */}
+              {/* MS3 What-if (Mohy) */}
+              {canViewWhatIf && <TabsTrigger value="what-if">What-if</TabsTrigger>}
+              {/* End MS3 What-if (Mohy) */}
             </TabsList>
             <TabsContent value="schedule" className="pt-5">
               <StudentScheduleView studentId={id} />
@@ -252,6 +262,13 @@ function StudentWorkspace({ id, role }) {
               </TabsContent>
             )}
             {/* End Req 62 (Mohy) */}
+            {/* MS3 What-if (Mohy) */}
+            {canViewWhatIf && (
+              <TabsContent value="what-if" className="pt-5">
+                <WhatIfPlanner studentId={id} />
+              </TabsContent>
+            )}
+            {/* End MS3 What-if (Mohy) */}
           </Tabs>
         </>
       )}
