@@ -8,9 +8,8 @@ import {
   RECOVERY_PLAN_STATUS,
   REFERENCE_PREFIXES,
   ROLES,
-  STUDENT_ROLES,
 } from '../constants/index.js'
-import { Course, RecoveryPlan, User } from '../models/index.js'
+import { Course, RecoveryPlan, Term, User } from '../models/index.js'
 import AppError from '../utils/app-error.js'
 import { nextReference } from '../utils/next-reference.js'
 import {
@@ -76,7 +75,7 @@ export const RECOVERY_TAB = 'recovery-plan'
 export const studentPlanLink = () => `/academic-record?tab=${RECOVERY_TAB}`
 export const advisorPlanLink = (plan) => `/students/${idOf(plan.student)}?tab=${RECOVERY_TAB}`
 // R8: the term is the one in the body (`term`), otherwise the current term.
-export const TERM_FROM_BODY_OR_CURRENT = true
+export const TERM_FROM_BODY_OR_CURRENT = false
 // R9: "accepted" and "off track" go to the student's current assigned Advisor; only a
 // student with no assigned Advisor falls back to the plan's creator.
 export const advisorToNotify = (plan, student) => student?.assignedAdvisor ?? plan.advisor
@@ -86,6 +85,8 @@ const { NOT_STARTED, ON_TRACK, OFF_TRACK } = RECOVERY_PLAN_PROGRESS
 const { CURRENT } = COURSE_RECORD_STATUS
 const NOTE_MAX = 2000
 const CANCEL_REASON_MAX = 500
+// request.plugin caps history notes at 1,000 characters; the plan keeps the full note.
+const HISTORY_NOTE_MAX = 1000
 
 export const MESSAGES = Object.freeze({
   INVALID_PLAN: 'Invalid recovery plan ID',
@@ -111,6 +112,9 @@ export const MESSAGES = Object.freeze({
   INVALID_RETAKE: 'courses: isRetake must be true or false',
   DUPLICATE_COURSE: 'A course appears more than once in the plan',
   INVALID_NOTE: `note must be text of at most ${NOTE_MAX} characters`,
+  TARGET_GRADES_MISS: (projectedGpa, target) =>
+    `The plan's target grades give a projected GPA of ${projectedGpa}, worse than the target ${target}. Raise some target grades or relax the target GPA`,
+  NO_CURRENT_TERM: 'There is no current term, so a plan cannot be created now',
   UNREACHABLE: (best) =>
     `The target GPA can't be reached: even the best grade in every plan course gives ${best}`,
   INVALID_GRADES: 'grades must be a non-empty list of { course, percentage }',
@@ -239,6 +243,20 @@ export function planChanges(courses, records, gradeOf) {
 const projected = (student, courses, data, gradeOf) =>
   projectFromData(student, planChanges(courses, data.records, gradeOf), data).projected.gpa
 
+// Plan courses the projection still accepts. A course dropped, finished or passed since
+// the plan was made is left out instead of blocking every mid-term save.
+export function projectableCourses(student, courses, data) {
+  return courses.filter((entry) => {
+    try {
+      projected(student, [entry], data, progressGrade)
+      return true
+    } catch (error) {
+      if (error instanceof AppError && error.statusCode === 400) return false
+      throw error
+    }
+  })
+}
+
 // The grade used for progress: the mid-term grade where entered, the target otherwise.
 export const progressGrade = (entry) => entry.midtermGrade ?? entry.targetGrade
 
@@ -335,7 +353,13 @@ export function checkPlanRules(student, plan, data) {
   }
   if (best == null || best > plan.targetGpa)
     throw fieldError('targetGpa', MESSAGES.UNREACHABLE(best))
-  return projected(student, plan.courses, data, (entry) => entry.targetGrade)
+  const withTargets = asCoursesError(() =>
+    projected(student, plan.courses, data, (entry) => entry.targetGrade),
+  )
+  if (withTargets == null || withTargets > plan.targetGpa) {
+    throw fieldError('courses', MESSAGES.TARGET_GRADES_MISS(withTargets, plan.targetGpa))
+  }
+  return withTargets
 }
 
 // Mid-term grades body → Map(courseId → grade | null). Courses must be in the plan.
@@ -459,7 +483,7 @@ export async function createPlan({ user, studentId, body }) {
     ...fields,
     projectedGpa: PROJECT_TARGETS_ON_CREATE ? targetProjection : null,
   })
-  plan.changeStatus(DRAFT, user, fields.note || undefined)
+  plan.changeStatus(DRAFT, user, fields.note ? fields.note.slice(0, HISTORY_NOTE_MAX) : undefined)
   try {
     await plan.save()
   } catch (error) {
@@ -495,15 +519,19 @@ export async function getPlanOptions({ user, studentId }) {
   if (reason) throw new AppError(403, reason)
   const data = await loadProjectionData(student)
   const { allowance } = getAllowance(planSemester(student), student.gpa ?? null)
-  const term = await resolveTerm()
-  const openPlan = await RecoveryPlan.exists({
-    student: student._id,
-    term: term._id,
-    status: { $in: [DRAFT, ACTIVE] },
-  })
+  // Between terms the existing plans still load; only creating is blocked.
+  const term = await Term.findCurrent()
+  const openPlan =
+    term &&
+    (await RecoveryPlan.exists({
+      student: student._id,
+      term: term._id,
+      status: { $in: [DRAFT, ACTIVE] },
+    }))
   const createBlockedReason =
     creatorBlockReason(user, student) ??
     (!isOnProbation(student) ? MESSAGES.NOT_ON_PROBATION : null) ??
+    (!term ? MESSAGES.NO_CURRENT_TERM : null) ??
     (openPlan ? MESSAGES.OPEN_PLAN_EXISTS : null)
   return {
     student: {
@@ -582,7 +610,12 @@ export async function saveMidtermGrades({ user, planId, body, now = new Date() }
   }
   const data = await projectionData(student, plan.courses)
   const previous = plan.progress
-  plan.projectedGpa = projected(student, plan.courses, data, progressGrade)
+  plan.projectedGpa = projected(
+    student,
+    projectableCourses(student, plan.courses, data),
+    data,
+    progressGrade,
+  )
   plan.progress = computeProgress(plan)
   plan.lastCheckedAt = now
   await plan.save()
@@ -626,7 +659,7 @@ export async function completePlan({ user, planId }) {
 
 // ---- Coordinator dashboard (MS3 Recovery step 3) ----
 
-// R11: every student (any student role) on probation by getProbation for their current
+// R11: every advising student on probation by getProbation for their current
 // semester and stored GPA. Each row shows their plan for the current term (the newest
 // one if there are several); earlier terms' plans don't count. "none" = no plan.
 export const NO_PLAN = 'none'
@@ -718,7 +751,8 @@ export async function getDashboard({ query }) {
   const term = await resolveTerm()
   // The GPA condition only narrows the query; getProbation decides.
   const candidates = await User.find({
-    role: { $in: STUDENT_ROLES },
+    // Only advising students have an assigned Advisor who can create a plan.
+    role: ROLES.ADVISING_STUDENT,
     gpa: { $gte: PROBATION_GPA_THRESHOLD },
   })
     .select('fullName studentId role currentSemester gpa assignedAdvisor')
