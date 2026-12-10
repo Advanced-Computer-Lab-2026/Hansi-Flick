@@ -104,7 +104,10 @@ export default function AdvisorAppointments() {
   const now = cairoNow()
   const sorted = sortAppointments(appointments, now)
   const upcoming = appointments.filter((a) => isUpcoming(a, now))
-  const today = upcoming.filter((a) => String(a.date).slice(0, 10) === now.date)
+  // Every meeting held today, including ones that have already started or finished.
+  const today = appointments.filter(
+    (a) => a.status !== APPOINTMENT_STATUS.CANCELLED && String(a.date).slice(0, 10) === now.date,
+  )
   const awaitingNotes = appointments.filter(
     (a) =>
       a.status === APPOINTMENT_STATUS.BOOKED &&

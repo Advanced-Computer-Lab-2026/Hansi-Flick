@@ -1,0 +1,608 @@
+{
+  "info": {
+    "name": "Goda - advising appointments (Sprint 3, feature 3)",
+    "description": "Run right after `npm run seed` (or seed:eval) with the API on port 5001. Ahmed Hossam is on probation with no upcoming appointment; his advisor Rania Fathy has meeting times on every teaching day.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001/api"
+    },
+    {
+      "key": "freeDate",
+      "value": ""
+    },
+    {
+      "key": "freeTime",
+      "value": ""
+    },
+    {
+      "key": "otherDate",
+      "value": ""
+    },
+    {
+      "key": "otherTime",
+      "value": ""
+    },
+    {
+      "key": "clashDate",
+      "value": ""
+    },
+    {
+      "key": "clashTime",
+      "value": ""
+    },
+    {
+      "key": "appointmentId",
+      "value": ""
+    },
+    {
+      "key": "studentId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Log in as Ahmed Hossam (advising student on probation)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"ahmed.hossam@student.guc.edu.eg\", \"password\": \"Password123\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Logged in', () => pm.response.to.have.status(200))"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Advisor's meeting times, with clashes explained",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/appointments/times"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  const { data } = pm.response.json()",
+              "  pm.test('Shows his own advisor and office', () => {",
+              "    pm.response.to.have.status(200)",
+              "    pm.expect(data.advisor.fullName).to.eql('Rania Fathy')",
+              "    pm.expect(data.availability.office).to.be.a('string')",
+              "  })",
+              "  const free = data.times.find((t) => t.available)",
+              "  const clash = data.times.find((t) => !t.available && t.reason.startsWith('You have'))",
+              "  pm.test('Has free times and times that clash with his classes', () => {",
+              "    pm.expect(free).to.be.an('object')",
+              "    pm.expect(clash).to.be.an('object')",
+              "  })",
+              "  const second = data.times.find((t) => t.available && t.date !== free.date)",
+              "  pm.collectionVariables.set('freeDate', free.date)",
+              "  pm.collectionVariables.set('freeTime', free.startTime)",
+              "  pm.collectionVariables.set('otherDate', second.date)",
+              "  pm.collectionVariables.set('otherTime', second.startTime)",
+              "  pm.collectionVariables.set('clashDate', clash.date)",
+              "  pm.collectionVariables.set('clashTime', clash.startTime)",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Booking a time that clashes with a class is refused",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/appointments",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"date\": \"{{clashDate}}\", \"startTime\": \"{{clashTime}}\", \"topic\": \"probation\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('Responds 409', () => pm.response.to.have.status(409))",
+              "  pm.test('Explains why', () => pm.expect(pm.response.json().message).to.include(\"clashes with\"))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Booking without a topic is refused",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/appointments",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"date\": \"{{freeDate}}\", \"startTime\": \"{{freeTime}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('Responds 400', () => pm.response.to.have.status(400))",
+              "  pm.test('Explains why', () => pm.expect(pm.response.json().message).to.include(\"topic\"))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Booking a time that isn't one of the advisor's is refused",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/appointments",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"date\": \"{{freeDate}}\", \"startTime\": \"07:05\", \"topic\": \"probation\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Responds 409', () => pm.response.to.have.status(409))"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Book a free time (main endpoint)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/appointments",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"date\": \"{{freeDate}}\", \"startTime\": \"{{freeTime}}\", \"topic\": \"probation\", \"studentNote\": \"I want a plan to get off probation.\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('Responds 201', () => pm.response.to.have.status(201))",
+              "  const { data } = pm.response.json()",
+              "  pm.test('Booked with his advisor, office and a reference', () => {",
+              "    pm.expect(data.status).to.eql('booked')",
+              "    pm.expect(data.reference).to.match(/^AP-\\d{4}$/)",
+              "    pm.expect(data.advisor.fullName).to.eql('Rania Fathy')",
+              "    pm.expect(data.date.slice(0, 10)).to.eql(pm.collectionVariables.get('freeDate'))",
+              "    pm.expect(data.history[0].status).to.eql('booked')",
+              "  })",
+              "  pm.collectionVariables.set('appointmentId', data._id)",
+              "  pm.collectionVariables.set('studentId', data.student._id)",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A second upcoming booking is refused",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/appointments",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"date\": \"{{otherDate}}\", \"startTime\": \"{{otherTime}}\", \"topic\": \"other\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('Responds 409', () => pm.response.to.have.status(409))",
+              "  pm.test('Explains why', () => pm.expect(pm.response.json().message).to.include(\"already have an appointment\"))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "The booked time is no longer offered",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/appointments/times"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  const { data } = pm.response.json()",
+              "  const time = data.times.find((t) => t.date === pm.collectionVariables.get('freeDate') && t.startTime === pm.collectionVariables.get('freeTime'))",
+              "  pm.test('Marked as booked', () => {",
+              "    pm.expect(time.available).to.eql(false)",
+              "    pm.expect(time.reason).to.eql('Booked')",
+              "  })",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as Rania Fathy (advisor)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"rania.fathy@guc.edu.eg\", \"password\": \"Password123\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Logged in', () => pm.response.to.have.status(200))"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Advisor sees the student's meeting history",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/appointments?student={{studentId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  const { data } = pm.response.json()",
+              "  pm.test('Includes the new booking and the earlier completed meeting', () => {",
+              "    pm.response.to.have.status(200)",
+              "    pm.expect(data.map((a) => a._id)).to.include(pm.collectionVariables.get('appointmentId'))",
+              "    pm.expect(data.some((a) => a.status === 'completed' && a.actionItems.length > 0)).to.eql(true)",
+              "  })",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Notes before the meeting starts are refused",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/appointments/{{appointmentId}}/complete",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"notes\": \"Too early\", \"actionItems\": []}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('Responds 409', () => pm.response.to.have.status(409))",
+              "  pm.test('Explains why', () => pm.expect(pm.response.json().message).to.include(\"once the meeting has started\"))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Overlapping meeting windows are refused",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/appointments/availability",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"appointmentLength\": 20, \"office\": \"C7.110\", \"windows\": [{\"day\": \"sunday\", \"startTime\": \"09:00\", \"endTime\": \"11:00\"}, {\"day\": \"sunday\", \"startTime\": \"10:00\", \"endTime\": \"12:00\"}]}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('Responds 400', () => pm.response.to.have.status(400))",
+              "  pm.test('Explains why', () => pm.expect(pm.response.json().message).to.include(\"Overlaps\"))",
+              "  pm.test('Points at the window', () => pm.expect(pm.response.json().errors[0].field).to.eql('windows.1.startTime'))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as Ahmed Hossam again",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"ahmed.hossam@student.guc.edu.eg\", \"password\": \"Password123\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Logged in', () => pm.response.to.have.status(200))"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cancelling without a reason is refused",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/appointments/{{appointmentId}}/cancel",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('Responds 400', () => pm.response.to.have.status(400))",
+              "  pm.test('Explains why', () => pm.expect(pm.response.json().message).to.include(\"reason\"))",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cancel with a reason",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/appointments/{{appointmentId}}/cancel",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"reason\": \"My exam was moved to that time\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "{",
+              "  pm.test('Responds 200', () => pm.response.to.have.status(200))",
+              "  const { data } = pm.response.json()",
+              "  pm.test('Cancelled, with the reason in the history', () => {",
+              "    pm.expect(data.status).to.eql('cancelled')",
+              "    pm.expect(data.cancelReason).to.eql('My exam was moved to that time')",
+              "    pm.expect(data.history.map((h) => h.status)).to.eql(['booked', 'cancelled'])",
+              "  })",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A cancelled appointment can't be cancelled again",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/appointments/{{appointmentId}}/cancel",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"reason\": \"again\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Responds 409', () => pm.response.to.have.status(409))"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as Tarek Nabil (coordinator)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"tarek.nabil@guc.edu.eg\", \"password\": \"Password123\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Logged in', () => pm.response.to.have.status(200))"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Other roles can't use appointments",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/appointments"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Responds 403', () => pm.response.to.have.status(403))"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

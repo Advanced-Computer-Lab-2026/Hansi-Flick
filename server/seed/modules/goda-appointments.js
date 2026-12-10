@@ -16,7 +16,7 @@ import { nextReference } from '../../utils/next-reference.js'
 // - Every advisor gets weekly meeting times and an office.
 // - Rania Fathy (the advisor login the seed prints) gets a history with three of her
 //   students: a completed meeting with notes and action items, a cancelled one and
-//   an upcoming one. Dates are relative to the day the seed runs, so the demo always
+//   an upcoming one, plus a past meeting still waiting for the Advisor's notes. Dates are relative to the day the seed runs, so the demo always
 //   has a past and a future. Her first student on probation gets only the completed
 //   meeting, so the demo can book a new one live.
 
@@ -82,7 +82,7 @@ export default async function seedAppointments() {
     people.map((s) => s._id),
     term,
   )
-  const taken = new Set()
+  const taken = []
 
   // The first free time of Rania's on that day for that student.
   async function create(student, day, fields, actions) {
@@ -90,13 +90,13 @@ export default async function seedAppointments() {
     const [time] = buildTimes({
       availability,
       days: [day],
-      bookedTimes: taken,
+      advisorHeld: taken,
       studentBusy: busy.get(String(student._id)) ?? [],
       term,
       now: { date: isoDate(day), time: '00:00' },
     }).filter((t) => t.available)
     if (!time) return null
-    taken.add(`${time.date} ${time.startTime}`)
+    taken.push(time)
 
     const appointment = new Appointment({
       reference: await nextReference(REFERENCE_PREFIXES.APPOINTMENT),
@@ -118,6 +118,7 @@ export default async function seedAppointments() {
 
   const lastWeek = teachingDayFrom(term, today, -1, 4)
   const yesterday = teachingDayFrom(term, today, -1)
+  const twoDaysAgo = teachingDayFrom(term, today, -1, 1)
   const nextDay = teachingDayFrom(term, today, 1, 1)
 
   // Completed, with notes and action items (the probation student's history).
@@ -153,6 +154,12 @@ export default async function seedAppointments() {
     (appointment) =>
       appointment.changeStatus(APPOINTMENT_STATUS.CANCELLED, rania, appointment.cancelReason),
   )
+
+  // Held but still booked: the Advisor hasn't added notes yet (the demo adds them).
+  await create(others[2] ?? others[0], twoDaysAgo, {
+    topic: APPOINTMENT_TOPICS.EXTRA_HOURS,
+    studentNote: 'Can I take an extra course next term?',
+  })
 
   // Upcoming.
   await create(others[1] ?? others[0], nextDay, {

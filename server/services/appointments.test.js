@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { DAYS, MEETING_FREQUENCIES } from '../constants/index.js'
-import { buildTimes, cairoNow, parseAvailability, splitWindow } from './appointments.service.js'
+import {
+  buildTimes,
+  cairoNow,
+  overlapsHeld,
+  parseAvailability,
+  splitWindow,
+} from './appointments.service.js'
 import { BUSY_KINDS, toDay } from './free-time.service.js'
 
 const term = {
@@ -103,7 +109,7 @@ test('buildTimes marks passed, booked and clashing times with the reason', () =>
   const times = buildTimes({
     availability,
     days: [toDay('2026-12-13')],
-    bookedTimes: new Set(['2026-12-13 09:30']),
+    advisorHeld: [{ date: '2026-12-13', startTime: '09:30', endTime: '09:50' }],
     studentBusy,
     term,
     now: { date: '2026-12-13', time: '08:10' },
@@ -121,7 +127,7 @@ test('buildTimes marks passed, booked and clashing times with the reason', () =>
   const later = buildTimes({
     availability,
     days: [toDay('2026-12-20')],
-    bookedTimes: new Set(),
+    advisorHeld: [],
     studentBusy: [],
     term,
     now: { date: '2026-12-13', time: '08:10' },
@@ -131,4 +137,34 @@ test('buildTimes marks passed, booked and clashing times with the reason', () =>
     true,
   )
   assert.equal(later.length, 4)
+})
+
+test('a time that overlaps an older booking is taken, even if it starts at a different minute', () => {
+  // The Advisor booked 09:20-09:40 with 20-minute meetings, then switched to 30 minutes.
+  const times = buildTimes({
+    availability: {
+      appointmentLength: 30,
+      windows: [{ day: DAYS.SUNDAY, startTime: '09:00', endTime: '10:30' }],
+    },
+    days: [toDay('2026-12-20')],
+    advisorHeld: [{ date: '2026-12-20', startTime: '09:20', endTime: '09:40' }],
+    studentBusy: [],
+    term,
+    now: { date: '2026-12-13', time: '08:00' },
+  })
+  assert.deepEqual(
+    times.map((t) => [t.startTime, t.reason]),
+    [
+      ['09:00', 'Booked'],
+      ['09:30', 'Booked'],
+      ['10:00', null],
+    ],
+  )
+})
+
+test('overlapsHeld ignores other dates and back-to-back meetings', () => {
+  const held = [{ date: '2026-12-20', startTime: '09:20', endTime: '09:40' }]
+  assert.equal(overlapsHeld(held, '2026-12-20', { startTime: '09:40', endTime: '10:00' }), false)
+  assert.equal(overlapsHeld(held, '2026-12-21', { startTime: '09:20', endTime: '09:40' }), false)
+  assert.equal(overlapsHeld(held, '2026-12-20', { startTime: '09:30', endTime: '09:50' }), true)
 })

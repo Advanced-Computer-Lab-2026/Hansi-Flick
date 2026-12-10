@@ -32,11 +32,39 @@ const windowSchema = z
     path: ['endTime'],
   })
 
-const schema = z.object({
-  office: z.string().trim().min(1, 'Enter your office').max(60, 'Keep it under 60 characters'),
-  appointmentLength: z.string().min(1, 'Choose a length'),
-  windows: z.array(windowSchema).min(1, 'Add at least one meeting window'),
-})
+const toMinutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
+
+// The same checks as the server, so the wrong window is highlighted: each window fits
+// at least one meeting, and windows on the same day don't overlap.
+const schema = z
+  .object({
+    office: z.string().trim().min(1, 'Enter your office').max(60, 'Keep it under 60 characters'),
+    appointmentLength: z.string().min(1, 'Choose a length'),
+    windows: z.array(windowSchema).min(1, 'Add at least one meeting window'),
+  })
+  .superRefine((values, ctx) => {
+    const length = Number(values.appointmentLength)
+    values.windows.forEach((w, index) => {
+      if (!TIME_PATTERN.test(w.startTime) || !TIME_PATTERN.test(w.endTime)) return
+      if (w.endTime > w.startTime && toMinutes(w.endTime) - toMinutes(w.startTime) < length) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['windows', index, 'endTime'],
+          message: `Too short for a ${length}-minute meeting`,
+        })
+      }
+      const earlier = values.windows
+        .slice(0, index)
+        .find((o) => o.day === w.day && o.startTime < w.endTime && w.startTime < o.endTime)
+      if (earlier) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['windows', index, 'startTime'],
+          message: `Overlaps ${DAY_LABELS[earlier.day]} ${formatTimeRange(earlier.startTime, earlier.endTime)}`,
+        })
+      }
+    })
+  })
 
 const NEW_WINDOW = { day: DAYS.SUNDAY, startTime: '12:00', endTime: '13:00' }
 

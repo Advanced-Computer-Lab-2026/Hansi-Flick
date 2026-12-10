@@ -145,9 +145,16 @@ export function parseAvailability(body = {}) {
   return { windows, appointmentLength, office }
 }
 
+// Whether a time overlaps one of the Advisor's held (booked or completed) meetings.
+// Overlap, not the same start time: after the Advisor changes the meeting length or
+// moves a window, new times no longer line up with older bookings.
+export const overlapsHeld = (held, date, time) =>
+  held.some((a) => a.date === date && a.startTime < time.endTime && time.startTime < a.endTime)
+
 // Every meeting time on the given days, each marked available or with the reason it
-// isn't: already started, the Advisor is booked, or the student is busy.
-export function buildTimes({ availability, days, bookedTimes, studentBusy, term, now }) {
+// isn't: already started, the Advisor is booked, or the student is busy. `advisorHeld`
+// is the Advisor's held meetings as { date: 'YYYY-MM-DD', startTime, endTime }.
+export function buildTimes({ availability, days, advisorHeld, studentBusy, term, now }) {
   const times = []
   for (const day of days) {
     const date = isoDate(day)
@@ -156,7 +163,7 @@ export function buildTimes({ availability, days, bookedTimes, studentBusy, term,
       for (const time of splitWindow(window, availability.appointmentLength)) {
         let reason = null
         if (hasStarted(date, time.startTime, now)) reason = 'Already passed'
-        else if (bookedTimes.has(`${date} ${time.startTime}`)) reason = 'Booked'
+        else if (overlapsHeld(advisorHeld, date, time)) reason = 'Booked'
         else {
           const clashes = clashesAt(studentBusy, { date, ...time }, term)
           if (clashes.length) reason = `You have ${clashes[0].label}`
@@ -255,14 +262,14 @@ export async function getBookableTimes(user, { now = new Date() } = {}) {
     status: { $in: [BOOKED, COMPLETED] },
     date: { $gte: toDay(today.date), $lte: toDay(last) },
   })
-    .select('date startTime')
+    .select('date startTime endTime')
     .lean()
   const busy = await getBusyTimes([user._id], term)
 
   const times = buildTimes({
     availability,
     days,
-    bookedTimes: new Set(booked.map((a) => `${isoDate(a.date)} ${a.startTime}`)),
+    advisorHeld: booked.map((a) => ({ ...a, date: isoDate(a.date) })),
     studentBusy: busy.get(String(user._id)) ?? [],
     term,
     now: today,
@@ -308,16 +315,35 @@ export async function bookAppointment(user, body = {}, { now = new Date() } = {}
     .find((t) => t.startTime === startTime)
   if (!time) throw new AppError(409, "That isn't one of your advisor's meeting times")
 
-  const upcoming = await Appointment.findOne({
+  // Every booked one from today on: one from earlier today may have started already.
+  const booked = await Appointment.find({
     student: user._id,
     status: BOOKED,
     date: { $gte: toDay(today.date) },
   }).lean()
-  if (upcoming && !hasStarted(isoDate(upcoming.date), upcoming.startTime, today)) {
+  const upcoming = booked.find((a) => !hasStarted(isoDate(a.date), a.startTime, today))
+  if (upcoming) {
     throw new AppError(
       409,
       `You already have an appointment on ${describe(upcoming)}. Cancel it to book another`,
     )
+  }
+
+  const advisorHeld = await Appointment.find({
+    advisor: advisor._id,
+    date: day,
+    status: { $in: [BOOKED, COMPLETED] },
+  })
+    .select('startTime endTime')
+    .lean()
+  if (
+    overlapsHeld(
+      advisorHeld.map((a) => ({ ...a, date })),
+      date,
+      time,
+    )
+  ) {
+    throw new AppError(409, 'Someone just booked that time. Pick another')
   }
 
   const busy = await getBusyTimes([user._id], term)
@@ -412,8 +438,8 @@ export async function completeAppointment(user, id, body = {}, { now = new Date(
   if (appointment.status !== BOOKED) {
     throw new AppError(409, 'Only booked appointments can be marked as done')
   }
-  if (isoDate(appointment.date) > cairoNow(now).date) {
-    throw new AppError(409, 'You can add notes from the day of the appointment')
+  if (!hasStarted(isoDate(appointment.date), appointment.startTime, cairoNow(now))) {
+    throw new AppError(409, 'You can add notes once the meeting has started')
   }
   appointment.notes = notes
   appointment.actionItems = items.map((text) => ({ text }))

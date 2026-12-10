@@ -72,7 +72,6 @@ export default function AppointmentDetails({ appointment, isAdvisor, onClose, on
 
   const booked = appointment?.status === APPOINTMENT_STATUS.BOOKED
   const started = appointment ? hasStarted(appointment, now) : false
-  const dayHasCome = appointment ? String(appointment.date).slice(0, 10) <= now.date : false
 
   async function toggleItem(item, done) {
     setSavingItem(item._id)
@@ -198,12 +197,12 @@ export default function AppointmentDetails({ appointment, isAdvisor, onClose, on
               <SheetFooter className="flex-col items-stretch gap-2 border-t p-6">
                 {isAdvisor && (
                   <>
-                    <Button onClick={() => setNotesOpen(true)} disabled={!dayHasCome}>
+                    <Button onClick={() => setNotesOpen(true)} disabled={!started}>
                       Add meeting notes
                     </Button>
-                    {!dayHasCome && (
+                    {!started && (
                       <p className="text-xs text-muted-foreground">
-                        You can add notes from the day of the appointment.
+                        You can add notes once the meeting has started.
                       </p>
                     )}
                   </>
