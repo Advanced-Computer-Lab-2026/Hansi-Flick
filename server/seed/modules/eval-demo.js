@@ -437,7 +437,7 @@ function entryBuilder(winterOfferings) {
 }
 
 // A new student gets an existing student's grade history (not this term's courses).
-async function cloneRecords(from, to, change = (record) => record) {
+export async function cloneRecords(from, to, change = (record) => record) {
   const records = await AcademicRecord.find({
     student: from._id,
     status: { $ne: COURSE_RECORD_STATUS.CURRENT },
