@@ -12,6 +12,10 @@ import {
   computeProgress,
   isOffTrackTransition,
   isOnProbation,
+  countDashboard,
+  dashboardRow,
+  filterDashboard,
+  parseDashboardQuery,
   parseMidtermGrades,
   parsePercentage,
   percentageToGrade,
@@ -253,4 +257,69 @@ test('UI flags and reasons: a draft waits for the student, a non-assigned Adviso
     [active.canEdit, active.canEnterGrades, active.canCancel, active.canComplete],
     [false, true, true, true],
   )
+})
+
+// One probation student per dashboard case (same shapes as the MS3 Recovery seed).
+const dashStudent = (studentId, fullName, advisorId = ID.advisor) => ({
+  _id: `${studentId}-id`,
+  studentId,
+  fullName,
+  gpa: 3.9,
+  assignedAdvisor: { _id: advisorId, fullName: advisorId === ID.advisor ? 'Rania' : 'Omar' },
+})
+const dashRows = [
+  dashboardRow(dashStudent('96-96001', 'No Plan'), null),
+  dashboardRow(dashStudent('96-96002', 'Draft'), {
+    status: PLAN.DRAFT,
+    progress: PROGRESS.NOT_STARTED,
+  }),
+  dashboardRow(dashStudent('96-96003', 'On Track'), {
+    status: PLAN.ACTIVE,
+    progress: PROGRESS.ON_TRACK,
+  }),
+  dashboardRow(dashStudent('96-96004', 'Off Track', ID.other), {
+    status: PLAN.ACTIVE,
+    progress: PROGRESS.OFF_TRACK,
+  }),
+  dashboardRow(dashStudent('96-96005', 'Completed'), {
+    status: PLAN.COMPLETED,
+    progress: PROGRESS.ON_TRACK,
+  }),
+  dashboardRow(dashStudent('96-96006', 'Cancelled'), {
+    status: PLAN.CANCELLED,
+    progress: PROGRESS.NOT_STARTED,
+  }),
+]
+
+test('dashboard counters: probation, no plan, waiting, on/off track (active plans only)', () => {
+  assert.deepEqual(countDashboard(dashRows), {
+    onProbation: 6,
+    noPlan: 1,
+    waitingForAcceptance: 1,
+    onTrack: 1,
+    offTrack: 1,
+  })
+  assert.equal(dashRows[0].planStatus, 'none')
+  assert.equal(dashRows[0].progress, null)
+})
+
+test('dashboard filters: status, progress, advisor and search by ID or name', () => {
+  const ids = (filters) => filterDashboard(dashRows, filters).map((row) => row.student.studentId)
+  assert.deepEqual(ids({ status: 'none' }), ['96-96001'])
+  assert.deepEqual(ids({ progress: PROGRESS.ON_TRACK }), ['96-96003', '96-96005'])
+  assert.deepEqual(ids({ status: PLAN.ACTIVE, progress: PROGRESS.OFF_TRACK }), ['96-96004'])
+  assert.deepEqual(ids({ advisor: ID.other }), ['96-96004'])
+  assert.deepEqual(ids({ search: 'track' }), ['96-96003', '96-96004'])
+  assert.deepEqual(ids({ search: '96-96006' }), ['96-96006'])
+  assert.deepEqual(ids({ search: '(' }), [])
+  assertStatus(() => parseDashboardQuery({ status: 'open' }), 400)
+  assertStatus(() => parseDashboardQuery({ progress: 'late' }), 400)
+  assertStatus(() => parseDashboardQuery({ advisor: 'not-an-id' }), 400)
+  assertStatus(() => parseDashboardQuery({ search: 'x'.repeat(101) }), 400)
+  assert.deepEqual(parseDashboardQuery({ status: 'none', search: '  96 ' }), {
+    status: 'none',
+    progress: undefined,
+    advisor: undefined,
+    search: '96',
+  })
 })

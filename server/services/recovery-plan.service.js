@@ -8,8 +8,9 @@ import {
   RECOVERY_PLAN_STATUS,
   REFERENCE_PREFIXES,
   ROLES,
+  STUDENT_ROLES,
 } from '../constants/index.js'
-import { Course, RecoveryPlan } from '../models/index.js'
+import { Course, RecoveryPlan, User } from '../models/index.js'
 import AppError from '../utils/app-error.js'
 import { nextReference } from '../utils/next-reference.js'
 import {
@@ -621,4 +622,132 @@ export async function completePlan({ user, planId }) {
   plan.completedAt = new Date()
   await plan.save()
   return toView(plan, user, student)
+}
+
+// ---- Coordinator dashboard (MS3 Recovery step 3) ----
+
+// R11: every student (any student role) on probation by getProbation for their current
+// semester and stored GPA. Each row shows their plan for the current term (the newest
+// one if there are several); earlier terms' plans don't count. "none" = no plan.
+export const NO_PLAN = 'none'
+export const DASHBOARD_PLAN_STATUSES = Object.freeze([
+  NO_PLAN,
+  ...Object.values(RECOVERY_PLAN_STATUS),
+])
+// R12: the counters cover every student on probation, before filters; "on track" and
+// "off track" count active plans only, "waiting for acceptance" counts drafts.
+export const COUNTERS_IGNORE_FILTERS = true
+// R13: the advisor in a row is the student's current assigned Advisor.
+export const SEARCH_MAX_LENGTH = 100
+
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+export const DASHBOARD_MESSAGES = Object.freeze({
+  INVALID_STATUS: `status must be one of ${DASHBOARD_PLAN_STATUSES.join(', ')}`,
+  INVALID_PROGRESS: `progress must be one of ${Object.values(RECOVERY_PLAN_PROGRESS).join(', ')}`,
+  INVALID_ADVISOR: 'Invalid advisor ID',
+  INVALID_SEARCH: `search must be text of at most ${SEARCH_MAX_LENGTH} characters`,
+})
+
+// ?status=&progress=&advisor=&search= → checked filters (400 on a bad value).
+export function parseDashboardQuery(query = {}) {
+  const one = (value) => (Array.isArray(value) ? value[0] : value)
+  const status = one(query.status) || undefined
+  const progress = one(query.progress) || undefined
+  const advisor = one(query.advisor) || undefined
+  const search = one(query.search)
+  if (status !== undefined && !DASHBOARD_PLAN_STATUSES.includes(status)) {
+    throw new AppError(400, DASHBOARD_MESSAGES.INVALID_STATUS)
+  }
+  if (progress !== undefined && !Object.values(RECOVERY_PLAN_PROGRESS).includes(progress)) {
+    throw new AppError(400, DASHBOARD_MESSAGES.INVALID_PROGRESS)
+  }
+  if (advisor !== undefined && !mongoose.isObjectIdOrHexString(advisor)) {
+    throw new AppError(400, DASHBOARD_MESSAGES.INVALID_ADVISOR)
+  }
+  if (search !== undefined && (typeof search !== 'string' || search.length > SEARCH_MAX_LENGTH)) {
+    throw new AppError(400, DASHBOARD_MESSAGES.INVALID_SEARCH)
+  }
+  return { status, progress, advisor, search: search?.trim() || undefined }
+}
+
+export function dashboardRow(student, plan) {
+  const advisor = student.assignedAdvisor
+  return {
+    student: { _id: student._id, fullName: student.fullName, studentId: student.studentId },
+    advisor: advisor?._id ? { _id: advisor._id, fullName: advisor.fullName } : null,
+    gpa: student.gpa ?? null,
+    planId: plan?._id ?? null,
+    reference: plan?.reference ?? null,
+    planStatus: plan?.status ?? NO_PLAN,
+    progress: plan?.progress ?? null,
+    targetGpa: plan?.targetGpa ?? null,
+    projectedGpa: plan?.projectedGpa ?? null,
+    lastCheckedAt: plan?.lastCheckedAt ?? null,
+  }
+}
+
+export function countDashboard(rows) {
+  const active = rows.filter((row) => row.planStatus === ACTIVE)
+  return {
+    onProbation: rows.length,
+    noPlan: rows.filter((row) => row.planStatus === NO_PLAN).length,
+    waitingForAcceptance: rows.filter((row) => row.planStatus === DRAFT).length,
+    onTrack: active.filter((row) => row.progress === ON_TRACK).length,
+    offTrack: active.filter((row) => row.progress === OFF_TRACK).length,
+  }
+}
+
+export function filterDashboard(rows, { status, progress, advisor, search } = {}) {
+  const pattern = search ? new RegExp(escapeRegExp(search), 'i') : null
+  return rows.filter(
+    (row) =>
+      (!status || row.planStatus === status) &&
+      (!progress || row.progress === progress) &&
+      (!advisor || sameId(row.advisor?._id, advisor)) &&
+      (!pattern ||
+        pattern.test(row.student.studentId ?? '') ||
+        pattern.test(row.student.fullName ?? '')),
+  )
+}
+
+// GET /api/students/recovery-plans/dashboard (Coordinator). Filters are applied here,
+// on the server; the counters and the Advisor list cover everyone on probation.
+export async function getDashboard({ query }) {
+  const filters = parseDashboardQuery(query)
+  const term = await resolveTerm()
+  // The GPA condition only narrows the query; getProbation decides.
+  const candidates = await User.find({
+    role: { $in: STUDENT_ROLES },
+    gpa: { $gte: PROBATION_GPA_THRESHOLD },
+  })
+    .select('fullName studentId role currentSemester gpa assignedAdvisor')
+    .populate('assignedAdvisor', 'fullName')
+    .lean()
+  const students = candidates.filter((student) => isOnProbation(student))
+  const plans = await RecoveryPlan.find({
+    term: term._id,
+    student: { $in: students.map((student) => student._id) },
+  })
+    .sort({ createdAt: -1 })
+    .select('reference student status progress targetGpa projectedGpa lastCheckedAt')
+    .lean()
+  const planOf = new Map()
+  for (const plan of plans)
+    if (!planOf.has(idOf(plan.student))) planOf.set(idOf(plan.student), plan)
+
+  const rows = students
+    .map((student) => dashboardRow(student, planOf.get(idOf(student._id))))
+    .sort((a, b) => (a.student.fullName ?? '').localeCompare(b.student.fullName ?? ''))
+  const advisors = [
+    ...new Map(
+      rows.filter((row) => row.advisor).map((row) => [idOf(row.advisor._id), row.advisor]),
+    ).values(),
+  ].sort((a, b) => a.fullName.localeCompare(b.fullName))
+  return {
+    term: { _id: term._id, academicYear: term.academicYear, season: term.season },
+    counters: countDashboard(rows),
+    advisors,
+    rows: filterDashboard(rows, filters),
+  }
 }

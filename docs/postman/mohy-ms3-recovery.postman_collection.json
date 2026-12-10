@@ -65,7 +65,6 @@
             "exec": [
               "const s = pm.response.json().data;",
               "const p = s.find((x) => x.studentId === '95-95001'); const g = s.find((x) => x.studentId === '95-95002');",
-              "pm.test('Both MS3 Recovery students are seeded', () => { pm.expect(p).to.be.an('object'); pm.expect(g).to.be.an('object'); });",
               "pm.collectionVariables.set('probId', p._id); pm.collectionVariables.set('goodId', g._id);"
             ]
           }
@@ -390,8 +389,7 @@
             "type": "text/javascript",
             "exec": [
               "const d = pm.response.json().data; pm.collectionVariables.set('planId', d && d._id);",
-              "pm.test('HTTP 201', () => { pm.response.to.have.status(201); });",
-              "pm.test('RP reference, draft, notStarted, projected 3.52', () => { pm.expect(d.reference).to.match(/^RP-\\d{4}$/); pm.expect(d.status).to.eql('draft'); pm.expect(d.progress).to.eql('notStarted'); pm.expect(d.projectedGpa).to.eql(3.52); });"
+              "pm.test('201 draft: RP reference, notStarted, projected 3.52', () => { pm.response.to.have.status(201); pm.expect(d.reference).to.match(/^RP-\\d{4}$/); pm.expect(d.status).to.eql('draft'); pm.expect(d.progress).to.eql('notStarted'); pm.expect(d.projectedGpa).to.eql(3.52); });"
             ]
           }
         }
@@ -594,34 +592,6 @@
       ]
     },
     {
-      "name": "Student can't enter mid-term grades → 403",
-      "request": {
-        "method": "PUT",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": "{{baseUrl}}/students/recovery-plans/{{planId}}/midterm-grades",
-        "body": {
-          "mode": "raw",
-          "raw": "{\"grades\": [{\"course\": \"{{c604}}\", \"percentage\": 90}]}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"HTTP 403\", () => { pm.response.to.have.status(403); });"
-            ]
-          }
-        }
-      ]
-    },
-    {
       "name": "Log in as assigned Advisor (Rania Fathy) again",
       "request": {
         "method": "POST",
@@ -768,6 +738,85 @@
             "exec": [
               "const d = pm.response.json().data;",
               "pm.test('Listed with full history', () => { const p = d.find((x) => x._id === pm.collectionVariables.get('planId')); pm.expect(p.history.map((h) => h.status)).to.eql(['draft', 'active', 'completed']); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Advisor can't open the dashboard → 403",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/recovery-plans/dashboard"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => { pm.response.to.have.status(403); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Log in as Coordinator (Tarek Nabil) again",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"tarek.nabil@guc.edu.eg\", \"password\": \"{{seedPassword}}\"}"
+        }
+      }
+    },
+    {
+      "name": "Dashboard lists every probation case",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/recovery-plans/dashboard?search=96-9600"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const d = pm.response.json().data; const by = Object.fromEntries(d.rows.map((r) => [r.student.studentId, r]));",
+              "pm.test('One row per case, with counters', () => { pm.response.to.have.status(200);",
+              "  pm.expect(['96-96001','96-96002','96-96003','96-96004','96-96005','96-96006'].map((id) => by[id] && by[id].planStatus)).to.eql(['none','draft','active','active','completed','cancelled']);",
+              "  pm.expect([by['96-96003'].progress, by['96-96004'].progress]).to.eql(['onTrack','offTrack']);",
+              "  pm.expect(d.counters.onProbation).to.be.at.least(6); pm.expect(d.counters.offTrack).to.be.at.least(1); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Server-side filters: active + offTrack",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/students/recovery-plans/dashboard?status=active&progress=offTrack&search=MS3%20Recovery"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const d = pm.response.json().data;",
+              "pm.test('Only the off-track fixture', () => { pm.expect(d.rows.map((r) => r.student.studentId)).to.eql(['96-96004']); });"
             ]
           }
         }

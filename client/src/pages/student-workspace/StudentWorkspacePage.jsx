@@ -114,8 +114,11 @@ function StudentWorkspace({ id, role }) {
   const [summaryVersion, setSummaryVersion] = useState(0)
   const refreshSummary = () => setSummaryVersion((value) => value + 1)
   // End Req 62 (Mohy)
-  // MS3 Recovery (Mohy): Advisors only; notifications open ?tab=recovery-plan
-  const canViewRecoveryPlan = canViewAdvisingTabs && role === ROLES.ADVISOR
+  // MS3 Recovery (Mohy): Advisors (advising students) and Coordinators (read-only, from
+  // the Recovery plans dashboard); links open ?tab=recovery-plan
+  const canViewRecoveryPlan =
+    (canViewAdvisingTabs && role === ROLES.ADVISOR) ||
+    (role === ROLES.COORDINATOR && Boolean(student))
   const [searchParams] = useSearchParams()
   const initialTab =
     searchParams.get('tab') === RECOVERY_TAB && canViewRecoveryPlan ? RECOVERY_TAB : 'schedule'

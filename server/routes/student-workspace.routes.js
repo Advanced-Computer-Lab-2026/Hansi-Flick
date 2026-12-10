@@ -61,6 +61,7 @@ import {
   patchRecoveryPlan,
   postRecoveryPlan,
   putMidtermGrades,
+  readRecoveryDashboard,
   readRecoveryPlan,
   readRecoveryPlanOptions,
   readStudentRecoveryPlans,
@@ -111,6 +112,14 @@ router.patch(
 // Who may act and in which status is checked in the service. Static paths, so they
 // are declared before this file's /:id routes.
 const RECOVERY_VIEW_ROLES = [...STUDENT_ROLES, ROLES.ADVISOR, ROLES.COORDINATOR]
+// Every student on probation with their plan (Coordinator). Before /:planId, so
+// "dashboard" is never read as a plan ID.
+router.get(
+  '/recovery-plans/dashboard',
+  authenticate,
+  requireRole(ROLES.COORDINATOR),
+  readRecoveryDashboard,
+)
 router.get(
   '/recovery-plans/:planId',
   authenticate,

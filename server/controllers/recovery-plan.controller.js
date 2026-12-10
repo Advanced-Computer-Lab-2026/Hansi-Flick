@@ -5,6 +5,7 @@ import {
   completePlan,
   createPlan,
   editPlan,
+  getDashboard,
   getPlan,
   getPlanOptions,
   listStudentPlans,
@@ -29,6 +30,12 @@ export async function readStudentRecoveryPlans(req, res) {
 // GET /api/students/:id/recovery-plans/options
 export async function readRecoveryPlanOptions(req, res) {
   const data = await getPlanOptions({ user: req.user, studentId: req.params.id })
+  respond.success(res, { data })
+}
+
+// GET /api/students/recovery-plans/dashboard?status=&progress=&advisor=&search=
+export async function readRecoveryDashboard(req, res) {
+  const data = await getDashboard({ query: req.query ?? {} })
   respond.success(res, { data })
 }
 
