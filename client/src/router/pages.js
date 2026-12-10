@@ -159,7 +159,9 @@ export const PAGES = [
     roles: [ADVISING_STUDENT, ADVISOR],
     element: AppointmentsPage,
   },
+  { path: '/students', title: 'Students', icon: Users, roles: STAFF, element: StudentsPage },
   // Sprint 3: the Coordinator plans make-up sessions; students see their groups' ones.
+  // Right after Students in the Coordinator's sidebar.
   {
     path: '/make-up-sessions',
     title: 'Make-up sessions',
@@ -167,7 +169,6 @@ export const PAGES = [
     roles: [NORMAL_STUDENT, ADVISING_STUDENT, COORDINATOR],
     element: MakeUpSessionsPage,
   },
-  { path: '/students', title: 'Students', icon: Users, roles: STAFF, element: StudentsPage },
   {
     path: '/schedule-builder',
     title: 'Schedule builder',
