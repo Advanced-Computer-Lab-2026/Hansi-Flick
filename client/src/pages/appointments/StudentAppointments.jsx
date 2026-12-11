@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import DataTable from '@/components/DataTable'
 import PageHeader from '@/components/PageHeader'
@@ -6,7 +7,12 @@ import StatCard, { StatGroup } from '@/components/StatCard'
 import StatusBadge from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { APPOINTMENT_STATUS, APPOINTMENT_STATUS_LABELS, formatTimeRange } from '@/constants'
+import {
+  APPOINTMENT_STATUS,
+  APPOINTMENT_STATUS_LABELS,
+  APPOINTMENT_TOPICS,
+  formatTimeRange,
+} from '@/constants'
 import api, { getErrorMessage } from '@/lib/api'
 import AppointmentDetails from './AppointmentDetails'
 import BookAppointmentSheet from './BookAppointmentSheet'
@@ -21,7 +27,7 @@ import {
 } from './appointment-format'
 
 // Owner: Goda (Sprint 3, feature 3). The advising student's appointments with their
-// own Advisor: book a meeting, see upcoming and past ones, read the notes and tick
+// own Advisor: book a meeting, see upcoming and past ones, and tick the
 // action items off.
 
 const columns = [
@@ -51,6 +57,17 @@ const columns = [
     header: 'Status',
     cell: ({ getValue }) => <StatusBadge {...statusBadgeProps(getValue())} />,
   },
+  {
+    // Shows that a row opens; the click itself reaches the row's onRowClick.
+    id: 'open',
+    header: () => <span className="sr-only">Open</span>,
+    cell: () => (
+      <Button variant="outline" size="sm" tabIndex={-1}>
+        Open
+      </Button>
+    ),
+    enableSorting: false,
+  },
 ]
 
 export default function StudentAppointments() {
@@ -59,8 +76,13 @@ export default function StudentAppointments() {
   const [loading, setLoading] = useState(true)
   const [timesError, setTimesError] = useState('')
   const [bookOpen, setBookOpen] = useState(false)
-  const [selectedId, setSelectedId] = useState(null)
   const [reload, setReload] = useState(0)
+  // ?book=<topic> (e.g. from the recovery plan) opens booking with that topic chosen.
+  const [search, setSearch] = useSearchParams()
+  // ?appointment=<id> opens that meeting's page; Back returns to the list.
+  const selectedId = search.get('appointment')
+  const setSelectedId = (id) => setSearch(id ? { appointment: id } : {})
+  const requestedTopic = search.get('book')
 
   useEffect(() => {
     let active = true
@@ -106,10 +128,28 @@ export default function StudentAppointments() {
         ? `You already have an appointment on ${formatSlot(upcoming)}. Cancel it to book another`
         : null
 
+  // Booking opened from a link with a topic (and only when booking is possible; the
+  // reason it isn't is shown under the button).
+  const presetTopic = Object.values(APPOINTMENT_TOPICS).includes(requestedTopic)
+    ? requestedTopic
+    : ''
+  const autoOpen = Boolean(presetTopic) && !loading && !blockReason
+
   const replace = (updated) => {
     setAppointments((list) => list.map((a) => (a._id === updated._id ? updated : a)))
     // A cancelled time is free again: refresh the times.
     if (updated.status === APPOINTMENT_STATUS.CANCELLED) setReload((n) => n + 1)
+  }
+
+  if (selected) {
+    return (
+      <AppointmentDetails
+        appointment={selected}
+        isAdvisor={false}
+        onBack={() => setSelectedId(null)}
+        onChange={replace}
+      />
+    )
   }
 
   return (
@@ -178,19 +218,18 @@ export default function StudentAppointments() {
       />
 
       <BookAppointmentSheet
-        open={bookOpen}
-        onOpenChange={setBookOpen}
+        key={autoOpen ? presetTopic : 'any'}
+        open={bookOpen || autoOpen}
+        onOpenChange={(next) => {
+          setBookOpen(next)
+          if (!next && requestedTopic) setSearch({}, { replace: true })
+        }}
         data={times}
+        topic={autoOpen ? presetTopic : ''}
         onBooked={(appointment) => {
           setAppointments((list) => [appointment, ...list])
           setReload((n) => n + 1)
         }}
-      />
-      <AppointmentDetails
-        appointment={selected}
-        isAdvisor={false}
-        onClose={() => setSelectedId(null)}
-        onChange={replace}
       />
     </div>
   )

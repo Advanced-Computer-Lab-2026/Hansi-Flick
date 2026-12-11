@@ -4,6 +4,7 @@ import { DAYS, MEETING_FREQUENCIES } from '../constants/index.js'
 import {
   buildTimes,
   cairoNow,
+  dueReminder,
   overlapsHeld,
   parseAvailability,
   splitWindow,
@@ -167,4 +168,39 @@ test('overlapsHeld ignores other dates and back-to-back meetings', () => {
   assert.equal(overlapsHeld(held, '2026-12-20', { startTime: '09:40', endTime: '10:00' }), false)
   assert.equal(overlapsHeld(held, '2026-12-21', { startTime: '09:20', endTime: '09:40' }), false)
   assert.equal(overlapsHeld(held, '2026-12-20', { startTime: '09:30', endTime: '09:50' }), true)
+})
+
+// Sun 13 Dec 2026, 09:00 in Cairo (UTC+2), booked a week ahead.
+const reminderFor = (extra = {}) => ({
+  status: 'booked',
+  date: new Date('2026-12-13T00:00:00Z'),
+  startTime: '09:00',
+  remindersSent: [],
+  createdAt: new Date('2026-12-06T10:00:00Z'),
+  ...extra,
+})
+
+test('dueReminder: the day reminder within 24 hours, the hour reminder within the hour', () => {
+  // 2 days before: nothing yet.
+  assert.equal(dueReminder(reminderFor(), new Date('2026-12-11T07:00:00Z')), null)
+  // 20 hours before (13:00 Cairo the day before).
+  assert.equal(dueReminder(reminderFor(), new Date('2026-12-12T11:00:00Z')), 'day')
+  // 30 minutes before (08:30 Cairo).
+  assert.equal(dueReminder(reminderFor(), new Date('2026-12-13T06:30:00Z')), 'hour')
+})
+
+test('dueReminder: each reminder goes out once, and none after the start or when not booked', () => {
+  const dayBefore = new Date('2026-12-12T11:00:00Z')
+  const halfHourBefore = new Date('2026-12-13T06:30:00Z')
+  assert.equal(dueReminder(reminderFor({ remindersSent: ['day'] }), dayBefore), null)
+  assert.equal(dueReminder(reminderFor({ remindersSent: ['day', 'hour'] }), halfHourBefore), null)
+  assert.equal(dueReminder(reminderFor(), new Date('2026-12-13T07:05:00Z')), null)
+  assert.equal(dueReminder(reminderFor({ status: 'cancelled' }), halfHourBefore), null)
+})
+
+test('dueReminder: no day reminder for a booking made less than a day ahead', () => {
+  const bookedLate = reminderFor({ createdAt: new Date('2026-12-12T09:00:00Z') })
+  assert.equal(dueReminder(bookedLate, new Date('2026-12-12T11:00:00Z')), null)
+  // The hour reminder still comes.
+  assert.equal(dueReminder(bookedLate, new Date('2026-12-13T06:30:00Z')), 'hour')
 })

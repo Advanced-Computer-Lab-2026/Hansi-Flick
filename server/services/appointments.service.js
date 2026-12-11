@@ -1,6 +1,7 @@
 import mongoose from 'mongoose'
 import {
   APPOINTMENT_LENGTHS,
+  APPOINTMENT_REMINDERS,
   APPOINTMENT_STATUS,
   APPOINTMENT_TOPICS,
   DAY_LABELS,
@@ -32,7 +33,8 @@ import { notify } from './notification.service.js'
 // An advising student books one of those times with their own Advisor, on a teaching
 // day of the current term. A time is offered only when the Advisor is free and the
 // student has no class, make-up session or other appointment then (free-time
-// service). After the meeting the Advisor records notes and action items, which the
+// service). The Advisor keeps private notes (any time, never shown to the student) and,
+// once the meeting has started, marks it done with action items, which the
 // student ticks off. Either side can cancel a booked appointment with a reason.
 
 const { BOOKED, CANCELLED, COMPLETED } = APPOINTMENT_STATUS
@@ -219,7 +221,18 @@ async function loadOwnAppointment(user, id) {
 const describe = (appointment) =>
   `${DAY_LABELS[appointment.day]} ${isoDate(appointment.date)}, ${formatTimeRange(appointment.startTime, appointment.endTime)}`
 
-const reloadAppointment = (id) => populateAppointment(Appointment.findById(id)).lean()
+const reloadAppointment = async (id, user) =>
+  forViewer(user, await populateAppointment(Appointment.findById(id)).lean())
+
+// What a user may see of an appointment: the notes are the Advisor's private record, and
+// action items reach the student only once the meeting is marked done.
+function forViewer(user, appointment) {
+  if (!appointment || user?.role !== ROLES.ADVISING_STUDENT) return appointment
+  const visible = { ...appointment }
+  delete visible.notes
+  if (visible.status !== COMPLETED) visible.actionItems = []
+  return visible
+}
 
 // ---------------------------------------------------------------------------
 // Advisor meeting times
@@ -377,7 +390,7 @@ export async function bookAppointment(user, body = {}, { now = new Date() } = {}
     `${user.fullName} booked an appointment on ${describe(appointment)}`,
     { link: '/appointments' },
   )
-  return reloadAppointment(appointment._id)
+  return reloadAppointment(appointment._id, user)
 }
 
 // ---------------------------------------------------------------------------
@@ -392,7 +405,10 @@ export async function listAppointments(user, { student } = {}) {
     if (!isId(student)) throw new AppError(400, 'Choose a valid student')
     filter.student = student
   }
-  return populateAppointment(Appointment.find(filter).sort({ date: -1, startTime: -1 })).lean()
+  const appointments = await populateAppointment(
+    Appointment.find(filter).sort({ date: -1, startTime: -1 }),
+  ).lean()
+  return appointments.map((appointment) => forViewer(user, appointment))
 }
 
 export async function cancelAppointment(user, id, body = {}, { now = new Date() } = {}) {
@@ -417,13 +433,13 @@ export async function cancelAppointment(user, id, body = {}, { now = new Date() 
     `${user.fullName} cancelled the appointment on ${describe(appointment)}: ${reason}`,
     { link: '/appointments' },
   )
-  return reloadAppointment(appointment._id)
+  return reloadAppointment(appointment._id, user)
 }
 
 // Notes and action items, checked the same way for adding and editing.
 function parseNotes(body = {}) {
   const notes = typeof body.notes === 'string' ? body.notes.trim() : ''
-  if (!notes) throw new AppError(400, 'Write what you discussed')
+  if (!notes) throw new AppError(400, 'Write your notes')
   if (notes.length > 4000) throw new AppError(400, 'Keep the notes under 4000 characters')
   const items = (Array.isArray(body.actionItems) ? body.actionItems : [])
     .map((text) => (typeof text === 'string' ? text.trim() : ''))
@@ -437,8 +453,7 @@ function parseNotes(body = {}) {
   return { notes, items }
 }
 
-const itemCount = (items) =>
-  items.length ? ` and ${items.length} action item${items.length === 1 ? '' : 's'}` : ''
+const actionItemCount = (items) => `${items.length} action item${items.length === 1 ? '' : 's'}`
 
 export async function completeAppointment(user, id, body = {}, { now = new Date() } = {}) {
   const { notes, items } = parseNotes(body)
@@ -447,7 +462,7 @@ export async function completeAppointment(user, id, body = {}, { now = new Date(
     throw new AppError(409, 'Only booked appointments can be marked as done')
   }
   if (!hasStarted(isoDate(appointment.date), appointment.startTime, cairoNow(now))) {
-    throw new AppError(409, 'You can add notes once the meeting has started')
+    throw new AppError(409, 'You can mark it as done once the meeting has started')
   }
   appointment.notes = notes
   appointment.actionItems = items.map((text) => ({ text }))
@@ -457,20 +472,25 @@ export async function completeAppointment(user, id, body = {}, { now = new Date(
   await notify(
     appointment.student,
     NOTIFICATION_TYPES.APPOINTMENT_COMPLETED,
-    `${user.fullName} added notes${itemCount(items)} for your appointment on ${describe(appointment)}`,
+    `${user.fullName} marked your appointment on ${describe(appointment)} as done${
+      items.length ? `, with ${actionItemCount(items)} for you` : ''
+    }`,
     { link: '/appointments' },
   )
-  return reloadAppointment(appointment._id)
+  return reloadAppointment(appointment._id, user)
 }
 
-// The Advisor corrects the notes of a completed meeting. An action item whose text
-// is unchanged keeps the student's tick; new or reworded items start not done.
+// The Advisor writes or corrects the notes, before or after the meeting (not once it's
+// cancelled). An action item whose text is unchanged keeps the student's tick; new or
+// reworded items start not done. The notes are private, so the student is told only
+// when the action items of a meeting marked done change.
 export async function editNotes(user, id, body = {}) {
   const { notes, items } = parseNotes(body)
   const appointment = await loadOwnAppointment(user, id)
-  if (appointment.status !== COMPLETED) {
-    throw new AppError(409, 'Only completed meetings have notes to edit')
+  if (appointment.status === CANCELLED) {
+    throw new AppError(409, "A cancelled appointment's notes can't be changed")
   }
+  const before = appointment.actionItems.map((item) => item.text)
   const previous = new Map(appointment.actionItems.map((item) => [item.text, item]))
   appointment.notes = notes
   appointment.actionItems = items.map((text) => {
@@ -480,13 +500,16 @@ export async function editNotes(user, id, body = {}) {
   })
   await appointment.save()
 
-  await notify(
-    appointment.student,
-    NOTIFICATION_TYPES.APPOINTMENT_COMPLETED,
-    `${user.fullName} updated the notes${itemCount(items)} for your appointment on ${describe(appointment)}`,
-    { link: '/appointments' },
-  )
-  return reloadAppointment(appointment._id)
+  const itemsChanged = before.length !== items.length || before.some((t, i) => t !== items[i])
+  if (appointment.status === COMPLETED && itemsChanged) {
+    await notify(
+      appointment.student,
+      NOTIFICATION_TYPES.APPOINTMENT_COMPLETED,
+      `${user.fullName} updated the action items for your appointment on ${describe(appointment)}`,
+      { link: '/appointments' },
+    )
+  }
+  return reloadAppointment(appointment._id, user)
 }
 
 // The student ticks an action item done or not done.
@@ -500,5 +523,89 @@ export async function setActionItemDone(user, id, itemId, body = {}) {
   item.done = body.done
   item.doneAt = body.done ? new Date() : undefined
   await appointment.save()
-  return reloadAppointment(appointment._id)
+  return reloadAppointment(appointment._id, user)
+}
+
+// ---------------------------------------------------------------------------
+// Reminders: the student and the Advisor are reminded a day and an hour before
+// ---------------------------------------------------------------------------
+
+// How often the server looks for reminders to send.
+export const REMINDER_SWEEP_INTERVAL_MS = 5 * 60 * 1000
+const REMINDER_LEAD_MINUTES = Object.freeze({
+  [APPOINTMENT_REMINDERS.HOUR]: 60,
+  [APPOINTMENT_REMINDERS.DAY]: 24 * 60,
+})
+
+// Minutes from a moment (Cairo date and time) until a Cairo date and start time.
+const minutesBetween = (from, date, startTime) =>
+  (Date.parse(`${date}T00:00:00Z`) - Date.parse(`${from.date}T00:00:00Z`)) / 60000 +
+  toMinutes(startTime) -
+  toMinutes(from.time)
+
+// The reminder due for a booked appointment now, or null. Within the hour: the hour
+// reminder. Within the day: the day reminder, unless it was booked less than a day
+// ahead (the booking itself was the notice). Each is sent once.
+export function dueReminder(appointment, now = new Date()) {
+  if (appointment.status !== BOOKED) return null
+  const date = isoDate(appointment.date)
+  const left = minutesBetween(cairoNow(now), date, appointment.startTime)
+  if (left <= 0) return null
+  const sent = appointment.remindersSent ?? []
+  if (left <= REMINDER_LEAD_MINUTES.hour) {
+    return sent.includes(APPOINTMENT_REMINDERS.HOUR) ? null : APPOINTMENT_REMINDERS.HOUR
+  }
+  if (left > REMINDER_LEAD_MINUTES.day || sent.includes(APPOINTMENT_REMINDERS.DAY)) return null
+  const bookedAhead = appointment.createdAt
+    ? minutesBetween(cairoNow(appointment.createdAt), date, appointment.startTime)
+    : Infinity
+  return bookedAhead > REMINDER_LEAD_MINUTES.day ? APPOINTMENT_REMINDERS.DAY : null
+}
+
+const reminderMessage = (kind, appointment, other) =>
+  `${kind === APPOINTMENT_REMINDERS.HOUR ? 'Starting within the hour' : 'Tomorrow'}: your advising appointment with ${other.fullName}, ${describe(appointment)} in ${appointment.office}`
+
+export async function sendAppointmentReminders(now = new Date()) {
+  const today = cairoNow(now).date
+  const appointments = await Appointment.find({
+    status: BOOKED,
+    date: { $gte: toDay(today), $lte: new Date(toDay(today).getTime() + 2 * DAY_MS) },
+  })
+    .populate('student', 'fullName')
+    .populate('advisor', 'fullName')
+    .lean()
+  for (const appointment of appointments) {
+    const kind = dueReminder(appointment, now)
+    if (!kind) continue
+    // Claimed atomically, so two sweeps never send the same reminder twice.
+    const claimed = await Appointment.updateOne(
+      { _id: appointment._id, status: BOOKED, remindersSent: { $ne: kind } },
+      { $addToSet: { remindersSent: kind } },
+    )
+    if (!claimed.modifiedCount) continue
+    const link = { link: '/appointments' }
+    await notify(
+      appointment.student._id,
+      NOTIFICATION_TYPES.APPOINTMENT_REMINDER,
+      reminderMessage(kind, appointment, appointment.advisor),
+      link,
+    )
+    await notify(
+      appointment.advisor._id,
+      NOTIFICATION_TYPES.APPOINTMENT_REMINDER,
+      reminderMessage(kind, appointment, appointment.student),
+      link,
+    )
+  }
+}
+
+export function startAppointmentReminderScheduler() {
+  const run = () =>
+    sendAppointmentReminders().catch((error) =>
+      console.error('Could not send appointment reminders:', error),
+    )
+  void run()
+  const interval = setInterval(run, REMINDER_SWEEP_INTERVAL_MS)
+  interval.unref()
+  return interval
 }

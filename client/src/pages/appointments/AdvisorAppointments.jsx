@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { CalendarClock } from 'lucide-react'
 import { toast } from 'sonner'
 import DataTable from '@/components/DataTable'
@@ -75,6 +76,17 @@ const columns = [
     header: 'Status',
     cell: ({ getValue }) => <StatusBadge {...statusBadgeProps(getValue())} />,
   },
+  {
+    // Shows that a row opens; the click itself reaches the row's onRowClick.
+    id: 'open',
+    header: () => <span className="sr-only">Open</span>,
+    cell: () => (
+      <Button variant="outline" size="sm" tabIndex={-1}>
+        Open
+      </Button>
+    ),
+    enableSorting: false,
+  },
 ]
 
 export default function AdvisorAppointments() {
@@ -82,7 +94,10 @@ export default function AdvisorAppointments() {
   const [availability, setAvailability] = useState(null)
   const [loading, setLoading] = useState(true)
   const [timesOpen, setTimesOpen] = useState(false)
-  const [selectedId, setSelectedId] = useState(null)
+  // ?appointment=<id> opens that meeting's page; Back returns to the list.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const selectedId = searchParams.get('appointment')
+  const setSelectedId = (id) => setSearchParams(id ? { appointment: id } : {})
 
   useEffect(() => {
     let active = true
@@ -120,6 +135,19 @@ export default function AdvisorAppointments() {
   )
   const selected = appointments.find((a) => a._id === selectedId) ?? null
   const days = availability ? [...new Set(availability.windows.map((w) => w.day))] : []
+
+  if (selected) {
+    return (
+      <AppointmentDetails
+        appointment={selected}
+        isAdvisor
+        onBack={() => setSelectedId(null)}
+        onChange={(updated) =>
+          setAppointments((list) => list.map((a) => (a._id === updated._id ? updated : a)))
+        }
+      />
+    )
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -160,7 +188,7 @@ export default function AdvisorAppointments() {
           <StatCard label="Today" value={today.length} />
           <StatCard label="Upcoming" value={upcoming.length} />
           <StatCard
-            label="Waiting for your notes"
+            label="Waiting to be marked done"
             value={awaitingNotes.length}
             tone={awaitingNotes.length ? 'warning' : 'default'}
           />
@@ -204,14 +232,6 @@ export default function AdvisorAppointments() {
         onOpenChange={setTimesOpen}
         availability={availability}
         onSaved={setAvailability}
-      />
-      <AppointmentDetails
-        appointment={selected}
-        isAdvisor
-        onClose={() => setSelectedId(null)}
-        onChange={(updated) =>
-          setAppointments((list) => list.map((a) => (a._id === updated._id ? updated : a)))
-        }
       />
     </div>
   )
