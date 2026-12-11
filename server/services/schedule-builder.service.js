@@ -26,6 +26,7 @@ import { getAllowance, getProbation } from './advising-details.service.js'
 import { advisingElectiveIssue } from './advising-elective-eligibility.js'
 import { EXTRA_HOURS_EXCLUDED, notOfferedReason } from './mandatory-courses.service.js'
 import { getMandatoryCourseCandidates } from './student-workspace.service.js'
+import { semesterInTerm } from './term-semester.js'
 import AppError from '../utils/app-error.js'
 
 const idOf = (value) => String(value?._id ?? value)
@@ -262,8 +263,11 @@ async function context(user, studentId, termId, session = null) {
             withBachelorProject: request.withBachelorProject,
           })
       }
+  // A future term counts the semester the student will be in then (Spring after
+  // semester 5 is semester 6), so its courses are that semester's.
+  const termSemester = await semesterInTerm(student.currentSemester, term, session)
   const eligibleOfferings = eligibleNonMandatoryOfferings(
-    student,
+    { major: student.major, currentSemester: termSemester },
     term,
     offerings,
     records,
@@ -290,6 +294,7 @@ async function context(user, studentId, termId, session = null) {
     mandatoryIds,
     missingMandatory,
     eligibleOfferings,
+    termSemester,
     active,
     allowance: allowance.allowance,
     allowanceNote: allowance.note,
@@ -308,6 +313,7 @@ function view(ctx) {
       fullName: ctx.student.fullName,
       studentId: ctx.student.studentId,
     },
+    termSemester: ctx.termSemester,
     term: { _id: ctx.term._id, academicYear: ctx.term.academicYear, season: ctx.term.season },
     schedule: ctx.schedule
       ? {

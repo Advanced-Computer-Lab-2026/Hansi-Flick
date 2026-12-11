@@ -26,6 +26,7 @@ import {
   notOfferedReason,
 } from './mandatory-courses.service.js'
 import { getMandatoryCourseCandidates } from './student-workspace.service.js'
+import { semesterInTerm } from './term-semester.js'
 
 // Owner: Mohy (req 70). The other courses (not the mandatory ones, req 63) an advising
 // student can take in the selected term. This read-only list flags courses that
@@ -365,7 +366,8 @@ export async function getEligibleCourses({ studentId, termId }) {
   const lists = declared
     ? buildEligibleCourses({
         major: student.major,
-        semester: student.currentSemester,
+        // The semester the student will be in during this term (Layal, MS3).
+        semester: await semesterInTerm(student.currentSemester, term),
         termSeason: term.season,
         entries,
         remaining: summary.remaining,
