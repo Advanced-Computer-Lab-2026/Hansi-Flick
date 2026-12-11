@@ -308,6 +308,7 @@ export const NOTIFICATION_TYPES = Object.freeze({
   APPOINTMENT_BOOKED: 'appointmentBooked',
   APPOINTMENT_CANCELLED: 'appointmentCancelled',
   APPOINTMENT_COMPLETED: 'appointmentCompleted',
+  APPOINTMENT_REMINDER: 'appointmentReminder',
   RECOVERY_PLAN_CREATED: 'recoveryPlanCreated',
   RECOVERY_PLAN_ACCEPTED: 'recoveryPlanAccepted',
   RECOVERY_PLAN_OFF_TRACK: 'recoveryPlanOffTrack',

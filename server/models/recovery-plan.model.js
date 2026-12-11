@@ -46,6 +46,8 @@ const recoveryPlanSchema = new mongoose.Schema(
     term: { type: ObjectId, ref: 'Term', required: true },
     targetGpa: { ...gradeField, required: true },
     maxCreditHours: { type: Number, required: true, min: 1 },
+    // Optional name the Advisor gives the plan, e.g. "Spring retakes"; shown with the reference.
+    name: { type: String, trim: true, maxlength: 80, default: '' },
     note: { type: String, trim: true, maxlength: 2000, default: '' },
     courses: { type: [planCourseSchema], default: [] },
     status: {
