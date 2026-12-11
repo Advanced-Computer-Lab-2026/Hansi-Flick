@@ -505,3 +505,30 @@ export async function removeSlot(user, studentId, courseId, slotId, query = {}) 
     data: await getOverview(user, studentId, query),
   }
 }
+
+// ---------------------------------------------------------------------------
+// Sprint 3 feedback: clear every assigned slot of the draft in one go (for example
+// after applying an auto-assign option), giving every seat back.
+// ---------------------------------------------------------------------------
+
+export async function clearSlots(user, studentId, query = {}) {
+  const cleared = await inTransaction(async (session) => {
+    const student = await loadStudent(studentId)
+    assertCanAssign(user, student)
+    const term = await resolveTerm(query?.term)
+    const schedule = await loadDraft(student._id, term._id, session)
+    const reason = blockedReason(schedule)
+    if (reason) throw new AppError(409, reason)
+    const slotIds = schedule.entries.flatMap((entry) => entry.slots)
+    if (!slotIds.length) throw new AppError(409, 'No slots are assigned yet')
+    for (const slotId of slotIds) await freeSeat(slotId, session)
+    for (const entry of schedule.entries) entry.slots = []
+    await schedule.save({ session })
+    return slotIds.length
+  })
+
+  return {
+    message: `Cleared ${cleared} slot${cleared === 1 ? '' : 's'}`,
+    data: await getOverview(user, studentId, query),
+  }
+}

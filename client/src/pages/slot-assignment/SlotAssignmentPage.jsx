@@ -57,6 +57,7 @@ export default function SlotAssignmentPage() {
   const [weekKey, setWeekKey] = useState(0)
   const [autoOpen, setAutoOpen] = useState(false)
   const [autoKey, setAutoKey] = useState(0)
+  const [clearOpen, setClearOpen] = useState(false)
 
   const loadOverview = useCallback(() => {
     api
@@ -154,6 +155,7 @@ export default function SlotAssignmentPage() {
   const courseSlots = loadedSlots.courseId === courseId ? loadedSlots.data : null
   const selected = overview.courses.find((item) => item.course._id === courseId)
   const missingCount = overview.courses.reduce((sum, item) => sum + item.missingTypes.length, 0)
+  const assignedCount = overview.courses.reduce((sum, item) => sum + item.slots.length, 0)
 
   return (
     <>
@@ -178,17 +180,39 @@ export default function SlotAssignmentPage() {
           // blocked banner, or "Every course has all its slots").
           overview.schedule &&
           overview.courses.length > 0 && (
-            <Button
-              disabled={!overview.canEdit || missingCount === 0}
-              onClick={() => {
-                setAutoKey((key) => key + 1)
-                setAutoOpen(true)
-              }}
-            >
-              Auto-assign slots
-            </Button>
+            <>
+              <Button
+                variant="outline"
+                disabled={!overview.canEdit || assignedCount === 0}
+                onClick={() => setClearOpen(true)}
+              >
+                Clear all slots
+              </Button>
+              <Button
+                disabled={!overview.canEdit || missingCount === 0}
+                onClick={() => {
+                  setAutoKey((key) => key + 1)
+                  setAutoOpen(true)
+                }}
+              >
+                Auto-assign slots
+              </Button>
+            </>
           )
         }
+      />
+      <ConfirmDialog
+        open={clearOpen}
+        onOpenChange={setClearOpen}
+        title="Clear all slots?"
+        description={`All ${assignedCount} assigned ${assignedCount === 1 ? 'slot' : 'slots'} of ${student.fullName}'s draft are removed and their seats are given back. The courses stay in the draft.`}
+        confirmLabel="Clear all slots"
+        destructive
+        onConfirm={async () => {
+          const { data, message } = await api.delete(`/slot-assignments/${id}/slots`)
+          toast.success(message)
+          applied(data)
+        }}
       />
       <AutoAssignSheet
         open={autoOpen}

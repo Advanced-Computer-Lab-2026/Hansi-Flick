@@ -59,6 +59,11 @@ export async function remove(req, res) {
   respond.success(res, { data, message })
 }
 
+export async function clear(req, res) {
+  const { data, message } = await assignment.clearSlots(req.user, req.params.studentId, req.query)
+  respond.success(res, { data, message })
+}
+
 // Sprint 3 feature 4: clash-free options scored against the student's preferences.
 export async function autoOptions(req, res) {
   respond.success(res, {
