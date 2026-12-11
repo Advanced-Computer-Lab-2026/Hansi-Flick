@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { toast } from 'sonner'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import EmptyState from '@/components/EmptyState'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { RECOVERY_PLAN_STATUS } from '@/constants'
+import { APPOINTMENT_TOPICS, RECOVERY_PLAN_STATUS } from '@/constants'
 import api, { getErrorMessage } from '@/lib/api'
-import { PlanCard, PlanCourses, PlanHistory, PlanSummary } from './RecoveryPlanParts'
-import { currentPlan } from './recovery-plan-format'
+import { PlanCard, PlanCourses, PlanHistory, PlanPicker, PlanSummary } from './RecoveryPlanParts'
+import { openPlans, planTitle, shownPlan } from './recovery-plan-format'
 
 // Owner: Mohy (MS3 Recovery). The student's Recovery plan tab on the Academic record
 // page: review and accept the Advisor's plan, then follow its progress (read-only).
@@ -16,6 +17,8 @@ export default function StudentRecoveryPlan({ studentId }) {
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
   const [confirming, setConfirming] = useState(false)
+  // Which open plan is shown when there is one per semester.
+  const [chosenId, setChosenId] = useState(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -55,7 +58,7 @@ export default function StudentRecoveryPlan({ studentId }) {
   }
   if (!plans) return <Skeleton className="h-64 w-full" />
 
-  const plan = currentPlan(plans)
+  const plan = shownPlan(plans, chosenId)
   if (!plan) {
     return (
       <EmptyState
@@ -67,6 +70,11 @@ export default function StudentRecoveryPlan({ studentId }) {
 
   return (
     <div className="space-y-6">
+      <PlanPicker plans={openPlans(plans)} value={plan._id} onChange={setChosenId} />
+      <p className="text-sm text-muted-foreground">
+        Your official course and grade targets for getting off probation. Your Advisor tracks your
+        mid-term grades against them.
+      </p>
       <PlanSummary
         plan={plan}
         notice={
@@ -76,7 +84,16 @@ export default function StudentRecoveryPlan({ studentId }) {
               ? 'You accepted this plan. Your Advisor enters mid-term grades and the projected GPA updates.'
               : null
         }
-        actions={plan.canAccept && <Button onClick={() => setConfirming(true)}>Accept plan</Button>}
+        actions={
+          <>
+            <Button variant="outline" asChild>
+              <Link to={`/appointments?book=${APPOINTMENT_TOPICS.PROBATION}`}>
+                Book a meeting with your Advisor
+              </Link>
+            </Button>
+            {plan.canAccept && <Button onClick={() => setConfirming(true)}>Accept plan</Button>}
+          </>
+        }
       />
       <PlanCard
         label="Courses"
@@ -89,7 +106,7 @@ export default function StudentRecoveryPlan({ studentId }) {
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
-        title={`Accept ${plan.reference}?`}
+        title={`Accept ${planTitle(plan)}?`}
         description="The plan becomes active and your Advisor is notified. You can't change it afterwards."
         confirmLabel="Accept plan"
         successMessage="Recovery plan accepted"

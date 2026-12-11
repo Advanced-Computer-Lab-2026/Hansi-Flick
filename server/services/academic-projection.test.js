@@ -4,11 +4,13 @@ import { COURSE_RECORD_STATUS as STATUS, MAJORS, ROLES } from '../constants/inde
 import {
   PROBATION_VIEW,
   accessBlockReason,
-  buildWhatIfOptions,
   applyChangesToRecords,
+  buildWhatIfOptions,
   parseChanges,
   projectFromData,
   projectGpa,
+  seasonOfSemester,
+  taughtInSeason,
 } from './academic-projection.service.js'
 import { BACHELOR_ELIGIBILITY } from './advising-details.service.js'
 
@@ -222,4 +224,18 @@ test('stored GPA with 0 completed hours is weighted by the graded records, never
     [failed(A)].map((r) => ({ ...r, status: STATUS.FAILED })),
   )
   assert.ok(empty.projected.gpa >= 0.7 && empty.projected.gpa <= 5.0)
+})
+
+test('seasonOfSemester: odd semesters are taught in winter, even ones in spring', () => {
+  assert.equal(seasonOfSemester(7), 'winter')
+  assert.equal(seasonOfSemester(6), 'spring')
+  assert.equal(seasonOfSemester(null), null)
+})
+
+test('taughtInSeason: by the semester in the student major, open for summer and electives', () => {
+  const csen6 = { curriculum: [{ major: 'CSEN', semester: 6 }] }
+  assert.equal(taughtInSeason(csen6, 'CSEN', 'spring'), true)
+  assert.equal(taughtInSeason(csen6, 'CSEN', 'winter'), false)
+  assert.equal(taughtInSeason(csen6, 'CSEN', 'summer'), true)
+  assert.equal(taughtInSeason({ curriculum: [] }, 'CSEN', 'winter'), true)
 })

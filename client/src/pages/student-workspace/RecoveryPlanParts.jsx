@@ -1,20 +1,42 @@
+import { useState } from 'react'
 import DataTable from '@/components/DataTable'
 import StatCard, { StatGroup } from '@/components/StatCard'
 import StatusBadge from '@/components/StatusBadge'
+import { Button } from '@/components/ui/button'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { RECOVERY_PLAN_PROGRESS_LABELS, RECOVERY_PLAN_STATUS_LABELS } from '@/constants'
-import { formatDate, formatDateTime } from '@/pages/mandatory-removal/removal-format'
+import { formatDate } from '@/pages/mandatory-removal/removal-format'
 import {
   PROGRESS_STAT_TONES,
   PROGRESS_TONES,
   STATUS_TONES,
   formatGpa,
   gradeLabel,
+  isBehind,
   midtermLabel,
+  offTrackReason,
   termLabel,
 } from './recovery-plan-format'
 
 // Owner: Mohy (MS3 Recovery). Read-only pieces of a recovery plan, shared by the
 // Advisor's workspace tab and the student's Academic record tab.
+
+// Switches between a student's open plans when there is more than one (one per
+// semester, e.g. Winter and Spring). Shows nothing for a single plan.
+export function PlanPicker({ plans, value, onChange }) {
+  if (plans.length < 2) return null
+  return (
+    <Tabs value={value} onValueChange={onChange}>
+      <TabsList>
+        {plans.map((plan) => (
+          <TabsTrigger key={plan._id} value={plan._id}>
+            {termLabel(plan.term)}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
+  )
+}
 
 export function PlanStatusBadge({ status }) {
   return (
@@ -68,7 +90,11 @@ export function PlanSummary({ plan, actions, reasons, notice }) {
       label="Recovery plan"
       title={
         <>
-          Recovery plan <span className="font-mono">{plan.reference}</span>
+          {plan.name || (
+            <>
+              Recovery plan <span className="font-mono">{plan.reference}</span>
+            </>
+          )}
         </>
       }
       description={
@@ -80,6 +106,11 @@ export function PlanSummary({ plan, actions, reasons, notice }) {
               {termLabel(plan.term)} · Created by {plan.advisor?.fullName ?? '—'}
             </span>
           </div>
+          {offTrackReason(plan) && (
+            <p className="rounded-lg bg-warning p-3 text-sm text-warning-foreground">
+              {offTrackReason(plan)}
+            </p>
+          )}
           {notice && <p>{notice}</p>}
         </div>
       }
@@ -93,11 +124,7 @@ export function PlanSummary({ plan, actions, reasons, notice }) {
           value={formatGpa(plan.projectedGpa)}
           tone={PROGRESS_STAT_TONES[plan.progress]}
         />
-        <StatCard label="Hour limit" value={plan.maxCreditHours} suffix="hours" />
-        <StatCard
-          label="Last checked"
-          value={plan.lastCheckedAt ? formatDateTime(plan.lastCheckedAt) : 'Not yet'}
-        />
+        <StatCard label="Credit hours" value={plan.maxCreditHours} suffix="hours" />
       </StatGroup>
       {(plan.note || plan.cancelReason) && (
         <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
@@ -119,7 +146,13 @@ export function PlanSummary({ plan, actions, reasons, notice }) {
   )
 }
 
-const codeCell = ({ getValue }) => <span className="font-mono">{getValue()}</span>
+// The course code, with a Retake badge for a failed course taken again.
+const codeCell = ({ row }) => (
+  <span className="flex flex-wrap items-center gap-2">
+    <span className="font-mono">{row.original.course?.code}</span>
+    {row.original.isRetake && <StatusBadge label="Retake" tone="warning" />}
+  </span>
+)
 
 // `midtermCell` (optional) replaces the mid-term column, for grade entry.
 export function PlanCourses({ plan, midtermCell }) {
@@ -127,11 +160,6 @@ export function PlanCourses({ plan, midtermCell }) {
     { accessorKey: 'course.code', header: 'Course code', cell: codeCell },
     { accessorKey: 'course.name', header: 'Course name' },
     { accessorKey: 'course.creditHours', header: 'Credit hours' },
-    {
-      accessorKey: 'isRetake',
-      header: 'Retake',
-      cell: ({ getValue }) => (getValue() ? 'Yes' : 'No'),
-    },
     {
       accessorKey: 'targetGrade',
       header: 'Target grade',
@@ -142,6 +170,20 @@ export function PlanCourses({ plan, midtermCell }) {
       header: 'Mid-term mark',
       enableSorting: false,
       cell: midtermCell ?? (({ row }) => midtermLabel(row.original)),
+    },
+    {
+      // Mid-term grade compared with the target: which course pulls the plan off track.
+      id: 'onTarget',
+      header: 'Compared with target',
+      enableSorting: false,
+      cell: ({ row }) =>
+        row.original.midtermGrade == null ? (
+          <span className="text-muted-foreground">—</span>
+        ) : isBehind(row.original) ? (
+          <StatusBadge label="Behind target" tone="warning" />
+        ) : (
+          <StatusBadge label="On target" tone="success" />
+        ),
     },
   ]
   return (
@@ -154,21 +196,38 @@ export function PlanCourses({ plan, midtermCell }) {
   )
 }
 
-export function PlanHistory({ plan }) {
+// Folded away by default: every status change, and anything passed as children (the
+// Advisor's earlier plans).
+export function PlanHistory({ plan, children, title = 'History' }) {
+  const [open, setOpen] = useState(false)
   return (
-    <PlanCard label="History" title="History" description="Every status change of this plan.">
-      <ol className="space-y-2 text-sm">
-        {plan.history.map((entry, index) => (
-          <li key={index} className="flex flex-wrap items-center gap-2">
-            <PlanStatusBadge status={entry.status} />
-            <span>{entry.by?.fullName ?? '—'}</span>
-            <span className="text-muted-foreground">{formatDate(entry.at)}</span>
-            {entry.note && (
-              <span className="break-words text-muted-foreground">· {entry.note}</span>
-            )}
-          </li>
-        ))}
-      </ol>
+    <PlanCard
+      label={title}
+      title={title}
+      description={open ? 'Every status change of this plan.' : undefined}
+      actions={
+        <Button variant="outline" size="sm" onClick={() => setOpen((value) => !value)}>
+          {open ? 'Hide' : 'Show'}
+        </Button>
+      }
+    >
+      {open && (
+        <div className="space-y-4">
+          <ol className="space-y-2 text-sm">
+            {plan.history.map((entry, index) => (
+              <li key={index} className="flex flex-wrap items-center gap-2">
+                <PlanStatusBadge status={entry.status} />
+                <span>{entry.by?.fullName ?? '—'}</span>
+                <span className="text-muted-foreground">{formatDate(entry.at)}</span>
+                {entry.note && (
+                  <span className="break-words text-muted-foreground">· {entry.note}</span>
+                )}
+              </li>
+            ))}
+          </ol>
+          {children}
+        </div>
+      )}
     </PlanCard>
   )
 }

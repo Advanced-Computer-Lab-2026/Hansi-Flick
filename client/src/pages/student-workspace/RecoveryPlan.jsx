@@ -1,11 +1,14 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
-import { useFormState } from 'react-hook-form'
+import { useFormState, useWatch } from 'react-hook-form'
+import { Link, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import DataTable from '@/components/DataTable'
 import EmptyState from '@/components/EmptyState'
-import { FormError } from '@/components/form/FormDialog'
+import StatCard, { StatGroup } from '@/components/StatCard'
+import StatusBadge from '@/components/StatusBadge'
+import FormDialog, { FormError } from '@/components/form/FormDialog'
 import FormField from '@/components/form/FormField'
 import FormSheet from '@/components/form/FormSheet'
 import { Button } from '@/components/ui/button'
@@ -29,14 +32,19 @@ import {
   PlanHistory,
   PlanStatusBadge,
   PlanSummary,
+  PlanPicker,
 } from './RecoveryPlanParts'
+import RecoverySuggestions from './RecoverySuggestions'
 import {
   OPEN_STATUSES,
-  currentPlan,
+  openPlans,
+  shownPlan,
   formatGpa,
   gradeLabel,
+  notTaughtReason,
   percentLabel,
   termLabel,
+  planTitle,
 } from './recovery-plan-format'
 
 // Owner: Mohy (MS3 Recovery). The Advisor's Recovery plan tab in the Student
@@ -45,19 +53,34 @@ import {
 // blockedReasons say what's allowed and why not.
 
 const DEFAULT_TARGET_GRADE = 2.0
+// Wait this long after the last change before asking the server for the projected GPA.
+const PROJECT_DELAY_MS = 300
 const NOTE_MAX = 2000
+const NAME_MAX = 80
 const CANCEL_REASON_MAX = 500
 
 const schema = z.object({
-  targetGpa: z.string().trim().min(1, 'Enter a target GPA'),
-  maxCreditHours: z.string().trim().min(1, 'Enter the hour limit'),
+  // Both are filled from the live totals above the course list, never typed.
+  targetGpa: z.string().trim().min(1, 'Wait for the projected GPA, or fix the courses'),
+  maxCreditHours: z.string().trim().min(1, 'Choose at least one course'),
   courses: z
     .array(z.object({ course: z.string(), isRetake: z.boolean(), targetGrade: z.number() }))
     .min(1, 'Choose at least one course'),
+  name: z.string().trim().max(NAME_MAX, `Keep the name to ${NAME_MAX} characters`),
   note: z.string().max(NOTE_MAX, `Keep the note to ${NOTE_MAX} characters`),
+  // Chosen when creating; an existing plan keeps its term.
+  term: z.string().optional(),
 })
 
-const emptyForm = { targetGpa: '', maxCreditHours: '', courses: [], note: '' }
+const cancelSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(1, 'Give a reason for cancelling')
+    .max(CANCEL_REASON_MAX, `Keep the reason to ${CANCEL_REASON_MAX} characters`),
+})
+
+const emptyForm = { targetGpa: '', maxCreditHours: '', courses: [], name: '', note: '' }
 const formFromPlan = (plan) => ({
   targetGpa: String(plan.targetGpa),
   maxCreditHours: String(plan.maxCreditHours),
@@ -66,14 +89,21 @@ const formFromPlan = (plan) => ({
     isRetake: entry.isRetake,
     targetGrade: entry.targetGrade,
   })),
+  name: plan.name ?? '',
   note: plan.note ?? '',
+  term: plan.term?._id ?? plan.term ?? '',
 })
-const toBody = (values) => ({
+const toBody = (values, { withTerm = false } = {}) => ({
   targetGpa: Number(values.targetGpa),
   maxCreditHours: Number(values.maxCreditHours),
   courses: values.courses,
+  name: values.name,
   note: values.note,
+  ...(withTerm && values.term ? { term: values.term } : {}),
 })
+
+const PURPOSE =
+  'Official course and grade targets for a student on probation. The student accepts it, and mid-term grades are tracked against it.'
 
 const PLAN_RULES = (allowance) =>
   `A target GPA below 3.70, an hour limit within the probation allowance${
@@ -83,8 +113,10 @@ const PLAN_RULES = (allowance) =>
 const historyColumns = [
   {
     accessorKey: 'reference',
-    header: 'Reference',
-    cell: ({ getValue }) => <span className="font-mono">{getValue()}</span>,
+    header: 'Plan',
+    cell: ({ row }) => (
+      <span className={row.original.name ? undefined : 'font-mono'}>{planTitle(row.original)}</span>
+    ),
   },
   { id: 'term', header: 'Term', accessorFn: (plan) => termLabel(plan.term) },
   {
@@ -104,7 +136,12 @@ export default function RecoveryPlan({ studentId }) {
   const [options, setOptions] = useState(null)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
-  const [formMode, setFormMode] = useState(null)
+  // ?planTerm=<id> (from the schedule builder) opens the create form for that semester.
+  const [searchParams] = useSearchParams()
+  const planTerm = searchParams.get('planTerm')
+  const [formMode, setFormMode] = useState(planTerm ? 'create' : null)
+  // Which open plan is shown when the student has one per semester.
+  const [chosenId, setChosenId] = useState(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -149,8 +186,16 @@ export default function RecoveryPlan({ studentId }) {
   }
   if (!plans || !options) return <Skeleton className="h-64 w-full" />
 
-  const plan = currentPlan(plans)
-  const earlier = plans.filter((entry) => entry._id !== plan?._id)
+  const plan = shownPlan(plans, chosenId)
+  const open = openPlans(plans)
+  // Closed plans; the other open plans are reached with the picker.
+  const earlier = plans.filter(
+    (entry) => entry._id !== plan?._id && !open.some((item) => item._id === entry._id),
+  )
+  // A new plan defaults to the first semester without an open plan.
+  const freeTerm =
+    options.terms?.find((term) => term._id === planTerm && !term.hasOpenPlan) ??
+    options.terms?.find((term) => !term.hasOpenPlan)
   const createButton = (
     <Button disabled={!options.canCreate} onClick={() => setFormMode('create')}>
       Create plan
@@ -162,6 +207,7 @@ export default function RecoveryPlan({ studentId }) {
 
   return (
     <div className="space-y-6">
+      <PlanPicker plans={open} value={plan?._id} onChange={setChosenId} />
       {plan ? (
         <PlanDetails
           key={`${plan._id}:${plan.updatedAt}`}
@@ -170,6 +216,7 @@ export default function RecoveryPlan({ studentId }) {
           onEdit={() => setFormMode('edit')}
           createButton={createButton}
           createReasons={createReasons}
+          earlier={earlier}
           scale={options.midtermScale}
           range={options.midtermRange}
         />
@@ -177,7 +224,7 @@ export default function RecoveryPlan({ studentId }) {
         <PlanCard
           label="Recovery plan"
           title="Recovery plan"
-          description={PLAN_RULES(options.allowance)}
+          description={`${PURPOSE} ${PLAN_RULES(options.allowance)}`}
           actions={createButton}
           reasons={createReasons}
         >
@@ -192,76 +239,358 @@ export default function RecoveryPlan({ studentId }) {
         </PlanCard>
       )}
 
-      {earlier.length > 0 && (
-        <PlanCard label="Earlier plans" title="Earlier plans">
-          <DataTable
-            columns={historyColumns}
-            data={earlier}
-            searchable={false}
-            emptyState={{ title: 'No earlier plans' }}
-          />
-        </PlanCard>
-      )}
-
       <FormSheet
-        open={Boolean(formMode)}
+        open={formMode === 'edit' || (formMode === 'create' && options.canCreate)}
         onOpenChange={(open) => !open && setFormMode(null)}
-        title={formMode === 'edit' ? `Edit ${plan?.reference ?? 'plan'}` : 'Create recovery plan'}
-        description={`${PLAN_RULES(options.allowance)} The student is notified and accepts it before mid-term grades are entered.`}
+        title={formMode === 'edit' ? `Edit ${planTitle(plan)}` : 'Create recovery plan'}
+        description={`Choose courses and a target grade for each. The hour limit and target GPA follow from them${
+          options.allowance != null ? `: at most ${options.allowance} hours` : ''
+        }, and a GPA below ${options.targetGpa.below.toFixed(2)}. The student is notified and accepts it before mid-term grades are entered.`}
         schema={schema}
-        defaultValues={formMode === 'edit' && plan ? formFromPlan(plan) : emptyForm}
+        defaultValues={
+          formMode === 'edit' && plan
+            ? formFromPlan(plan)
+            : { ...emptyForm, term: freeTerm?._id ?? '' }
+        }
         submitLabel={formMode === 'edit' ? 'Save changes' : 'Create plan'}
         successMessage={formMode === 'edit' ? 'Recovery plan updated' : 'Recovery plan created'}
         onSubmit={async (values) => {
           if (formMode === 'edit') {
-            await api.patch(`/students/recovery-plans/${plan._id}`, toBody(values))
+            await api.patch(
+              `/students/recovery-plans/${plan._id}`,
+              toBody(values, { withTerm: true }),
+            )
           } else {
-            await api.post(`/students/${studentId}/recovery-plans`, toBody(values))
+            await api.post(
+              `/students/${studentId}/recovery-plans`,
+              toBody(values, { withTerm: true }),
+            )
           }
           refresh()
         }}
       >
         {(form) => (
-          <>
-            <FormErrorSummary form={form} />
-            <FormField
-              form={form}
-              name="targetGpa"
-              label="Target GPA"
-              description={`From ${options.targetGpa.min.toFixed(2)}, below ${options.targetGpa.below.toFixed(2)}. Lower is better.`}
-            >
-              {(field) => <Input type="number" step="0.01" inputMode="decimal" {...field} />}
-            </FormField>
-            <FormField
-              form={form}
-              name="maxCreditHours"
-              label="Hour limit"
-              description={
-                options.allowance != null
-                  ? `At most the probation allowance of ${options.allowance} hours.`
-                  : undefined
-              }
-            >
-              {(field) => <Input type="number" step="1" inputMode="numeric" {...field} />}
-            </FormField>
-            <FormField form={form} name="courses" label="Courses">
-              {(field) => (
-                <CourseChooser
-                  value={field.value}
-                  onChange={field.onChange}
-                  choices={options.courses}
-                  savedCourses={
-                    formMode === 'edit' && plan ? plan.courses.map((entry) => entry.course) : []
-                  }
-                />
-              )}
-            </FormField>
-            <FormField form={form} name="note" label="Note">
-              {(field) => <Textarea rows={3} {...field} />}
-            </FormField>
-          </>
+          <PlanFormBody
+            form={form}
+            studentId={studentId}
+            options={options}
+            plan={formMode === 'edit' ? plan : null}
+          />
         )}
       </FormSheet>
+    </div>
+  )
+}
+
+// "Suggest a plan" for this form: a chosen suggestion replaces the courses and target
+// grades, asking first when some are already chosen.
+function SuggestIntoForm({ form, studentId, season }) {
+  const [pending, setPending] = useState(null)
+  const use = (courses) => {
+    form.setValue('courses', courses, {
+      shouldDirty: true,
+      shouldValidate: form.formState.isSubmitted,
+    })
+    toast.success('Suggested plan filled in. You can still change it before saving.')
+  }
+  return (
+    <>
+      <RecoverySuggestions
+        studentId={studentId}
+        season={season}
+        onUse={(courses) => (form.getValues('courses').length ? setPending(courses) : use(courses))}
+      />
+      <ConfirmDialog
+        open={Boolean(pending)}
+        onOpenChange={(open) => !open && setPending(null)}
+        title="Replace the chosen courses?"
+        description="The courses and target grades you chose are replaced by this plan. Nothing is saved until you save the plan."
+        confirmLabel="Use this plan"
+        onConfirm={() => {
+          use(pending)
+          setPending(null)
+        }}
+      />
+    </>
+  )
+}
+
+// Plan courses → the What-if request body, the same split the server makes when it
+// checks the plan (planChanges): retakes, grades for current courses, added courses.
+function toProjectionBody(courses, currentIds) {
+  const body = { grades: [], retakes: [], add: [], drop: [] }
+  for (const entry of courses) {
+    const graded = { course: entry.course, grade: entry.targetGrade }
+    if (entry.isRetake) body.retakes.push(graded)
+    else if (currentIds.has(entry.course)) body.grades.push(graded)
+    else {
+      body.add.push(entry.course)
+      body.grades.push(graded)
+    }
+  }
+  return body
+}
+
+// The plan's two totals, worked out live from the chosen courses: credit hours (added up
+// here) and the projected GPA (the What-if projection the server checks the plan
+// against). They fill the hour limit and target GPA, which the Advisor doesn't type.
+function LivePlanTotals({ form, studentId, choices, allowance, gpaBelow, savedCourses }) {
+  const courses = useWatch({ control: form.control, name: 'courses' })
+  const [projection, setProjection] = useState({ gpa: null, error: '', loading: false })
+
+  const hoursById = new Map(
+    [...choices.retakes, ...choices.current, ...choices.addable, ...savedCourses].map((course) => [
+      course._id,
+      course.creditHours,
+    ]),
+  )
+  const hours = courses.reduce((sum, entry) => sum + (hoursById.get(entry.course) ?? 0), 0)
+  const body = JSON.stringify(
+    toProjectionBody(courses, new Set(choices.current.map((course) => course._id))),
+  )
+  const hasCourses = courses.length > 0
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const timer = setTimeout(() => {
+      if (!hasCourses) {
+        setProjection({ gpa: null, error: '', loading: false })
+        return
+      }
+      setProjection((previous) => ({ ...previous, loading: true }))
+      api
+        .post(`/students/${studentId}/what-if`, JSON.parse(body), { signal: controller.signal })
+        .then(({ data }) => {
+          if (!controller.signal.aborted) {
+            setProjection({ gpa: data.projected.gpa, error: '', loading: false })
+          }
+        })
+        .catch((error) => {
+          if (controller.signal.aborted) return
+          setProjection({
+            gpa: null,
+            error: getErrorMessage(error, 'Could not work out the projected GPA'),
+            loading: false,
+          })
+        })
+    }, PROJECT_DELAY_MS)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [body, hasCourses, studentId])
+
+  const overAllowance = allowance != null && hours > allowance
+  const gpaTooHigh = projection.gpa != null && projection.gpa >= gpaBelow
+  const gpaReady = !projection.loading && projection.gpa != null && !gpaTooHigh
+
+  // The hidden form values always match what's shown; a stale or invalid total is
+  // cleared so the plan can't be saved with it.
+  useEffect(() => {
+    const validate = form.formState.isSubmitted
+    form.setValue('maxCreditHours', hours > 0 ? String(hours) : '', { shouldValidate: validate })
+  }, [form, hours])
+  useEffect(() => {
+    const validate = form.formState.isSubmitted
+    form.setValue('targetGpa', gpaReady ? String(projection.gpa) : '', {
+      shouldValidate: validate,
+    })
+  }, [form, gpaReady, projection.gpa])
+
+  const problems = [
+    overAllowance && `The courses add up to more than the allowance of ${allowance} hours.`,
+    gpaTooHigh &&
+      `The projected GPA must be below ${gpaBelow.toFixed(2)}. Choose better target grades or other courses.`,
+    projection.error,
+  ].filter(Boolean)
+
+  return (
+    <div className="sticky top-0 z-10 space-y-2 bg-background pb-2">
+      <StatGroup className="grid-cols-2">
+        <StatCard
+          label="Credit hours"
+          value={hours}
+          suffix={allowance != null ? `/ ${allowance}` : undefined}
+          tone={overAllowance ? 'danger' : 'default'}
+        />
+        <StatCard
+          label="Projected GPA"
+          value={
+            !hasCourses ? '—' : projection.loading ? 'Working out…' : formatGpa(projection.gpa)
+          }
+          tone={gpaTooHigh || projection.error ? 'danger' : 'default'}
+        />
+      </StatGroup>
+      {problems.map((problem) => (
+        <p key={problem} className="text-sm text-danger-foreground">
+          {problem}
+        </p>
+      ))}
+    </div>
+  )
+}
+
+// The student's schedule for a term (from the schedule builder), or null when unknown.
+function useTermSchedule(studentId, termId) {
+  const [result, setResult] = useState({ termId: null, data: null })
+  useEffect(() => {
+    if (!termId) return
+    const controller = new AbortController()
+    api
+      .get(`/schedule-builder/students/${studentId}`, {
+        params: { term: termId },
+        signal: controller.signal,
+      })
+      .then(({ data }) => !controller.signal.aborted && setResult({ termId, data }))
+      // Not knowing the schedule only hides the hints; the plan itself still works.
+      .catch(() => {})
+    return () => controller.abort()
+  }, [studentId, termId])
+  return result.termId === termId ? result.data : null
+}
+
+// The form's contents: which term the plan is for (and the student's schedule for it),
+// the live totals, suggestions, the courses and a note. A term that hasn't started yet
+// offers only retakes and courses to add: the current courses will be over by then.
+function PlanFormBody({ form, studentId, options, plan }) {
+  const editing = Boolean(plan)
+  // A draft can still move to another term; the student accepts it for that term.
+  const termId = useWatch({ control: form.control, name: 'term' })
+  const termChoice = options.terms?.find((term) => term._id === termId)
+  const termName = termLabel(termChoice ?? plan?.term)
+  const season = (termChoice ?? plan?.term)?.season
+  // An existing plan's term that's no longer offered has started (or ended).
+  const started = termChoice ? termChoice.started : true
+  const schedule = useTermSchedule(studentId, termId)
+  const scheduledIds = schedule?.schedule
+    ? new Set(schedule.schedule.entries.map((entry) => entry.course?._id ?? entry.course))
+    : null
+  const choices = started ? options.courses : { ...options.courses, current: [] }
+  const savedCourses = editing ? plan.courses.map((entry) => entry.course) : []
+
+  // Switching term drops the chosen courses it can't have: ones not taught in its
+  // season, and the current courses for a term that hasn't started.
+  const chooseTerm = (id) => {
+    form.setValue('term', id, { shouldDirty: true })
+    const next = options.terms.find((term) => term._id === id)
+    if (!next) return
+    const all = [...options.courses.retakes, ...options.courses.current, ...options.courses.addable]
+    const byId = new Map(all.map((course) => [course._id, course]))
+    const current = new Set(options.courses.current.map((course) => course._id))
+    const kept = form.getValues('courses').filter((entry) => {
+      const course = byId.get(entry.course)
+      if (!next.started && current.has(entry.course)) return false
+      return !course || !notTaughtReason(course, next.season)
+    })
+    if (kept.length !== form.getValues('courses').length) {
+      form.setValue('courses', kept, { shouldDirty: true })
+      toast.success(`Courses not available in ${termLabel(next)} were taken out of the plan`)
+    }
+  }
+
+  return (
+    <>
+      <FormErrorSummary form={form} />
+      <FormField form={form} name="name" label="Name (optional)">
+        {(field) => <Input placeholder="e.g. Spring retakes" maxLength={NAME_MAX} {...field} />}
+      </FormField>
+      <div className="space-y-2">
+        <Label htmlFor="plan-term">For</Label>
+        {!termChoice ? (
+          <p id="plan-term" className="text-sm">
+            {termName}
+          </p>
+        ) : (
+          <Select value={termId} onValueChange={chooseTerm}>
+            <SelectTrigger id="plan-term" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {options.terms.map((term) => {
+                // One open plan per semester: a term with another open plan can't be chosen.
+                const taken = term.hasOpenPlan && term._id !== (plan?.term?._id ?? plan?.term)
+                return (
+                  <SelectItem key={term._id} value={term._id} disabled={taken}>
+                    {termLabel(term)} {term.started ? '(this semester)' : '(next semester)'}
+                    {taken && ' · has a plan'}
+                  </SelectItem>
+                )
+              })}
+            </SelectContent>
+          </Select>
+        )}
+        <TermScheduleNote
+          studentId={studentId}
+          termId={termId}
+          termName={termName}
+          started={started}
+          schedule={schedule}
+        />
+      </div>
+      <LivePlanTotals
+        form={form}
+        studentId={studentId}
+        choices={options.courses}
+        allowance={options.allowance}
+        gpaBelow={options.targetGpa.below}
+        savedCourses={savedCourses}
+      />
+      <SuggestIntoForm form={form} studentId={studentId} season={season} />
+      <FormField form={form} name="courses" label="Courses">
+        {(field) => (
+          <CourseChooser
+            value={field.value}
+            onChange={field.onChange}
+            choices={choices}
+            savedCourses={savedCourses}
+            scheduledIds={scheduledIds}
+            season={season}
+          />
+        )}
+      </FormField>
+      <FormField form={form} name="note" label="Note">
+        {(field) => <Textarea rows={3} {...field} />}
+      </FormField>
+    </>
+  )
+}
+
+// Says whether the student already has a schedule for the plan's term.
+function TermScheduleNote({ studentId, termId, termName, started, schedule }) {
+  if (!schedule) return null
+  const name = schedule.student?.fullName ?? 'The student'
+  const entries = schedule.schedule?.entries ?? []
+  const codes = entries.map((entry) => entry.course?.code).filter(Boolean)
+  const message = schedule.schedule
+    ? `${termName} ${started ? 'has already started' : "hasn't started"}, and ${name} already has a schedule for it.`
+    : started
+      ? `${termName} has already started, and ${name} has no schedule for it.`
+      : `${termName} hasn't started. ${name} has no schedule for it yet. After saving, build it in the schedule builder.`
+  return (
+    <div
+      role="status"
+      className={
+        schedule.schedule && started
+          ? 'space-y-2 rounded-lg bg-warning p-3 text-sm text-warning-foreground'
+          : 'space-y-2 rounded-lg border p-3 text-sm text-muted-foreground'
+      }
+    >
+      <p>{message}</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {schedule.schedule ? (
+          <span className="flex flex-wrap items-center gap-2">
+            <StatusBadge status={schedule.schedule.status} />
+            <span className="font-mono">{codes.join(' · ') || 'No courses'}</span>
+          </span>
+        ) : (
+          <span />
+        )}
+        <Button type="button" variant="outline" size="sm" asChild>
+          <Link to={`/students/${studentId}/schedule-builder?term=${termId}`}>
+            Open schedule builder
+          </Link>
+        </Button>
+      </div>
     </div>
   )
 }
@@ -294,7 +623,14 @@ function FormErrorSummary({ form }) {
 }
 
 // Courses grouped as the server offers them: failed (retake), in progress, addable.
-function CourseChooser({ value, onChange, choices, savedCourses = [] }) {
+function CourseChooser({
+  value,
+  onChange,
+  choices,
+  savedCourses = [],
+  scheduledIds = null,
+  season,
+}) {
   const [removing, setRemoving] = useState(null)
   const offered = new Set(
     [...choices.retakes, ...choices.current, ...choices.addable].map((course) => course._id),
@@ -313,7 +649,8 @@ function CourseChooser({ value, onChange, choices, savedCourses = [] }) {
   const update = (courseId, patch) =>
     onChange(value.map((entry) => (entry.course === courseId ? { ...entry, ...patch } : entry)))
   const remove = (courseId) => onChange(value.filter((entry) => entry.course !== courseId))
-  // Unchecking loses the target grade and retake choice, so it asks first.
+  // A course is a retake exactly when it's under "Failed courses".
+  // Unchecking loses the target grade, so it asks first.
   const toggle = (course, retake, checked) =>
     checked
       ? onChange([
@@ -326,7 +663,7 @@ function CourseChooser({ value, onChange, choices, savedCourses = [] }) {
       open={Boolean(removing)}
       onOpenChange={(open) => !open && setRemoving(null)}
       title={`Remove ${removing?.code ?? 'this course'} from the plan?`}
-      description="Its target grade and retake choice are cleared. Nothing is saved until you save the plan."
+      description="Its target grade is cleared. Nothing is saved until you save the plan."
       confirmLabel="Remove course"
       destructive
       onConfirm={() => {
@@ -372,14 +709,26 @@ function CourseChooser({ value, onChange, choices, savedCourses = [] }) {
           {group.items.map((course) => {
             const entry = byId.get(course._id)
             const checkboxId = `plan-course-${course._id}`
+            // Not taught in the plan's term, or a required course isn't passed yet:
+            // can't be added (a chosen one can still be removed).
+            const notTaught =
+              notTaughtReason(course, season) ??
+              (course.missingPrerequisites?.length
+                ? `Needs ${course.missingPrerequisites.join(', ')} first`
+                : null)
             return (
               <div
                 key={course._id}
-                className="flex flex-wrap items-center gap-3 rounded-lg border p-3"
+                className={
+                  notTaught && !entry
+                    ? 'flex flex-wrap items-center gap-3 rounded-lg border p-3 text-muted-foreground'
+                    : 'flex flex-wrap items-center gap-3 rounded-lg border p-3'
+                }
               >
                 <Checkbox
                   id={checkboxId}
                   checked={Boolean(entry)}
+                  disabled={Boolean(notTaught) && !entry}
                   onCheckedChange={(checked) => toggle(course, group.retake, checked === true)}
                 />
                 <Label htmlFor={checkboxId} className="min-w-0 flex-1 font-normal">
@@ -388,39 +737,33 @@ function CourseChooser({ value, onChange, choices, savedCourses = [] }) {
                     {course.name ? ` ${course.name}` : ''} · {course.creditHours} hours
                   </span>
                 </Label>
+                {notTaught ? (
+                  <StatusBadge label={notTaught} tone="neutral" />
+                ) : (
+                  scheduledIds && (
+                    <StatusBadge
+                      {...(scheduledIds.has(course._id)
+                        ? { label: 'In schedule', tone: 'success' }
+                        : { label: 'Not in schedule', tone: 'warning' })}
+                    />
+                  )
+                )}
                 {entry && (
-                  <>
-                    <div className="flex items-center gap-2">
-                      <Checkbox
-                        id={`${checkboxId}-retake`}
-                        checked={entry.isRetake}
-                        onCheckedChange={(checked) =>
-                          update(course._id, { isRetake: checked === true })
-                        }
-                      />
-                      <Label htmlFor={`${checkboxId}-retake`} className="font-normal">
-                        Retake
-                      </Label>
-                    </div>
-                    <Select
-                      value={String(entry.targetGrade)}
-                      onValueChange={(grade) => update(course._id, { targetGrade: Number(grade) })}
-                    >
-                      <SelectTrigger
-                        className="w-32"
-                        aria-label={`Target grade for ${course.code}`}
-                      >
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {GRADE_SCALE.map((grade) => (
-                          <SelectItem key={grade.value} value={String(grade.value)}>
-                            {gradeLabel(grade.value)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </>
+                  <Select
+                    value={String(entry.targetGrade)}
+                    onValueChange={(grade) => update(course._id, { targetGrade: Number(grade) })}
+                  >
+                    <SelectTrigger className="w-32" aria-label={`Target grade for ${course.code}`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {GRADE_SCALE.map((grade) => (
+                        <SelectItem key={grade.value} value={String(grade.value)}>
+                          {gradeLabel(grade.value)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 )}
               </div>
             )
@@ -487,7 +830,68 @@ const RELEVANT_ACTIONS = {
   [RECOVERY_PLAN_STATUS.ACTIVE]: ['midterm', 'cancel', 'complete'],
 }
 
-function PlanDetails({ plan, scale, range, onChanged, onEdit, createButton, createReasons }) {
+// The plan's courses that aren't in the student's schedule for the plan's term: the plan
+// expects them taken, so the Advisor is pointed to the schedule builder to add them.
+function PlanScheduleCheck({ plan }) {
+  const studentId = plan.student?._id ?? plan.student
+  const termId = plan.term?._id ?? plan.term
+  const [schedule, setSchedule] = useState(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    api
+      .get(`/schedule-builder/students/${studentId}`, {
+        params: { term: termId },
+        signal: controller.signal,
+      })
+      // Not knowing the schedule only hides the hint; the plan itself still works.
+      .then(({ data }) => !controller.signal.aborted && setSchedule(data))
+      .catch(() => {})
+    return () => controller.abort()
+  }, [studentId, termId])
+
+  if (!schedule) return null
+  const inSchedule = new Set(
+    (schedule.schedule?.entries ?? []).map((entry) => entry.course?._id ?? entry.course),
+  )
+  const missing = plan.courses
+    .map((entry) => entry.course)
+    .filter((course) => !inSchedule.has(course._id))
+  if (!missing.length) return null
+
+  const codes = missing.map((course) => course.code)
+  const list =
+    codes.length === 1 ? codes[0] : `${codes.slice(0, -1).join(', ')} and ${codes.at(-1)}`
+  return (
+    <div
+      role="status"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-warning p-4 text-sm text-warning-foreground"
+    >
+      <p>
+        <span className="font-mono">{list}</span> {codes.length === 1 ? 'is' : 'are'} in this plan
+        but not in {schedule.student?.fullName ?? 'the student'}'s schedule for this term.
+        {!schedule.editable &&
+          ' The schedule is already processed: reopen it at step 3 to add them.'}
+      </p>
+      <Button variant="outline" size="sm" asChild>
+        <Link to={`/students/${studentId}/schedule-builder?term=${termId}`}>
+          Open schedule builder
+        </Link>
+      </Button>
+    </div>
+  )
+}
+
+function PlanDetails({
+  plan,
+  earlier,
+  scale,
+  range,
+  onChanged,
+  onEdit,
+  createButton,
+  createReasons,
+}) {
   const initialMarks = () =>
     Object.fromEntries(
       plan.courses.map((entry) => [
@@ -497,7 +901,6 @@ function PlanDetails({ plan, scale, range, onChanged, onEdit, createButton, crea
     )
   const [marks, setMarks] = useState(initialMarks)
   const [saving, setSaving] = useState(false)
-  const [cancelReason, setCancelReason] = useState('')
   const [confirm, setConfirm] = useState(null)
 
   const saved = initialMarks()
@@ -543,6 +946,9 @@ function PlanDetails({ plan, scale, range, onChanged, onEdit, createButton, crea
       <Button variant="outline" disabled={!plan.canComplete} onClick={() => setConfirm('complete')}>
         Complete plan
       </Button>
+      <Button variant="outline" disabled={!plan.canCancel} onClick={() => setConfirm('cancel')}>
+        Cancel plan
+      </Button>
     </>
   ) : (
     createButton
@@ -550,7 +956,20 @@ function PlanDetails({ plan, scale, range, onChanged, onEdit, createButton, crea
 
   return (
     <div className="space-y-6">
-      <PlanSummary plan={plan} actions={summaryActions} reasons={open ? reasons : createReasons} />
+      <PlanSummary
+        plan={plan}
+        actions={summaryActions}
+        reasons={open ? reasons : createReasons}
+        notice={
+          open &&
+          `A student has one recovery plan at a time. ${
+            plan.status === RECOVERY_PLAN_STATUS.DRAFT
+              ? 'Edit this one (including its semester), or cancel it to start a new one.'
+              : 'Complete or cancel this one to start a new one.'
+          }`
+        }
+      />
+      {open && <PlanScheduleCheck plan={plan} />}
 
       <PlanCard
         label="Courses"
@@ -573,56 +992,46 @@ function PlanDetails({ plan, scale, range, onChanged, onEdit, createButton, crea
         </MarksContext.Provider>
       </PlanCard>
 
-      {plan.canCancel && (
-        <PlanCard
-          label="Cancel plan"
-          title="Cancel plan"
-          description="The plan stops and can't be reopened. The reason is kept in its history."
-          actions={
-            <Button
-              variant="destructive"
-              disabled={!cancelReason.trim()}
-              onClick={() => setConfirm('cancel')}
-            >
-              Cancel plan
-            </Button>
-          }
-          reasons={cancelReason.trim() ? [] : ['A reason is required to cancel']}
-        >
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="recovery-cancel-reason">Reason</Label>
-            <Textarea
-              id="recovery-cancel-reason"
-              rows={2}
-              maxLength={CANCEL_REASON_MAX}
-              value={cancelReason}
-              onChange={(event) => setCancelReason(event.target.value)}
+      <PlanHistory plan={plan} title={earlier.length ? 'History and earlier plans' : 'History'}>
+        {earlier.length > 0 && (
+          <div className="space-y-2">
+            <h4 className="font-display text-sm font-semibold">Earlier plans</h4>
+            <DataTable
+              columns={historyColumns}
+              data={earlier}
+              searchable={false}
+              emptyState={{ title: 'No earlier plans' }}
             />
           </div>
-        </PlanCard>
-      )}
+        )}
+      </PlanHistory>
 
-      <PlanHistory plan={plan} />
-
-      <ConfirmDialog
+      <FormDialog
         open={confirm === 'cancel'}
         onOpenChange={(next) => !next && setConfirm(null)}
-        title={`Cancel ${plan.reference}?`}
-        description={`The plan stops and can't be reopened. Reason: ${cancelReason.trim()}`}
-        confirmLabel="Cancel plan"
-        destructive
+        title={`Cancel ${planTitle(plan)}?`}
+        description="The plan stops and can't be reopened. The reason is kept in its history."
+        schema={cancelSchema}
+        defaultValues={{ reason: '' }}
+        submitLabel="Cancel plan"
         successMessage="Recovery plan cancelled"
-        onConfirm={async () => {
+        onSubmit={async (values) => {
           await api.post(`/students/recovery-plans/${plan._id}/cancel`, {
-            cancelReason: cancelReason.trim(),
+            cancelReason: values.reason.trim(),
           })
           onChanged()
         }}
-      />
+      >
+        {(form) => (
+          <FormField form={form} name="reason" label="Reason">
+            {(field) => <Textarea rows={3} maxLength={CANCEL_REASON_MAX} {...field} />}
+          </FormField>
+        )}
+      </FormDialog>
       <ConfirmDialog
         open={confirm === 'complete'}
         onOpenChange={(next) => !next && setConfirm(null)}
-        title={`Complete ${plan.reference}?`}
+        title={`Complete ${planTitle(plan)}?`}
         description="The plan is closed as completed. Mid-term grades can't be changed afterwards."
         confirmLabel="Complete plan"
         successMessage="Recovery plan completed"
