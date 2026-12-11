@@ -21,8 +21,10 @@ router.post('/', requireRole(ADVISING_STUDENT), controller.book)
 router.get('/', requireRole(ADVISOR, ADVISING_STUDENT), controller.list)
 router.post('/:id/cancel', requireRole(ADVISOR, ADVISING_STUDENT), controller.cancel)
 
-// Advisor: notes and action items after the meeting; student: tick items off
+// Advisor: notes and action items after the meeting (and editing them later);
+// student: tick items off
 router.post('/:id/complete', requireRole(ADVISOR), controller.complete)
+router.put('/:id/notes', requireRole(ADVISOR), controller.editNotes)
 router.patch('/:id/action-items/:itemId', requireRole(ADVISING_STUDENT), controller.setActionItem)
 
 export default router

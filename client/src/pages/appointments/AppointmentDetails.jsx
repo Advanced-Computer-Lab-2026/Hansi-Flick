@@ -71,6 +71,7 @@ export default function AppointmentDetails({ appointment, isAdvisor, onClose, on
   const now = cairoNow()
 
   const booked = appointment?.status === APPOINTMENT_STATUS.BOOKED
+  const completed = appointment?.status === APPOINTMENT_STATUS.COMPLETED
   const started = appointment ? hasStarted(appointment, now) : false
 
   async function toggleItem(item, done) {
@@ -165,9 +166,18 @@ export default function AppointmentDetails({ appointment, isAdvisor, onClose, on
                     <p className="text-sm text-muted-foreground">No action items</p>
                   )}
                   {isAdvisor && (
-                    <p className="text-xs text-muted-foreground">
-                      The student ticks items off as they finish them.
-                    </p>
+                    <>
+                      <p className="text-xs text-muted-foreground">
+                        The student ticks items off as they finish them.
+                      </p>
+                      <Button
+                        variant="outline"
+                        className="self-start"
+                        onClick={() => setNotesOpen(true)}
+                      >
+                        Edit notes
+                      </Button>
+                    </>
                   )}
                 </section>
               )}
@@ -248,20 +258,34 @@ export default function AppointmentDetails({ appointment, isAdvisor, onClose, on
       <FormDialog
         open={notesOpen}
         onOpenChange={setNotesOpen}
-        title="Meeting notes"
-        description="The student sees these notes and can tick the action items off."
+        title={completed ? 'Edit meeting notes' : 'Meeting notes'}
+        description={
+          completed
+            ? 'The student is notified. Action items you keep unchanged stay ticked.'
+            : 'The student sees these notes and can tick the action items off.'
+        }
         schema={notesSchema}
-        defaultValues={{ notes: '', actionItems: '' }}
-        submitLabel="Save and mark as done"
-        successMessage="Meeting notes saved"
+        defaultValues={
+          completed
+            ? {
+                notes: appointment.notes ?? '',
+                actionItems: (appointment.actionItems ?? []).map((item) => item.text).join('\n'),
+              }
+            : { notes: '', actionItems: '' }
+        }
+        submitLabel={completed ? 'Save changes' : 'Save and mark as done'}
+        successMessage={completed ? 'Meeting notes updated' : 'Meeting notes saved'}
         onSubmit={async (values) => {
-          const { data } = await api.post(`/appointments/${appointment._id}/complete`, {
+          const body = {
             notes: values.notes,
             actionItems: values.actionItems
               .split('\n')
               .map((line) => line.trim())
               .filter(Boolean),
-          })
+          }
+          const { data } = completed
+            ? await api.put(`/appointments/${appointment._id}/notes`, body)
+            : await api.post(`/appointments/${appointment._id}/complete`, body)
           onChange(data)
         }}
       >
