@@ -26,7 +26,10 @@ export default function AcademicRecordPage() {
         breadcrumbs={[{ label: 'My schedule', to: '/my-schedule' }]}
       />
       <Tabs key={tab} defaultValue={tab}>
-        <TabsList aria-label="Academic record">
+        <TabsList
+          aria-label="Academic record"
+          className="h-auto max-w-full flex-wrap justify-start gap-y-3 group-data-horizontal/tabs:h-auto [&>*]:h-8"
+        >
           <TabsTrigger value="history">Academic history</TabsTrigger>
           <TabsTrigger value="transcript">Transcript</TabsTrigger>
           {/* MS3 Recovery (Mohy) */}
