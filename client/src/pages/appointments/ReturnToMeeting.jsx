@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { ArrowLeft, X } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
 import { Button } from '@/components/ui/button'
+import { ROLES } from '@/constants'
+import { useAuth } from '@/context/auth-context'
 import { clearMeetingReturn, getMeetingReturn } from '@/lib/meeting-return'
 
 // Owner: Layal (MS3 Appointments). After an Advisor leaves a meeting page through a
@@ -9,6 +11,7 @@ import { clearMeetingReturn, getMeetingReturn } from '@/lib/meeting-return'
 // until they return to the meeting or close it. Rendered once, in AppShell.
 export default function ReturnToMeeting() {
   const location = useLocation()
+  const { user } = useAuth()
   // Bumped by the close button to re-read the (now cleared) target.
   const [, setDismissed] = useState(0)
   const target = getMeetingReturn()
@@ -19,7 +22,8 @@ export default function ReturnToMeeting() {
     if (atMeeting) clearMeetingReturn()
   }, [atMeeting])
 
-  if (!target || atMeeting) return null
+  // Only Advisors run meetings; never show another account's meeting.
+  if (!target || atMeeting || user?.role !== ROLES.ADVISOR) return null
   return (
     <div className="fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-full border bg-card p-1 shadow-lg">
       <Button size="sm" className="rounded-full" asChild>

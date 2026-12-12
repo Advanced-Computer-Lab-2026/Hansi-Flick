@@ -23,3 +23,11 @@ export const setMeetingDraft = (appointmentId, draft) =>
   sessionStorage.setItem(draftKey(appointmentId), JSON.stringify(draft))
 export const clearMeetingDraft = (appointmentId) =>
   sessionStorage.removeItem(draftKey(appointmentId))
+
+// On logout: forget the meeting and every unsaved meeting draft, so nothing carries
+// over to the next account on this browser.
+export const clearAllMeetingState = () => {
+  for (const key of Object.keys(sessionStorage)) {
+    if (key === RETURN_KEY || key.startsWith('meeting-draft:')) sessionStorage.removeItem(key)
+  }
+}
