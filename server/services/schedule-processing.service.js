@@ -4,6 +4,7 @@ import {
   ROLES,
   SCHEDULE_ACTIVITY_ACTIONS,
   SCHEDULE_STATUS,
+  SLOT_CHANGE_STATUS,
 } from '../constants/index.js'
 import {
   AcademicRecord,
@@ -107,12 +108,16 @@ async function load(user, studentId, termId, session = null) {
     slotUsage,
     catalogue,
   })
-  return { student, term, schedule, validation, slots }
+  const pendingSlotRequests = slotRequests.filter(
+    (request) => request.status === SLOT_CHANGE_STATUS.PENDING,
+  ).length
+  return { student, term, schedule, validation, slots, pendingSlotRequests }
 }
 
 // Which status actions this user can take now, each with the reason when not.
 // accessReason: why this user can't change the schedule at all (or null).
-export function scheduleActions(schedule, validation, accessReason) {
+// pendingSlotRequests: the student's undecided slot-change requests on this schedule.
+export function scheduleActions(schedule, validation, accessReason, pendingSlotRequests = 0) {
   // status: the status (or statuses) the action starts from.
   const action = (status, valid, invalidReason) => ({
     allowed: Boolean(
@@ -149,16 +154,18 @@ export function scheduleActions(schedule, validation, accessReason) {
       'Resolve validation issues, pending requests and unsettled approvals first',
     ),
     // A schedule waiting for student review can also go back to Draft for changes.
+    // Not while the student's slot-change requests are pending: they can't be decided
+    // on a draft, and would then block processing.
     reopen: action(
       [SCHEDULE_STATUS.PROCESSED, SCHEDULE_STATUS.READY_FOR_STUDENT_REVIEW],
-      true,
-      null,
+      schedule?.status !== SCHEDULE_STATUS.READY_FOR_STUDENT_REVIEW || !pendingSlotRequests,
+      "Decide the student's pending slot-change requests before reopening",
     ),
   }
 }
 
 function view(ctx, user) {
-  const { student, term, schedule, validation } = ctx
+  const { student, term, schedule, validation, pendingSlotRequests } = ctx
   const accessReason =
     user.role !== ROLES.COORDINATOR && idOf(student.assignedAdvisor) !== idOf(user)
       ? 'Only the assigned Advisor or a Coordinator can change this schedule'
@@ -184,7 +191,7 @@ function view(ctx, user) {
       validForProcessing: false,
       credits: null,
     },
-    actions: scheduleActions(schedule, validation, accessReason),
+    actions: scheduleActions(schedule, validation, accessReason, pendingSlotRequests),
   }
 }
 

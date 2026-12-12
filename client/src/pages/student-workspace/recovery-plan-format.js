@@ -3,6 +3,7 @@ import {
   RECOVERY_PLAN_PROGRESS,
   RECOVERY_PLAN_STATUS,
   SEASON_LABELS,
+  SEASONS,
 } from '@/constants'
 
 // Owner: Mohy (MS3 Recovery). Formatting and choices shared by the recovery-plan tabs.
@@ -34,10 +35,10 @@ export const gradeLabel = (value) => {
 // The season a study-plan semester is taught in: odd in winter, even in spring (the
 // server's taughtInSeason). Null for no fixed semester (electives).
 export const seasonOfSemester = (semester) =>
-  Number.isInteger(semester) ? (semester % 2 === 1 ? 'winter' : 'spring') : null
+  Number.isInteger(semester) ? (semester % 2 === 1 ? SEASONS.WINTER : SEASONS.SPRING) : null
 // Why a course can't be planned for a term's season, or null when it can.
 export const notTaughtReason = (course, season) => {
-  if (season !== 'winter' && season !== 'spring') return null
+  if (season !== SEASONS.WINTER && season !== SEASONS.SPRING) return null
   const taught = seasonOfSemester(course.semester)
   return taught && taught !== season ? `Only taught in ${SEASON_LABELS[taught]}` : null
 }
@@ -48,7 +49,7 @@ export const termLabel = (term) =>
   term ? `${SEASON_LABELS[term.season] ?? term.season} ${term.academicYear}` : '—'
 
 // Orders terms within an academic year: Winter comes before Spring.
-const SEASON_ORDER = { winter: 0, spring: 1 }
+const SEASON_ORDER = { [SEASONS.WINTER]: 0, [SEASONS.SPRING]: 1 }
 const termOrder = (term) => `${term?.academicYear ?? ''}:${SEASON_ORDER[term?.season] ?? 2}`
 // The student's open plans (at most one per semester), earliest semester first.
 export const openPlans = (plans) =>

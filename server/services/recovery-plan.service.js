@@ -104,9 +104,19 @@ export function checkTermCourses(student, term, courses, data) {
     const codes = missing.map((id) => byId.get(idOf(id))?.code ?? 'a required course')
     throw fieldError('courses', `${course.code} needs ${codes.join(', ')} passed first`)
   }
+  // A course the student is taking right now is taught this term, whatever its
+  // study-plan semester says, so the season rule never blocks it.
+  const current = new Set(
+    data.records.filter((record) => record.status === CURRENT).map((r) => idOf(r.course)),
+  )
   const wrong = courses
     .map((entry) => byId.get(idOf(entry.course)))
-    .filter((course) => course && !taughtInSeason(course, student.major, term.season))
+    .filter(
+      (course) =>
+        course &&
+        !current.has(idOf(course._id)) &&
+        !taughtInSeason(course, student.major, term.season),
+    )
   if (wrong.length) {
     const codes = wrong.map((course) => course.code).join(', ')
     const other = term.season === SEASONS.WINTER ? SEASONS.SPRING : SEASONS.WINTER
@@ -611,7 +621,7 @@ export async function getPlanOptions({ user, studentId }) {
   const createBlockedReason =
     creatorBlockReason(user, student) ??
     (!isOnProbation(student) ? MESSAGES.NOT_ON_PROBATION : null) ??
-    (!term ? MESSAGES.NO_CURRENT_TERM : null) ??
+    (!term || !terms.length ? MESSAGES.NO_CURRENT_TERM : null) ??
     (terms.every((choice) => choice.hasOpenPlan) ? MESSAGES.OPEN_PLAN_EVERY_TERM : null)
   return {
     student: {

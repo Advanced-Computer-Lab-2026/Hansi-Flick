@@ -480,7 +480,7 @@ function PlanFormBody({ form, studentId, options, plan }) {
     const kept = form.getValues('courses').filter((entry) => {
       const course = byId.get(entry.course)
       if (!next.started && current.has(entry.course)) return false
-      return !course || !notTaughtReason(course, next.season)
+      return !course || current.has(entry.course) || !notTaughtReason(course, next.season)
     })
     if (kept.length !== form.getValues('courses').length) {
       form.setValue('courses', kept, { shouldDirty: true })
@@ -635,6 +635,8 @@ function CourseChooser({
   const offered = new Set(
     [...choices.retakes, ...choices.current, ...choices.addable].map((course) => course._id),
   )
+  // Courses the student is taking now are taught this term, whatever their semester.
+  const currentIds = new Set(choices.current.map((course) => course._id))
   // Saved plan courses the form no longer offers (finished, dropped or out of range):
   // shown so the Advisor can see and remove them before saving.
   const others = savedCourses.filter(
@@ -712,7 +714,7 @@ function CourseChooser({
             // Not taught in the plan's term, or a required course isn't passed yet:
             // can't be added (a chosen one can still be removed).
             const notTaught =
-              notTaughtReason(course, season) ??
+              (currentIds.has(course._id) ? null : notTaughtReason(course, season)) ??
               (course.missingPrerequisites?.length
                 ? `Needs ${course.missingPrerequisites.join(', ')} first`
                 : null)
@@ -962,10 +964,10 @@ function PlanDetails({
         reasons={open ? reasons : createReasons}
         notice={
           open &&
-          `A student has one recovery plan at a time. ${
+          `A student has one open recovery plan per semester. ${
             plan.status === RECOVERY_PLAN_STATUS.DRAFT
-              ? 'Edit this one (including its semester), or cancel it to start a new one.'
-              : 'Complete or cancel this one to start a new one.'
+              ? 'Edit this one (including its semester), or cancel it to start a new one for this semester.'
+              : 'Complete or cancel this one to start a new one for this semester.'
           }`
         }
       />

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
+import ConfirmDialog from '@/components/ConfirmDialog'
 import FormDialog from '@/components/form/FormDialog'
 import FormField from '@/components/form/FormField'
 import PageHeader from '@/components/PageHeader'
@@ -91,6 +92,7 @@ function NotesEditor({ appointment, started, onChange }) {
   const addRow = () =>
     setItems((rows) => [...rows, { key: `new-${Date.now()}`, text: '', done: false }])
   const removeRow = (key) => setItems((rows) => rows.filter((row) => row.key !== key))
+  const [removing, setRemoving] = useState(null) // the action item row to remove
 
   async function save(mode) {
     const parsed = notesSchema.safeParse({ notes, actionItems: texts })
@@ -163,7 +165,7 @@ function NotesEditor({ appointment, started, onChange }) {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => removeRow(item.key)}
+                onClick={() => setRemoving(item)}
                 aria-label={`Remove action item ${index + 1}`}
               >
                 Remove
@@ -181,6 +183,19 @@ function NotesEditor({ appointment, started, onChange }) {
           Add item
         </Button>
         {errors.actionItems && <p className="text-sm text-destructive">{errors.actionItems}</p>}
+        <ConfirmDialog
+          open={Boolean(removing)}
+          onOpenChange={(next) => !next && setRemoving(null)}
+          title="Remove this action item?"
+          description={
+            removing &&
+            `"${removing.text.trim() || 'Empty item'}" is taken out of the list. It's only removed for good when you save the notes.`
+          }
+          confirmLabel="Remove"
+          destructive
+          successMessage="Action item removed"
+          onConfirm={() => removeRow(removing.key)}
+        />
       </fieldset>
       <div className="flex flex-wrap items-center justify-end gap-2">
         {booked && !started && (

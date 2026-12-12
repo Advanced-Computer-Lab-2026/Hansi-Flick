@@ -575,6 +575,8 @@ export async function sendAppointmentReminders(now = new Date()) {
     .populate('advisor', 'fullName')
     .lean()
   for (const appointment of appointments) {
+    // A meeting whose student or advisor account is gone has nobody to remind.
+    if (!appointment.student || !appointment.advisor) continue
     const kind = dueReminder(appointment, now)
     if (!kind) continue
     // Claimed atomically, so two sweeps never send the same reminder twice.
@@ -584,18 +586,24 @@ export async function sendAppointmentReminders(now = new Date()) {
     )
     if (!claimed.modifiedCount) continue
     const link = { link: '/appointments' }
-    await notify(
-      appointment.student._id,
-      NOTIFICATION_TYPES.APPOINTMENT_REMINDER,
-      reminderMessage(kind, appointment, appointment.advisor),
-      link,
-    )
-    await notify(
-      appointment.advisor._id,
-      NOTIFICATION_TYPES.APPOINTMENT_REMINDER,
-      reminderMessage(kind, appointment, appointment.student),
-      link,
-    )
+    try {
+      await notify(
+        appointment.student._id,
+        NOTIFICATION_TYPES.APPOINTMENT_REMINDER,
+        reminderMessage(kind, appointment, appointment.advisor),
+        link,
+      )
+      await notify(
+        appointment.advisor._id,
+        NOTIFICATION_TYPES.APPOINTMENT_REMINDER,
+        reminderMessage(kind, appointment, appointment.student),
+        link,
+      )
+    } catch (error) {
+      // Give the claim back so the next sweep tries again, and go on with the others.
+      await Appointment.updateOne({ _id: appointment._id }, { $pull: { remindersSent: kind } })
+      console.error(`Could not send the ${kind} reminder for ${appointment.reference}:`, error)
+    }
   }
 }
 
