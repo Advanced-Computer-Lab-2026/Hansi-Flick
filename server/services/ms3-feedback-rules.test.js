@@ -82,6 +82,18 @@ test('a course the student already took (a retake) is not blocked again', () => 
   assert.doesNotThrow(() => checkTermCourses(student, winter, [entry(ID.micro)], data))
 })
 
+test('a course taught in the other season is blocked, unless the student is taking it now', () => {
+  // CSEN 601 is a semester-6 (spring) course; a winter plan can't add it…
+  const none = { courses, records: [] }
+  assert.throws(
+    () => checkTermCourses(student, winter, [entry(ID.arch)], none),
+    (error) => error.statusCode === 400 && /only taught in Spring/i.test(error.message),
+  )
+  // …but a student taking it this term can keep it in the plan.
+  const taking = { courses, records: [{ course: ID.arch, status: STATUS.CURRENT }] }
+  assert.doesNotThrow(() => checkTermCourses(student, winter, [entry(ID.arch)], taking))
+})
+
 test('one open plan per semester: only the semester with a plan is taken', () => {
   const now = new Date('2026-12-12T10:00:00Z')
   const terms = [
@@ -105,6 +117,15 @@ test('a schedule waiting for student review can be reopened as a draft', () => {
   assert.equal(scheduleActions(ready, validation, null).reopen.allowed, true)
   const processed = { status: SCHEDULE_STATUS.PROCESSED }
   assert.equal(scheduleActions(processed, validation, null).reopen.allowed, true)
+})
+
+test('a schedule waiting for review with pending slot-change requests cannot be reopened', () => {
+  const ready = { status: SCHEDULE_STATUS.READY_FOR_STUDENT_REVIEW }
+  const blocked = scheduleActions(ready, validation, null, 1).reopen
+  assert.equal(blocked.allowed, false)
+  assert.match(blocked.reason, /pending slot-change requests/)
+  const processed = { status: SCHEDULE_STATUS.PROCESSED }
+  assert.equal(scheduleActions(processed, validation, null, 1).reopen.allowed, true)
 })
 
 test('a draft cannot be reopened, and says why', () => {

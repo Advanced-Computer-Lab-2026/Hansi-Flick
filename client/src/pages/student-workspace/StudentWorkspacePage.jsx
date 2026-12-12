@@ -29,6 +29,9 @@ const RECOVERY_TAB = 'recovery-plan'
 import SchedulingPreferences from './SchedulingPreferences'
 import StudentDetailsCard from './StudentDetailsCard'
 import Transcript from './Transcript'
+// MS3 What-if (Mohy)
+import WhatIfPlanner from './WhatIfPlanner'
+// End MS3 What-if (Mohy)
 
 // Owner: Mohy. Academic history (req 54), advising preferences (req 58), transcripts (reqs 55–56), with Goda's schedule view (req 31).
 export default function StudentWorkspacePage() {
@@ -71,6 +74,10 @@ function StudentWorkspace({ id, role }) {
         ? 'history'
         : 'schedule'
   // End MS3 Recovery (Mohy)
+  // MS3 What-if (Mohy): Advisor or Coordinator, for the same students as the transcript.
+  // Only the assigned Advisor or a Coordinator gets results (the server says why otherwise).
+  const canViewWhatIf = canViewTranscript && [ROLES.ADVISOR, ROLES.COORDINATOR].includes(role)
+  // End MS3 What-if (Mohy)
 
   useEffect(() => {
     if (!allowed) return
@@ -170,6 +177,9 @@ function StudentWorkspace({ id, role }) {
               {/* MS3 Recovery (Mohy) */}
               {canViewRecoveryPlan && <TabsTrigger value={RECOVERY_TAB}>Recovery plan</TabsTrigger>}
               {/* End MS3 Recovery (Mohy) */}
+              {/* MS3 What-if (Mohy) */}
+              {canViewWhatIf && <TabsTrigger value="what-if">What-if</TabsTrigger>}
+              {/* End MS3 What-if (Mohy) */}
             </TabsList>
             <TabsContent value="schedule" className="pt-5">
               <StudentScheduleView studentId={id} />
@@ -214,6 +224,13 @@ function StudentWorkspace({ id, role }) {
                 <RecoveryPlan studentId={id} />
               </TabsContent>
             )}
+            {/* MS3 What-if (Mohy) */}
+            {canViewWhatIf && (
+              <TabsContent value="what-if" className="pt-5">
+                <WhatIfPlanner studentId={id} />
+              </TabsContent>
+            )}
+            {/* End MS3 What-if (Mohy) */}
             {/* End MS3 Recovery (Mohy) */}
           </Tabs>
         </>

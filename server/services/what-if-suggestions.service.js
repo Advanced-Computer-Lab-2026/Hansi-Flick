@@ -480,9 +480,12 @@ export function suggestFromData(student, { goal, preferences, season = null }, d
 
   const difficulty = difficultyByCourse(data.stats ?? [])
   const byId = new Map(data.courses.map((course) => [idOf(course._id), course]))
+  // Current courses are taught this term, so the season filter never drops them.
   const candidates = buildCandidates(student, goal, data, difficulty).filter(
     (candidate) =>
-      !season || taughtInSeason(byId.get(candidate.course._id) ?? {}, student.major, season),
+      !season ||
+      candidate.kind === 'current' ||
+      taughtInSeason(byId.get(candidate.course._id) ?? {}, student.major, season),
   )
   const limits = {
     allowance: PLAN_HOURS_COUNT_ALL_COURSES ? allowance : null,
