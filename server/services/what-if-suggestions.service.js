@@ -1,4 +1,4 @@
-import { ADVISING_REASONS, COURSE_RECORD_STATUS, GRADE_SCALE } from '../constants/index.js'
+import { ADVISING_REASONS, COURSE_RECORD_STATUS, GRADE_SCALE, SEASONS } from '../constants/index.js'
 import { AcademicRecord } from '../models/index.js'
 import AppError from '../utils/app-error.js'
 import {
@@ -10,6 +10,7 @@ import {
   inPlan,
   loadProjectionData,
   projectFromData,
+  taughtInSeason,
 } from './academic-projection.service.js'
 import { BACHELOR_ELIGIBILITY } from './advising-details.service.js'
 
@@ -120,8 +121,13 @@ export function parseSuggestionRequest(body) {
   if (typeof prefs !== 'object' || Array.isArray(prefs)) {
     throw new AppError(400, SUGGESTION_MESSAGES.INVALID_PREFERENCES)
   }
+  // Optional: only courses taught in this season (a recovery plan's term).
+  if (source.season !== undefined && !Object.values(SEASONS).includes(source.season)) {
+    throw new AppError(400, `season must be one of ${Object.values(SEASONS).join(', ')}`)
+  }
   return {
     goal: source.goal,
+    season: source.season ?? null,
     preferences: {
       easiest: flag(prefs.easiest, 'easiest'),
       fewest: flag(prefs.fewest, 'fewest'),
@@ -212,11 +218,14 @@ export function buildCandidates(student, goal, { records, courses }, difficulty)
       kind: 'current',
       mandatory: forced && unattendedOpen(course._id),
     })),
-    ...options.addable.map((course) => ({
-      course,
-      kind: 'add',
-      mandatory: forced && unattendedOpen(course._id),
-    })),
+    // A course whose required courses aren't passed yet can't be suggested.
+    ...options.addable
+      .filter((course) => !course.missingPrerequisites?.length)
+      .map((course) => ({
+        course,
+        kind: 'add',
+        mandatory: forced && unattendedOpen(course._id),
+      })),
   ]
   // An unattended course outside the addable window is still required when forced.
   const byId = new Map(courses.map((course) => [idOf(course._id), course]))
@@ -435,7 +444,7 @@ const blocked = (constraint, value) => ({
 })
 
 // Pure core. `data` = { records, courses, stats }.
-export function suggestFromData(student, { goal, preferences }, data) {
+export function suggestFromData(student, { goal, preferences, season = null }, data) {
   const check = makeChecker(student, goal, data)
   const baseline = projectFromData(student, toChanges([]), data)
   const allowance = baseline.current.nextTermAllowance.allowance
@@ -470,7 +479,11 @@ export function suggestFromData(student, { goal, preferences }, data) {
   }
 
   const difficulty = difficultyByCourse(data.stats ?? [])
-  const candidates = buildCandidates(student, goal, data, difficulty)
+  const byId = new Map(data.courses.map((course) => [idOf(course._id), course]))
+  const candidates = buildCandidates(student, goal, data, difficulty).filter(
+    (candidate) =>
+      !season || taughtInSeason(byId.get(candidate.course._id) ?? {}, student.major, season),
+  )
   const limits = {
     allowance: PLAN_HOURS_COUNT_ALL_COURSES ? allowance : null,
     maxCourses: preferences.maxCourses,

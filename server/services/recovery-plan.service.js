@@ -8,6 +8,7 @@ import {
   RECOVERY_PLAN_STATUS,
   REFERENCE_PREFIXES,
   ROLES,
+  SEASONS,
 } from '../constants/index.js'
 import { Course, RecoveryPlan, Term, User } from '../models/index.js'
 import AppError from '../utils/app-error.js'
@@ -17,6 +18,7 @@ import {
   findStudent,
   loadProjectionData,
   projectFromData,
+  taughtInSeason,
   toGrade,
 } from './academic-projection.service.js'
 import { getAllowance, getProbation } from './advising-details.service.js'
@@ -74,16 +76,69 @@ export const VIEW_ROLES = Object.freeze([ROLES.COORDINATOR, ROLES.ADVISOR])
 export const RECOVERY_TAB = 'recovery-plan'
 export const studentPlanLink = () => `/academic-record?tab=${RECOVERY_TAB}`
 export const advisorPlanLink = (plan) => `/students/${idOf(plan.student)}?tab=${RECOVERY_TAB}`
-// R8: the term is the one in the body (`term`), otherwise the current term.
-export const TERM_FROM_BODY_OR_CURRENT = false
+// R8: the term is the one in the body (`term`), otherwise the current term. Only a term
+// that hasn't ended (the current one or a later one) can be chosen.
+export const TERM_FROM_BODY_OR_CURRENT = true
+// R9: every plan course must be taught in the plan's term (taughtInSeason).
+const SEASON_NAMES = Object.freeze({ [SEASONS.WINTER]: 'winter', [SEASONS.SPRING]: 'spring' })
+
+// Every plan course must be taught in the plan's term (R9).
+export function checkTermCourses(student, term, courses, data) {
+  const byId = new Map(data.courses.map((course) => [idOf(course._id), course]))
+  // A course the student hasn't taken yet needs its required courses passed first
+  // (retakes and current courses were already allowed when first taken).
+  const passed = new Set(
+    data.records.filter((record) => record.status === PASSED).map((record) => idOf(record.course)),
+  )
+  const taken = new Set(data.records.map((record) => idOf(record.course)))
+  const blocked = courses
+    .map((entry) => byId.get(idOf(entry.course)))
+    .filter((course) => course && !taken.has(idOf(course._id)))
+    .map((course) => ({
+      course,
+      missing: (course.prerequisites ?? []).filter((id) => !passed.has(idOf(id))),
+    }))
+    .filter(({ missing }) => missing.length)
+  if (blocked.length) {
+    const { course, missing } = blocked[0]
+    const codes = missing.map((id) => byId.get(idOf(id))?.code ?? 'a required course')
+    throw fieldError('courses', `${course.code} needs ${codes.join(', ')} passed first`)
+  }
+  const wrong = courses
+    .map((entry) => byId.get(idOf(entry.course)))
+    .filter((course) => course && !taughtInSeason(course, student.major, term.season))
+  if (wrong.length) {
+    const codes = wrong.map((course) => course.code).join(', ')
+    const other = term.season === SEASONS.WINTER ? SEASONS.SPRING : SEASONS.WINTER
+    throw fieldError(
+      'courses',
+      `${codes} ${wrong.length === 1 ? 'is' : 'are'} only taught in ${SEASON_NAMES[other]}, not in this plan's term`,
+    )
+  }
+}
+
+// The terms a plan can be for: started = its classes have begun; hasOpenPlan = the
+// student already has an open plan for it, so no second one (one per semester).
+export const planTermChoices = (terms, openTermIds, now = new Date()) =>
+  terms.map((choice) => ({
+    _id: choice._id,
+    academicYear: choice.academicYear,
+    season: choice.season,
+    started: new Date(choice.termStart) <= now,
+    hasOpenPlan: openTermIds.has(String(choice._id)),
+  }))
+
+// How many terms the form offers: the current one and the next.
+const PLAN_TERM_CHOICES = 2
 // R9: "accepted" and "off track" go to the student's current assigned Advisor; only a
 // student with no assigned Advisor falls back to the plan's creator.
 export const advisorToNotify = (plan, student) => student?.assignedAdvisor ?? plan.advisor
 
 const { DRAFT, ACTIVE, COMPLETED, CANCELLED } = RECOVERY_PLAN_STATUS
 const { NOT_STARTED, ON_TRACK, OFF_TRACK } = RECOVERY_PLAN_PROGRESS
-const { CURRENT } = COURSE_RECORD_STATUS
+const { CURRENT, PASSED } = COURSE_RECORD_STATUS
 const NOTE_MAX = 2000
+const NAME_MAX = 80
 const CANCEL_REASON_MAX = 500
 // request.plugin caps history notes at 1,000 characters; the plan keeps the full note.
 const HISTORY_NOTE_MAX = 1000
@@ -98,7 +153,10 @@ export const MESSAGES = Object.freeze({
   NOT_ALLOWED_VIEW:
     "Only the student, their assigned advisor, the plan's creator or a coordinator can view this plan",
   NOT_ON_PROBATION: 'The student is not on probation',
-  OPEN_PLAN_EXISTS: 'The student already has an open recovery plan this term',
+  OPEN_PLAN_EXISTS:
+    'The student already has an open recovery plan for this semester. Complete or cancel it before creating another',
+  OPEN_PLAN_EVERY_TERM:
+    'The student already has an open recovery plan for every semester a plan can be made for',
   INVALID_BODY: 'The request body must be an object',
   INVALID_TARGET_GPA: `targetGpa must be a number from ${GPA_SCALE.BEST} up to (not including) ${PROBATION_GPA_THRESHOLD}`,
   INVALID_MAX_HOURS: 'maxCreditHours must be a whole number of at least 1',
@@ -112,9 +170,11 @@ export const MESSAGES = Object.freeze({
   INVALID_RETAKE: 'courses: isRetake must be true or false',
   DUPLICATE_COURSE: 'A course appears more than once in the plan',
   INVALID_NOTE: `note must be text of at most ${NOTE_MAX} characters`,
+  INVALID_NAME: `The name can be at most ${NAME_MAX} characters`,
   TARGET_GRADES_MISS: (projectedGpa, target) =>
     `The plan's target grades give a projected GPA of ${projectedGpa}, worse than the target ${target}. Raise some target grades or relax the target GPA`,
   NO_CURRENT_TERM: 'There is no current term, so a plan cannot be created now',
+  TERM_ENDED: 'Choose the current term or a later one',
   UNREACHABLE: (best) =>
     `The target GPA can't be reached: even the best grade in every plan course gives ${best}`,
   INVALID_GRADES: 'grades must be a non-empty list of { course, percentage }',
@@ -326,6 +386,12 @@ export function parsePlanBody(body, { partial = false } = {}) {
       }
     })
   }
+  if (source.name !== undefined) {
+    if (typeof source.name !== 'string' || source.name.trim().length > NAME_MAX) {
+      throw fieldError('name', MESSAGES.INVALID_NAME)
+    }
+    result.name = source.name.trim()
+  }
   if (source.note !== undefined) {
     if (typeof source.note !== 'string' || source.note.length > NOTE_MAX) {
       throw fieldError('note', MESSAGES.INVALID_NOTE)
@@ -427,7 +493,7 @@ async function projectionData(student, planCourses) {
   const missing = planCourses.map((e) => idOf(e.course)).filter((id) => !known.has(id))
   if (missing.length) {
     const extra = await Course.find({ _id: { $in: missing } })
-      .select('code name creditHours curriculum')
+      .select('code name creditHours curriculum prerequisites')
       .lean()
     data.courses = [...data.courses, ...extra]
   }
@@ -455,6 +521,9 @@ async function planFor(action, user, planId) {
   return { plan, student }
 }
 
+// "Spring retakes (RP-0009)" when the plan has a name, otherwise "RP-0009".
+const planTitle = (plan) => (plan.name ? `${plan.name} (${plan.reference})` : plan.reference)
+
 const isOpenPlanConflict = (error) =>
   error?.code === 11000 && Boolean(error.keyPattern?.student && error.keyPattern?.term)
 
@@ -469,8 +538,10 @@ export async function createPlan({ user, studentId, body }) {
   const fields = parsePlanBody(body)
   const data = await projectionData(student, fields.courses)
   const targetProjection = checkPlanRules(student, fields, data)
-  const term = await resolveTerm(TERM_FROM_BODY_OR_CURRENT ? body?.term : undefined)
+  const term = await planTerm(TERM_FROM_BODY_OR_CURRENT ? body?.term : undefined)
+  checkTermCourses(student, term, fields.courses, data)
 
+  // One open plan per semester: a Winter and a Spring plan can both be open.
   const open = { student: student._id, term: term._id, status: { $in: [DRAFT, ACTIVE] } }
   if (await RecoveryPlan.exists(open)) throw new AppError(409, MESSAGES.OPEN_PLAN_EXISTS)
 
@@ -493,7 +564,7 @@ export async function createPlan({ user, studentId, body }) {
   await notify(
     student._id,
     NOTIFICATION_TYPES.RECOVERY_PLAN_CREATED,
-    `Your advisor created recovery plan ${plan.reference}. Review it and accept it.`,
+    `Your advisor created recovery plan ${planTitle(plan)}. Review it and accept it.`,
     { link: studentPlanLink(plan) },
   )
   return toView(plan, user, student)
@@ -521,18 +592,27 @@ export async function getPlanOptions({ user, studentId }) {
   const { allowance } = getAllowance(planSemester(student), student.gpa ?? null)
   // Between terms the existing plans still load; only creating is blocked.
   const term = await Term.findCurrent()
-  const openPlan =
-    term &&
-    (await RecoveryPlan.exists({
-      student: student._id,
-      term: term._id,
-      status: { $in: [DRAFT, ACTIVE] },
-    }))
+  // The terms that already have an open plan; a plan can be made for any other term.
+  const openTerms = new Set(
+    (
+      await RecoveryPlan.find({ student: student._id, status: { $in: [DRAFT, ACTIVE] } })
+        .select('term')
+        .lean()
+    ).map((plan) => String(plan.term)),
+  )
+  const terms = planTermChoices(
+    await Term.find({ termEnd: { $gte: new Date() } })
+      .sort({ termStart: 1 })
+      .limit(PLAN_TERM_CHOICES)
+      .select('academicYear season termStart')
+      .lean(),
+    openTerms,
+  )
   const createBlockedReason =
     creatorBlockReason(user, student) ??
     (!isOnProbation(student) ? MESSAGES.NOT_ON_PROBATION : null) ??
     (!term ? MESSAGES.NO_CURRENT_TERM : null) ??
-    (openPlan ? MESSAGES.OPEN_PLAN_EXISTS : null)
+    (terms.every((choice) => choice.hasOpenPlan) ? MESSAGES.OPEN_PLAN_EVERY_TERM : null)
   return {
     student: {
       _id: student._id,
@@ -545,6 +625,9 @@ export async function getPlanOptions({ user, studentId }) {
     midtermScale: MIDTERM_PERCENT_SCALE,
     midtermRange: MIDTERM_PERCENT_RANGE,
     courses: buildWhatIfOptions(student, data),
+    // The terms a plan can be for, earliest first; started = its classes have begun,
+    // hasOpenPlan = the student already has an open plan for it (no second one).
+    terms,
     canCreate: !createBlockedReason,
     createBlockedReason,
   }
@@ -556,8 +639,17 @@ export async function getPlan({ user, planId }) {
   return toView(plan, user, student)
 }
 
-// PATCH /api/students/recovery-plans/:planId: the Advisor edits a draft. Every rule
-// of creation is checked again on the merged plan.
+// The plan's term: the one given (the current or a later one), otherwise the current.
+async function planTerm(termId) {
+  const term = await resolveTerm(termId)
+  if (term.termEnd && new Date(term.termEnd) < new Date()) {
+    throw fieldError('term', MESSAGES.TERM_ENDED)
+  }
+  return term
+}
+
+// PATCH /api/students/recovery-plans/:planId: the Advisor edits a draft, including its
+// term. Every rule of creation is checked again on the merged plan.
 export async function editPlan({ user, planId, body }) {
   const { plan, student } = await planFor('edit', user, planId)
   const fields = parsePlanBody(body, { partial: true })
@@ -574,9 +666,27 @@ export async function editPlan({ user, planId, body }) {
   }
   const data = await projectionData(student, merged.courses)
   const targetProjection = checkPlanRules(student, merged, data)
-  plan.set({ ...merged, ...(fields.note !== undefined && { note: fields.note }) })
+  plan.set({
+    ...merged,
+    ...(fields.note !== undefined && { note: fields.note }),
+    ...(fields.name !== undefined && { name: fields.name }),
+  })
+  const term =
+    TERM_FROM_BODY_OR_CURRENT && body?.term !== undefined
+      ? await planTerm(body.term)
+      : await Term.findById(idOf(plan.term)).lean()
+  if (term) {
+    checkTermCourses(student, term, merged.courses, data)
+    plan.term = term._id
+  }
   if (PROJECT_TARGETS_ON_CREATE) plan.projectedGpa = targetProjection
-  await plan.save()
+  try {
+    await plan.save()
+  } catch (error) {
+    // Moved to a semester that already has an open plan.
+    if (isOpenPlanConflict(error)) throw new AppError(409, MESSAGES.OPEN_PLAN_EXISTS)
+    throw error
+  }
   return toView(plan, user, student)
 }
 
@@ -589,7 +699,7 @@ export async function acceptPlan({ user, planId }) {
   await notify(
     advisorToNotify(plan, student),
     NOTIFICATION_TYPES.RECOVERY_PLAN_ACCEPTED,
-    `${user.fullName ?? 'The student'} accepted recovery plan ${plan.reference}.`,
+    `${user.fullName ?? 'The student'} accepted recovery plan ${planTitle(plan)}.`,
     { link: advisorPlanLink(plan) },
   )
   return toView(plan, user, student)
@@ -621,7 +731,7 @@ export async function saveMidtermGrades({ user, planId, body, now = new Date() }
   await plan.save()
 
   if (isOffTrackTransition(previous, plan.progress)) {
-    const message = `Recovery plan ${plan.reference} is off track: projected GPA ${plan.projectedGpa} is worse than the target ${plan.targetGpa}.`
+    const message = `Recovery plan ${planTitle(plan)} is off track: projected GPA ${plan.projectedGpa} is worse than the target ${plan.targetGpa}.`
     await notify(plan.student, NOTIFICATION_TYPES.RECOVERY_PLAN_OFF_TRACK, message, {
       link: studentPlanLink(plan),
     })

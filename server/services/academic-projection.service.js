@@ -4,6 +4,7 @@ import {
   GPA_SCALE,
   GRADE_SCALE,
   ROLES,
+  SEASONS,
   STUDENT_ROLES,
 } from '../constants/index.js'
 import { AcademicRecord, Course, User } from '../models/index.js'
@@ -413,9 +414,30 @@ const byCode = (a, b) => a.code.localeCompare(b.code)
 
 // What the planner can change: current courses (grade or drop), unresolved failures
 // (retake) and courses that can be added. Same rules as validateChanges.
+// A course is taught in the season of its study-plan semester: odd semesters in
+// winter, even ones in spring. A summer term, or a course with no fixed semester
+// (an elective), isn't limited.
+export function seasonOfSemester(semester) {
+  if (!Number.isInteger(semester)) return null
+  return semester % 2 === 1 ? SEASONS.WINTER : SEASONS.SPRING
+}
+export function taughtInSeason(course, major, season) {
+  if (season !== SEASONS.WINTER && season !== SEASONS.SPRING) return true
+  const semester = course.curriculum?.find((placement) => placement.major === major)?.semester
+  const taught = seasonOfSemester(semester)
+  return taught === null || taught === season
+}
+
 export function buildWhatIfOptions(student, { records, courses }) {
   const statuses = statusesByCourse(records)
   const has = (id, status) => Boolean(statuses.get(id)?.has(status))
+  const codeOf = new Map(courses.map((course) => [idOf(course._id), course.code]))
+  // Required courses the student hasn't passed yet (codes), for a course they could add.
+  const missingPrerequisites = (course) =>
+    (course.prerequisites ?? [])
+      .map(idOf)
+      .filter((id) => !has(id, PASSED))
+      .map((id) => codeOf.get(id) ?? 'a required course')
   const maxSemester = (student.currentSemester ?? 0) + ADDABLE_MAX_SEMESTERS_AHEAD
   const current = []
   const retakes = []
@@ -438,7 +460,7 @@ export function buildWhatIfOptions(student, { records, courses }) {
       option.semester != null &&
       option.semester <= maxSemester
     ) {
-      addable.push(option)
+      addable.push({ ...option, missingPrerequisites: missingPrerequisites(course) })
     }
   }
   return {
@@ -461,7 +483,7 @@ export async function loadProjectionData(student) {
       { _id: { $in: records.map((record) => record.course) } },
     ],
   })
-    .select('code name creditHours curriculum')
+    .select('code name creditHours curriculum prerequisites')
     .lean()
   return { records, courses }
 }
