@@ -20,6 +20,7 @@ import {
 import AppError from '../utils/app-error.js'
 import { draftRevision } from './schedule-builder.service.js'
 import { validateAdvisingSchedule } from './schedule-validation.service.js'
+import { semesterInTerm } from './term-semester.js'
 import { recordScheduleActivity } from './schedule-activity.service.js'
 import { notify } from './notification.service.js'
 
@@ -94,6 +95,7 @@ async function load(user, studentId, termId, session = null) {
   const slotUsage = new Map(usage.map((row) => [idOf(row), row.students.length]))
   const validation = validateAdvisingSchedule({
     student,
+    termSemester: await semesterInTerm(student.currentSemester, term, session),
     term,
     schedule,
     entries,
@@ -108,24 +110,59 @@ async function load(user, studentId, termId, session = null) {
   return { student, term, schedule, validation, slots }
 }
 
+// Which status actions this user can take now, each with the reason when not.
+// accessReason: why this user can't change the schedule at all (or null).
+export function scheduleActions(schedule, validation, accessReason) {
+  // status: the status (or statuses) the action starts from.
+  const action = (status, valid, invalidReason) => ({
+    allowed: Boolean(
+      schedule && !accessReason && [status].flat().includes(schedule.status) && valid,
+    ),
+    reason:
+      accessReason ??
+      (!schedule
+        ? 'Create a draft schedule first'
+        : ![status].flat().includes(schedule.status)
+          ? `This action requires a ${[status]
+              .flat()
+              .map((each) =>
+                each === SCHEDULE_STATUS.DRAFT
+                  ? 'draft'
+                  : each === SCHEDULE_STATUS.PROCESSED
+                    ? 'processed'
+                    : 'ready-for-review',
+              )
+              .join(' or ')} schedule`
+          : !valid
+            ? invalidReason
+            : null),
+  })
+  return {
+    ready: action(
+      SCHEDULE_STATUS.DRAFT,
+      validation?.validForReview,
+      'Resolve the schedule validation issues first',
+    ),
+    process: action(
+      SCHEDULE_STATUS.READY_FOR_STUDENT_REVIEW,
+      validation?.validForProcessing,
+      'Resolve validation issues, pending requests and unsettled approvals first',
+    ),
+    // A schedule waiting for student review can also go back to Draft for changes.
+    reopen: action(
+      [SCHEDULE_STATUS.PROCESSED, SCHEDULE_STATUS.READY_FOR_STUDENT_REVIEW],
+      true,
+      null,
+    ),
+  }
+}
+
 function view(ctx, user) {
   const { student, term, schedule, validation } = ctx
   const accessReason =
     user.role !== ROLES.COORDINATOR && idOf(student.assignedAdvisor) !== idOf(user)
       ? 'Only the assigned Advisor or a Coordinator can change this schedule'
       : null
-  const action = (status, valid, invalidReason) => ({
-    allowed: Boolean(schedule && !accessReason && schedule.status === status && valid),
-    reason:
-      accessReason ??
-      (!schedule
-        ? 'Create a draft schedule first'
-        : schedule.status !== status
-          ? `This action requires a ${status === SCHEDULE_STATUS.DRAFT ? 'draft' : status === SCHEDULE_STATUS.PROCESSED ? 'processed' : 'ready-for-review'} schedule`
-          : !valid
-            ? invalidReason
-            : null),
-  })
   return {
     student: { _id: student._id, fullName: student.fullName, studentId: student.studentId },
     term: { _id: term._id, academicYear: term.academicYear, season: term.season },
@@ -147,19 +184,7 @@ function view(ctx, user) {
       validForProcessing: false,
       credits: null,
     },
-    actions: {
-      ready: action(
-        SCHEDULE_STATUS.DRAFT,
-        validation?.validForReview,
-        'Resolve the schedule validation issues first',
-      ),
-      process: action(
-        SCHEDULE_STATUS.READY_FOR_STUDENT_REVIEW,
-        validation?.validForProcessing,
-        'Resolve validation issues, pending requests and unsettled approvals first',
-      ),
-      reopen: action(SCHEDULE_STATUS.PROCESSED, true, null),
-    },
+    actions: scheduleActions(schedule, validation, accessReason),
   }
 }
 

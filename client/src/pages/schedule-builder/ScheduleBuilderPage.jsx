@@ -1,20 +1,34 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useBlocker, useParams, useSearchParams } from 'react-router'
+import { Link, useBlocker, useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import DataTable from '@/components/DataTable'
 import EmptyState from '@/components/EmptyState'
 import PageHeader from '@/components/PageHeader'
+import ScheduleSteps, { StepFooter } from '@/components/ScheduleSteps'
+import { stepPath } from '@/lib/schedule-steps'
 import StatCard, { StatGroup } from '@/components/StatCard'
 import StatusBadge from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { ROLES, SEASON_LABELS } from '@/constants'
+import { ROLES, SCHEDULE_STATUS, SEASON_LABELS } from '@/constants'
 import { useAuth } from '@/context/auth-context'
 import api, { getErrorMessage } from '@/lib/api'
 import { displayedCredits, optionalIds, sameSelection } from './builder-helpers'
+import RecoveryPlanWindow from './RecoveryPlanWindow'
+import ReopenScheduleBanner from './ReopenScheduleBanner'
 import ScheduleProcessingPanel from '@/pages/schedule-processing/ScheduleProcessingPanel'
+import MandatoryCourses from '@/pages/student-workspace/MandatoryCourses'
+import SchedulingPreferences from '@/pages/student-workspace/SchedulingPreferences'
 
 const courseColumns = [
   {
@@ -31,10 +45,14 @@ export default function ScheduleBuilderPage() {
   const [search] = useSearchParams()
   const { user } = useAuth()
   const term = search.get('term') ?? ''
-  return <Builder key={`${id}:${term}:${user._id}`} studentId={id} term={term} user={user} />
+  // ?step= picks the card (1 mandatory, 2 other, 4 review); changing it keeps the state.
+  const step = search.get('step') ?? 'mandatory'
+  return (
+    <Builder key={`${id}:${term}:${user._id}`} studentId={id} term={term} user={user} step={step} />
+  )
 }
 
-function Builder({ studentId, term, user }) {
+function Builder({ studentId, term, user, step }) {
   const [data, setData] = useState(null)
   const [entries, setEntries] = useState([])
   const [error, setError] = useState('')
@@ -42,8 +60,21 @@ function Builder({ studentId, term, user }) {
   const [saving, setSaving] = useState(false)
   const [remove, setRemove] = useState(null)
   const [discard, setDiscard] = useState(false)
-  const [reloadDialog, setReloadDialog] = useState(false)
   const [saveError, setSaveError] = useState('')
+  // Cards: 1 mandatory courses (skipped when there are none), 2 other courses, then
+  // 3 Groups & times on the slot-assignment page, and 4 student review here.
+  const [hasMandatory, setHasMandatory] = useState(true)
+  const [continueTo, setContinueTo] = useState(false)
+  const navigate = useNavigate()
+  const termId = data?.term._id ?? (term || undefined)
+  const goTo = (key) => navigate(stepPath(studentId, key, termId))
+  const card = !data?.schedule
+    ? 'create'
+    : step === 'review'
+      ? 'review'
+      : step === 'other' || !hasMandatory
+        ? 'other'
+        : 'mandatory'
   const dirty = Boolean(
     data && !sameSelection(optionalIds(entries), optionalIds(data.schedule?.entries ?? [])),
   )
@@ -140,7 +171,7 @@ function Builder({ studentId, term, user }) {
   }
 
   async function save() {
-    if (!editable) return
+    if (!editable) return false
     setSaving(true)
     setSaveError('')
     try {
@@ -152,13 +183,27 @@ function Builder({ studentId, term, user }) {
       setData(saved)
       setEntries(saved.schedule.entries)
       toast.success('Draft schedule saved')
+      return true
     } catch (failure) {
       const message = getErrorMessage(failure, 'Could not save draft')
       setSaveError(message)
       toast.error(message)
+      return false
     } finally {
       setSaving(false)
     }
+  }
+
+  const groupsPath = stepPath(studentId, 'groups', termId)
+  // Leave for Groups & times once the save has rendered (so the unsaved-changes
+  // blocker sees the saved state).
+  useEffect(() => {
+    if (continueTo && !dirty && !saving) navigate(groupsPath)
+  }, [continueTo, dirty, saving, navigate, groupsPath])
+
+  async function continueToGroups() {
+    if (!dirty) return navigate(groupsPath)
+    if (await save()) setContinueTo(true)
   }
 
   const selectedColumns = [
@@ -211,13 +256,6 @@ function Builder({ studentId, term, user }) {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Schedule builder"
-        actions={
-          data?.schedule && (
-            <Button variant="outline" asChild>
-              <Link to={`/students/${studentId}/slot-assignment`}>Assign slots</Link>
-            </Button>
-          )
-        }
         breadcrumbs={[
           {
             label: user.role === ROLES.ADVISOR ? 'Advising students' : 'Students',
@@ -238,6 +276,20 @@ function Builder({ studentId, term, user }) {
           )
         }
       />
+      <ScheduleSteps
+        studentId={studentId}
+        current={card === 'create' ? 'mandatory' : card}
+        termId={termId}
+      />
+      {data && <TermPicker studentId={studentId} term={data.term} />}
+      {/* Stays mounted while the builder reloads, so an open window stays open. */}
+      {termId && (
+        <RecoveryPlanWindow
+          studentId={studentId}
+          termId={termId}
+          courseIds={entries.map((entry) => entry.course._id)}
+        />
+      )}
       {error ? (
         <EmptyState
           title="Could not load schedule builder"
@@ -260,12 +312,25 @@ function Builder({ studentId, term, user }) {
         </>
       ) : (
         <>
-          {!data.editable && (
-            <p role="status" className="rounded-lg bg-warning p-4 text-sm text-warning-foreground">
-              {data.blockedReason}
-            </p>
+          {data.schedule && data.schedule.status !== SCHEDULE_STATUS.DRAFT ? (
+            <ReopenScheduleBanner
+              studentId={studentId}
+              termId={termId}
+              status={data.schedule.status}
+              onReopened={reload}
+            />
+          ) : (
+            data.schedule &&
+            !data.editable && (
+              <p
+                role="status"
+                className="rounded-lg bg-warning p-4 text-sm text-warning-foreground"
+              >
+                {data.blockedReason}
+              </p>
+            )
           )}
-          {data.additionBlockedReason && (
+          {data.schedule && (step === 'other' || !hasMandatory) && data.additionBlockedReason && (
             <p role="status" className="rounded-lg bg-warning p-4 text-sm text-warning-foreground">
               {data.additionBlockedReason}
             </p>
@@ -276,42 +341,65 @@ function Builder({ studentId, term, user }) {
             </p>
           )}
           {!data.schedule ? (
-            <EmptyState
-              title="No draft schedule"
-              description="Create the student’s draft through the draft-schedule flow before editing courses."
+            <section
+              aria-label="Create draft"
+              className="flex flex-col gap-4 rounded-xl border bg-card p-5"
+            >
+              <CreateDraft studentId={studentId} termId={data.term._id} onCreated={reload} />
+              {/* Req 62: preferences can be seen while the draft is created. */}
+              <PreferencesToggle studentId={studentId} termId={data.term._id} />
+            </section>
+          ) : card === 'review' ? (
+            <div className="flex flex-col gap-4">
+              <ScheduleProcessingPanel
+                key={data.revision}
+                studentId={studentId}
+                termId={data.term._id}
+                hasUnsavedChanges={dirty || saving}
+                onChanged={reload}
+              />
+              <StepFooter back={{ label: 'Back: Groups & times', to: groupsPath }}>
+                <p className="max-w-sm text-sm text-muted-foreground">
+                  When there are no issues left, press Ready for student review to send the schedule
+                  to the student.
+                </p>
+              </StepFooter>
+            </div>
+          ) : card === 'mandatory' ? (
+            // Req 63 (Mohy): mandatory courses first. A save changes the draft on the
+            // server, so the builder reloads after it.
+            <MandatoryCourses
+              key={`${data.schedule._id}:${data.revision ?? ''}`}
+              studentId={studentId}
+              termId={data.term._id}
+              onSaved={reload}
+              onNext={() => goTo('other')}
+              onEmpty={() => setHasMandatory(false)}
             />
           ) : (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-                  <StatusBadge status={data.schedule.status} />
-                  <span aria-live="polite">
-                    {dirty
-                      ? 'Unsaved changes'
-                      : data.schedule.updatedAt
-                        ? `Saved ${new Date(data.schedule.updatedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}`
-                        : 'No saved changes'}
-                  </span>
+            <section
+              aria-label="Other courses"
+              className="flex flex-col gap-5 rounded-xl border bg-card p-5"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex flex-col gap-1">
+                  <h2 className="font-display text-lg">Other courses</h2>
+                  <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                    <StatusBadge status={data.schedule.status} />
+                    <span aria-live="polite">
+                      {dirty
+                        ? 'Unsaved changes'
+                        : data.schedule.updatedAt
+                          ? `Saved ${new Date(data.schedule.updatedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}`
+                          : 'No saved changes'}
+                    </span>
+                  </p>
                 </div>
-                <div className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    disabled={!dirty || saving}
-                    onClick={() => setDiscard(true)}
-                  >
-                    Discard changes
+                {dirty && (
+                  <Button variant="outline" disabled={saving} onClick={() => setDiscard(true)}>
+                    Undo changes
                   </Button>
-                  <Button
-                    variant="outline"
-                    disabled={saving}
-                    onClick={() => (dirty ? setReloadDialog(true) : reload())}
-                  >
-                    Reload draft
-                  </Button>
-                  <Button disabled={!editable} onClick={save}>
-                    {saving ? 'Saving…' : 'Save draft'}
-                  </Button>
-                </div>
+                )}
               </div>
               <StatGroup>
                 {Object.entries({
@@ -331,28 +419,13 @@ function Builder({ studentId, term, user }) {
               {data.allowanceNote && (
                 <p className="text-sm text-muted-foreground">{data.allowanceNote}</p>
               )}
-              <p className="text-sm text-muted-foreground">
-                Only paid or confirmed deferred extra hours are active. Course additions are checked
-                again when you save. Slots may be assigned later.
-              </p>
-              <Tabs defaultValue="selected">
+              <Tabs defaultValue="available">
                 <TabsList>
-                  <TabsTrigger value="selected">Selected courses ({entries.length})</TabsTrigger>
                   <TabsTrigger value="available">
                     Available courses ({available.length})
                   </TabsTrigger>
+                  <TabsTrigger value="selected">Selected courses ({entries.length})</TabsTrigger>
                 </TabsList>
-                <TabsContent value="selected" className="pt-4">
-                  <DataTable
-                    columns={selectedColumns}
-                    data={entries}
-                    searchPlaceholder="Search selected courses"
-                    emptyState={{
-                      title: 'No courses selected',
-                      description: 'An incomplete draft may be saved without assigned slots.',
-                    }}
-                  />
-                </TabsContent>
                 <TabsContent value="available" className="pt-4">
                   <DataTable
                     columns={availableColumns}
@@ -365,19 +438,36 @@ function Builder({ studentId, term, user }) {
                     }}
                   />
                 </TabsContent>
+                <TabsContent value="selected" className="pt-4">
+                  <DataTable
+                    columns={selectedColumns}
+                    data={entries}
+                    searchPlaceholder="Search selected courses"
+                    emptyState={{
+                      title: 'No courses selected',
+                      description: 'An incomplete draft may be saved without assigned slots.',
+                    }}
+                  />
+                </TabsContent>
               </Tabs>
-            </>
+              <StepFooter
+                back={
+                  hasMandatory && {
+                    label: 'Back: Mandatory courses',
+                    onClick: () => goTo('mandatory'),
+                    disabled: dirty || saving,
+                    note: dirty ? 'Save or undo your changes first' : undefined,
+                  }
+                }
+                next={{
+                  label: saving ? 'Saving…' : dirty ? 'Save and continue' : 'Next: Groups & times',
+                  onClick: continueToGroups,
+                  disabled: saving,
+                }}
+              />
+            </section>
           )}
         </>
-      )}
-      {data?.schedule && (
-        <ScheduleProcessingPanel
-          key={data.revision}
-          studentId={studentId}
-          termId={data.term._id}
-          hasUnsavedChanges={dirty || saving}
-          onChanged={reload}
-        />
       )}
       <ConfirmDialog
         open={Boolean(remove)}
@@ -404,18 +494,6 @@ function Builder({ studentId, term, user }) {
         }}
       />
       <ConfirmDialog
-        open={reloadDialog}
-        onOpenChange={setReloadDialog}
-        title="Reload and discard changes?"
-        description="Your unsaved selections will be replaced by the latest draft from the server."
-        confirmLabel="Reload draft"
-        destructive
-        onConfirm={async () => {
-          reload()
-          toast('Draft reloaded')
-        }}
-      />
-      <ConfirmDialog
         open={blocker.state === 'blocked'}
         onOpenChange={(open) => {
           if (!open && !leaving.current && blocker.state === 'blocked') blocker.reset()
@@ -429,6 +507,132 @@ function Builder({ studentId, term, user }) {
           blocker.proceed()
         }}
       />
+    </div>
+  )
+}
+
+// No draft yet: create it here (the same action as the Student Workspace's Schedule
+// tab, req 62), so building a schedule starts and continues on this page. The server
+// says whether it's allowed, and why not.
+function CreateDraft({ studentId, termId, onCreated }) {
+  const [check, setCheck] = useState(null)
+  const [creating, setCreating] = useState(false)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    api
+      .get(`/students/${studentId}/draft-schedule`, {
+        params: { term: termId },
+        signal: controller.signal,
+      })
+      .then(({ data }) => !controller.signal.aborted && setCheck(data.canCreate))
+      .catch(
+        (err) =>
+          !controller.signal.aborted &&
+          setCheck({ allowed: false, reason: getErrorMessage(err, 'Could not check the draft') }),
+      )
+    return () => controller.abort()
+  }, [studentId, termId])
+
+  async function create() {
+    setCreating(true)
+    try {
+      const { message } = await api.post(`/students/${studentId}/draft-schedule`, {
+        term: termId,
+      })
+      toast.success(message || 'Draft schedule created')
+      onCreated()
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Could not create the draft schedule'))
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  return (
+    <EmptyState
+      title="No draft schedule yet"
+      description={
+        check && !check.allowed && check.reason
+          ? check.reason
+          : 'Create the student’s draft for this term, then choose their courses here.'
+      }
+      action={
+        <Button onClick={create} disabled={!check?.allowed || creating}>
+          {creating ? 'Creating draft…' : 'Create draft'}
+        </Button>
+      }
+    />
+  )
+}
+
+// Which semester this schedule is for. Lists the semesters that haven't ended (plus the
+// one shown); choosing one reloads the builder for it. Leaving with unsaved changes asks
+// first (the page's blocker).
+function TermPicker({ studentId, term }) {
+  const navigate = useNavigate()
+  const [terms, setTerms] = useState(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    api
+      .get('/schedule-builder/students', { signal: controller.signal })
+      .then(({ data }) => {
+        if (controller.signal.aborted) return
+        const now = Date.now()
+        setTerms(
+          data.terms
+            .filter((item) => new Date(item.termEnd).getTime() >= now)
+            .sort((a, b) => new Date(a.termStart) - new Date(b.termStart))
+            .map((item) => ({ ...item, started: new Date(item.termStart).getTime() <= now })),
+        )
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [])
+
+  const choices = [...(terms ?? [])]
+  if (!choices.some((item) => String(item._id) === String(term._id))) choices.unshift(term)
+  const label = (item) =>
+    `${SEASON_LABELS[item.season]} ${item.academicYear}${item.started ? ' (started)' : ''}`
+
+  return (
+    <div className="flex max-w-sm flex-col gap-2">
+      <Label htmlFor="builder-semester">Semester</Label>
+      <Select
+        value={String(term._id)}
+        onValueChange={(value) => navigate(`/students/${studentId}/schedule-builder?term=${value}`)}
+      >
+        <SelectTrigger id="builder-semester">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {choices.map((item) => (
+            <SelectItem key={item._id} value={String(item._id)}>
+              {label(item)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
+
+// Hidden until asked for: preferences matter most on Groups & times, but req 62 says
+// they can be seen while the draft is created.
+function PreferencesToggle({ studentId, termId }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="flex flex-col gap-3">
+      <Button
+        variant="outline"
+        className="self-start"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        {open ? 'Hide student preferences' : 'Show student preferences'}
+      </Button>
+      {open && <SchedulingPreferences studentId={studentId} termId={termId} />}
     </div>
   )
 }

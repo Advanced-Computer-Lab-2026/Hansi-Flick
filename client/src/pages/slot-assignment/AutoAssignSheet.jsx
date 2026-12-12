@@ -45,11 +45,29 @@ function OptionCard({ option, index, applying, onApply }) {
             label={option.score == null ? 'No preferences to score' : `${option.score}% match`}
             tone={scoreTone(option.score)}
           />
+          {option.unplaced.length > 0 && (
+            <StatusBadge
+              tone="warning"
+              label={`${option.unplaced.length} ${option.unplaced.length === 1 ? 'course' : 'courses'} left out`}
+            />
+          )}
         </div>
         <Button onClick={onApply} disabled={applying !== null}>
           {applying === index ? 'Applying…' : 'Apply this option'}
         </Button>
       </header>
+
+      {/* Left-out courses first, so they're seen before applying. */}
+      {option.unplaced.length > 0 && (
+        <div className="rounded-lg bg-warning p-3 text-sm text-warning-foreground">
+          {option.unplaced.map((item) => (
+            <p key={item.code}>
+              <span className="font-mono">{item.code}</span> isn&apos;t included: {item.reason}.
+              Assign it by hand.
+            </p>
+          ))}
+        </div>
+      )}
 
       <dl className="grid gap-3 text-sm sm:grid-cols-2">
         <div className="flex flex-col gap-0.5">
@@ -114,17 +132,6 @@ function OptionCard({ option, index, applying, onApply }) {
           )}
         </tbody>
       </table>
-
-      {option.unplaced.length > 0 && (
-        <div className="rounded-lg bg-warning p-3 text-sm text-warning-foreground">
-          {option.unplaced.map((item) => (
-            <p key={item.code}>
-              <span className="font-mono">{item.code}</span> isn&apos;t included: {item.reason}.
-              Assign it by hand.
-            </p>
-          ))}
-        </div>
-      )}
     </article>
   )
 }
@@ -138,6 +145,7 @@ export default function AutoAssignSheet({
   studentId,
   studentName,
   onApplied,
+  termId,
 }) {
   const [result, setResult] = useState({ key: null, data: null, error: '' })
   const [applying, setApplying] = useState(null)
@@ -148,7 +156,9 @@ export default function AutoAssignSheet({
     if (!open) return
     let active = true
     api
-      .get(`/slot-assignments/${studentId}/auto-options`)
+      .get(`/slot-assignments/${studentId}/auto-options`, {
+        params: termId ? { term: termId } : undefined,
+      })
       .then(({ data }) => active && setResult({ key, data, error: '' }))
       .catch(
         (error) =>
@@ -162,7 +172,7 @@ export default function AutoAssignSheet({
     return () => {
       active = false
     }
-  }, [open, studentId, key])
+  }, [open, studentId, key, termId])
 
   const current = result.key === key ? result : null
   const state = { loading: open && !current, data: current?.data, error: current?.error }
@@ -170,13 +180,22 @@ export default function AutoAssignSheet({
   async function apply(option, index) {
     setApplying(index)
     try {
-      const { data, message } = await api.post(`/slot-assignments/${studentId}/auto-assign`, {
-        picks: option.picks.map((pick) => ({
-          courseId: pick.courseId,
-          slotIds: pick.slots.map((slot) => slot._id),
-        })),
-      })
-      toast.success(message)
+      const { data, message } = await api.post(
+        `/slot-assignments/${studentId}/auto-assign`,
+        {
+          picks: option.picks.map((pick) => ({
+            courseId: pick.courseId,
+            slotIds: pick.slots.map((slot) => slot._id),
+          })),
+        },
+        { params: termId ? { term: termId } : undefined },
+      )
+      const leftOut = option.unplaced.map((item) => item.code)
+      if (leftOut.length)
+        toast.warning(
+          `${message}. ${leftOut.join(', ')} still ${leftOut.length === 1 ? 'needs' : 'need'} slots: assign ${leftOut.length === 1 ? 'it' : 'them'} by hand.`,
+        )
+      else toast.success(message)
       onApplied(data)
       onOpenChange(false)
     } catch (error) {

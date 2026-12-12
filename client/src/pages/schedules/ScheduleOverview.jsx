@@ -7,8 +7,10 @@ import { daysOff, toCalendarSlots } from './schedule-helpers'
 // One schedule: key numbers, the weekly calendar with days off (req 31) and the
 // registered courses with their credit hours (req 32).
 // Used by My schedule and by staff through StudentScheduleView.
-export default function ScheduleOverview({ schedule, caption }) {
+// compact (Layal): only the week, for pages that already list the courses.
+export default function ScheduleOverview({ schedule, caption, compact = false }) {
   const off = daysOff(schedule)
+  if (compact) return <WeekCalendar slots={toCalendarSlots(schedule)} caption={caption} />
 
   return (
     <div className="flex flex-col gap-6">

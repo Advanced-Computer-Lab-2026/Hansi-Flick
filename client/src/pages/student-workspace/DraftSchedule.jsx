@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { toast } from 'sonner'
 import EmptyState from '@/components/EmptyState'
 import StatusBadge from '@/components/StatusBadge'
@@ -158,6 +159,13 @@ function Draft({ studentId, onCreated }) {
               <p id={reasonId} className="max-w-xs text-right text-sm text-muted-foreground">
                 {blockedReason}
               </p>
+            )}
+            {schedule && (
+              <Button variant="outline" asChild>
+                <Link to={`/students/${studentId}/schedule-builder?term=${term._id}`}>
+                  Continue in schedule builder
+                </Link>
+              </Button>
             )}
           </div>
         </div>
