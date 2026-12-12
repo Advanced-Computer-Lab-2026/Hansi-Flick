@@ -59,9 +59,11 @@ export default async function seedAutoScheduler(base) {
     student: student._id,
     term: term._id,
     status: SCHEDULE_STATUS.DRAFT,
+    // New courses, not failed or unattended ones, so they count as "other courses"
+    // against the allowance (step 2 of the schedule builder), not as mandatory.
     entries: COURSES.map((code) => {
       const { offering } = base.offerings.winter[code]
-      return { course: offering.course, offering: offering._id, slots: [], isMandatory: true }
+      return { course: offering.course, offering: offering._id, slots: [], isMandatory: false }
     }),
   })
 
