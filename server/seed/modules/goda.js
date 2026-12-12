@@ -9,6 +9,7 @@ import { ScheduleTemplate, Slot, User } from '../../models/index.js'
 import seedEvalDemo from './eval-demo.js'
 import seedAppointments from './goda-appointments.js'
 import seedAutoScheduler from './goda-auto-scheduler.js'
+import seedDemo from './goda-demo.js'
 import seedRecoveryFixtures from './mohy-recovery.js'
 import seedWhatIfFixtures from './mohy-what-if.js'
 
@@ -25,6 +26,8 @@ import seedWhatIfFixtures from './mohy-what-if.js'
 // - the Sprint 2 evaluation demo cases (eval-demo.js), in both seed modes;
 // - Sprint 3 advising appointments (goda-appointments.js), in both seed modes;
 // - the Sprint 3 auto-scheduler demo student (goda-auto-scheduler.js), in both seed modes;
+// - extra Sprint 3 demo students, meetings and make-ups, plus a printed demo logins list
+//   (goda-demo.js), in both seed modes;
 // - in the evaluation seed only, Mohy's MS3 What-if and Recovery demo students (the full
 //   seed already runs them from mohy.js), so the presentation has every plan state.
 export default async function seed(base) {
@@ -85,6 +88,7 @@ export default async function seed(base) {
   await seedEvalDemo(base)
   await seedAppointments(base)
   await seedAutoScheduler(base)
+  await seedDemo(base)
   if (process.argv.includes('--eval')) {
     await seedRecoveryFixtures()
     await seedWhatIfFixtures()

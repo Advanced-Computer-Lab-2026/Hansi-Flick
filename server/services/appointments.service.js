@@ -1,5 +1,6 @@
 import mongoose from 'mongoose'
 import {
+  ACCOUNT_STATUS,
   APPOINTMENT_LENGTHS,
   APPOINTMENT_REMINDERS,
   APPOINTMENT_STATUS,
@@ -194,10 +195,17 @@ async function advisorOf(user) {
     throw new AppError(409, "You don't have an assigned advisor yet")
   }
   const advisor = await User.findById(student.assignedAdvisor)
-    .select('fullName email inAdvisingSystem')
+    .select('fullName email inAdvisingSystem accountStatus')
     .lean()
   if (!advisor || advisor.inAdvisingSystem === false) {
     throw new AppError(409, 'Your advisor is no longer in the advising system')
+  }
+  // A deactivated advisor can't log in (req 10), so they couldn't see the booking.
+  if (advisor.accountStatus === ACCOUNT_STATUS.INACTIVE) {
+    throw new AppError(
+      409,
+      "Your advisor's account is deactivated, so meetings can't be booked right now",
+    )
   }
   return advisor
 }

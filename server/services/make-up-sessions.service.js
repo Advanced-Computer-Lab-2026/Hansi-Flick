@@ -3,6 +3,7 @@ import {
   DAY_LABELS,
   MAKE_UP_SESSION_STATUS,
   NOTIFICATION_TYPES,
+  PUBLICATION_STATUS,
   REFERENCE_PREFIXES,
   ROLES,
   SLOT_TYPE_LABELS,
@@ -142,7 +143,7 @@ async function loadGroup(slotId) {
     .select('offering term slotType groupNumber lectureGroup meetings assignedCount')
     .populate({
       path: 'offering',
-      select: 'course',
+      select: 'course publicationStatus',
       populate: { path: 'course', select: 'code name' },
     })
     .populate('term')
@@ -157,6 +158,9 @@ async function loadCurrentGroup(slotId) {
   const [slot, term] = await Promise.all([loadGroup(slotId), currentTerm()])
   if (String(slot.term?._id ?? slot.term) !== String(term._id)) {
     throw new AppError(409, 'Make-up sessions can only be planned for groups of the current term')
+  }
+  if (slot.offering?.publicationStatus !== PUBLICATION_STATUS.PUBLISHED) {
+    throw new AppError(409, 'Make-up sessions can only be planned for published courses')
   }
   return slot
 }
@@ -199,7 +203,11 @@ async function notifyGroup(studentIds, type, message) {
 export async function listGroups() {
   const term = await currentTerm()
   const [offerings, slots] = await Promise.all([
-    CourseOffering.find({ term: term._id }).select('course').populate('course', 'code name').lean(),
+    // Only published offerings have students (req 27), so only they need make-ups.
+    CourseOffering.find({ term: term._id, publicationStatus: PUBLICATION_STATUS.PUBLISHED })
+      .select('course')
+      .populate('course', 'code name')
+      .lean(),
     Slot.find({ term: term._id })
       .select('offering slotType groupNumber lectureGroup meetings assignedCount')
       .lean(),

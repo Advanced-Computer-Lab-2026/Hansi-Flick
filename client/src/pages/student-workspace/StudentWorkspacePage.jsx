@@ -148,10 +148,10 @@ function StudentWorkspace({ id, role }) {
         <>
           <StudentDetailsCard studentId={id} />
           <Tabs key={initialTab} defaultValue={initialTab} className="min-w-0">
-            {/* MS3 Recovery (Mohy): one row that scrolls sideways, at any width */}
+            {/* Tabs wrap onto a second line when they don't fit, so none are hidden */}
             <TabsList
               aria-label="Student workspace"
-              className="h-auto w-full max-w-full flex-nowrap justify-start overflow-x-auto pb-2 group-data-horizontal/tabs:h-auto"
+              className="h-auto w-full max-w-full flex-wrap justify-start gap-y-3 pb-2 group-data-horizontal/tabs:h-auto [&>*]:h-8"
             >
               <TabsTrigger value="schedule">Schedule</TabsTrigger>
               {/* Req 59 (Mohy): start */}
