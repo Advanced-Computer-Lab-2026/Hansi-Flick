@@ -1,6 +1,7 @@
 import env from './config/env.js'
 import { connectDB } from './config/db.js'
 import app from './app.js'
+import { startAppointmentReminderScheduler } from './services/appointments.service.js'
 import { startNotificationReminderScheduler } from './services/notification-reminders.service.js'
 
 try {
@@ -12,6 +13,7 @@ try {
 }
 
 startNotificationReminderScheduler()
+startAppointmentReminderScheduler()
 
 app.listen(env.port, (error) => {
   if (error) {

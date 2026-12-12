@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Outlet } from 'react-router'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
+import ReturnToMeeting from '@/pages/appointments/ReturnToMeeting'
 import { BreadcrumbsContext } from './breadcrumbs-context'
 import CommandPalette from './CommandPalette'
 import Sidebar from './Sidebar'
@@ -37,6 +38,7 @@ export default function AppShell() {
         </div>
       </div>
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+      <ReturnToMeeting />
     </BreadcrumbsContext.Provider>
   )
 }
