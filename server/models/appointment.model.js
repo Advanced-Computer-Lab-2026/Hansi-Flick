@@ -1,5 +1,11 @@
 import mongoose from 'mongoose'
-import { APPOINTMENT_STATUS, APPOINTMENT_TOPICS, DAYS, TIME_PATTERN } from '../constants/index.js'
+import {
+  APPOINTMENT_REMINDERS,
+  APPOINTMENT_STATUS,
+  APPOINTMENT_TOPICS,
+  DAYS,
+  TIME_PATTERN,
+} from '../constants/index.js'
 import requestPlugin from './schemas/request.plugin.js'
 import { schemaOptions } from './schemas/schema-options.js'
 
@@ -36,10 +42,15 @@ const appointmentSchema = new mongoose.Schema(
       default: APPOINTMENT_STATUS.BOOKED,
     },
     cancelReason: { type: String, trim: true, maxlength: 500 },
-    // Written by the Advisor when the meeting is marked done.
+    // The Advisor's private notes, written any time; never shown to the student.
     notes: { type: String, trim: true, maxlength: 4000 },
     actionItems: { type: [actionItemSchema], default: [] },
     completedAt: Date,
+    // Which reminders were already sent, so each goes out once.
+    remindersSent: {
+      type: [{ type: String, enum: Object.values(APPOINTMENT_REMINDERS) }],
+      default: [],
+    },
   },
   schemaOptions(),
 )

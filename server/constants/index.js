@@ -316,6 +316,7 @@ export const NOTIFICATION_TYPES = Object.freeze({
   APPOINTMENT_BOOKED: 'appointmentBooked',
   APPOINTMENT_CANCELLED: 'appointmentCancelled',
   APPOINTMENT_COMPLETED: 'appointmentCompleted',
+  APPOINTMENT_REMINDER: 'appointmentReminder',
   RECOVERY_PLAN_CREATED: 'recoveryPlanCreated',
   RECOVERY_PLAN_ACCEPTED: 'recoveryPlanAccepted',
   RECOVERY_PLAN_OFF_TRACK: 'recoveryPlanOffTrack',
@@ -460,6 +461,9 @@ export const APPOINTMENT_TOPICS = Object.freeze({
 })
 
 // Lengths an Advisor can split their weekly meeting times into, in minutes.
+// Reminders sent before a booked appointment, to the student and the Advisor.
+export const APPOINTMENT_REMINDERS = Object.freeze({ DAY: 'day', HOUR: 'hour' })
+
 export const APPOINTMENT_LENGTHS = Object.freeze([15, 20, 30, 45, 60])
 
 // Probation recovery plan (feature 5). `status` is the plan's lifecycle; `progress`

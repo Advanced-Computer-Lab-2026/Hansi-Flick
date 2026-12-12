@@ -420,7 +420,8 @@ export async function cancelAppointment(user, id, body = {}, { now = new Date() 
   return reloadAppointment(appointment._id)
 }
 
-export async function completeAppointment(user, id, body = {}, { now = new Date() } = {}) {
+// Notes and action items, checked the same way for adding and editing.
+function parseNotes(body = {}) {
   const notes = typeof body.notes === 'string' ? body.notes.trim() : ''
   if (!notes) throw new AppError(400, 'Write what you discussed')
   if (notes.length > 4000) throw new AppError(400, 'Keep the notes under 4000 characters')
@@ -433,7 +434,14 @@ export async function completeAppointment(user, id, body = {}, { now = new Date(
   if (items.some((text) => text.length > 300)) {
     throw new AppError(400, 'Keep each action item under 300 characters')
   }
+  return { notes, items }
+}
 
+const itemCount = (items) =>
+  items.length ? ` and ${items.length} action item${items.length === 1 ? '' : 's'}` : ''
+
+export async function completeAppointment(user, id, body = {}, { now = new Date() } = {}) {
+  const { notes, items } = parseNotes(body)
   const appointment = await loadOwnAppointment(user, id)
   if (appointment.status !== BOOKED) {
     throw new AppError(409, 'Only booked appointments can be marked as done')
@@ -449,7 +457,33 @@ export async function completeAppointment(user, id, body = {}, { now = new Date(
   await notify(
     appointment.student,
     NOTIFICATION_TYPES.APPOINTMENT_COMPLETED,
-    `${user.fullName} added notes${items.length ? ` and ${items.length} action item${items.length === 1 ? '' : 's'}` : ''} for your appointment on ${describe(appointment)}`,
+    `${user.fullName} added notes${itemCount(items)} for your appointment on ${describe(appointment)}`,
+    { link: '/appointments' },
+  )
+  return reloadAppointment(appointment._id)
+}
+
+// The Advisor corrects the notes of a completed meeting. An action item whose text
+// is unchanged keeps the student's tick; new or reworded items start not done.
+export async function editNotes(user, id, body = {}) {
+  const { notes, items } = parseNotes(body)
+  const appointment = await loadOwnAppointment(user, id)
+  if (appointment.status !== COMPLETED) {
+    throw new AppError(409, 'Only completed meetings have notes to edit')
+  }
+  const previous = new Map(appointment.actionItems.map((item) => [item.text, item]))
+  appointment.notes = notes
+  appointment.actionItems = items.map((text) => {
+    const kept = previous.get(text)
+    previous.delete(text)
+    return kept ? { text, done: kept.done, doneAt: kept.doneAt } : { text }
+  })
+  await appointment.save()
+
+  await notify(
+    appointment.student,
+    NOTIFICATION_TYPES.APPOINTMENT_COMPLETED,
+    `${user.fullName} updated the notes${itemCount(items)} for your appointment on ${describe(appointment)}`,
     { link: '/appointments' },
   )
   return reloadAppointment(appointment._id)

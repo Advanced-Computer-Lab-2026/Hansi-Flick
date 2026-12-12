@@ -44,6 +44,13 @@ export async function complete(req, res) {
   })
 }
 
+export async function editNotes(req, res) {
+  respond.success(res, {
+    data: await appointments.editNotes(req.user, req.params.id, req.body),
+    message: 'Meeting notes updated',
+  })
+}
+
 export async function setActionItem(req, res) {
   respond.success(res, {
     data: await appointments.setActionItemDone(
