@@ -91,7 +91,8 @@ function TimePicker({ times, value, onChange, showAll, id, ...aria }) {
   )
 }
 
-export default function BookAppointmentSheet({ open, onOpenChange, data, onBooked }) {
+// `topic` preselects a topic, e.g. Probation when coming from the recovery plan.
+export default function BookAppointmentSheet({ open, onOpenChange, data, onBooked, topic = '' }) {
   const [showAll, setShowAll] = useState(false)
   const times = data?.times ?? []
   const freeCount = times.filter((t) => t.available).length
@@ -106,7 +107,7 @@ export default function BookAppointmentSheet({ open, onOpenChange, data, onBooke
         `With ${data.advisor.fullName} in ${data.availability.office}, ${data.availability.appointmentLength} minutes. ${freeCount} free time${freeCount === 1 ? '' : 's'} in the next two weeks.`
       }
       schema={schema}
-      defaultValues={{ topic: '', time: '', studentNote: '' }}
+      defaultValues={{ topic, time: '', studentNote: '' }}
       submitLabel="Book appointment"
       successMessage="Appointment booked"
       onSubmit={async (values) => {
