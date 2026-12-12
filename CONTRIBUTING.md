@@ -85,6 +85,21 @@ Every Sprint 2 model is already on `dev`, so nobody waits for anyone. Each model
 - **Notifications:** whoever owns an event sends it with `notify(user, NOTIFICATION_TYPES.X, message, { link })` from `server/services/notification.service.js` (Nour's), at the moment it happens. Use the existing `NOTIFICATION_TYPES`.
 - **Statuses and fixed values** are in the constants (`SWAP_REQUEST_STATUS`, `SLOT_CHANGE_STATUS`, `REQUEST_DECISION`, `EXTRA_HOURS_DECISION`, `SETTLEMENT_STATUS`, `PAYMENT_STATUS`, `EXTRA_HOUR_PRICES`, ...) with their `_LABELS`.
 
+### Sprint 3 extra features (deadline Thu Dec 10, 11:59 pm)
+
+| Owner | Features | Branches | Commit prefix |
+|---|---|---|---|
+| Goda | Shared models and free-time service; 3 Advising appointments; 4 Auto-scheduler | `feature/goda-ms3-*` | `[MS3 Shared]`, `[MS3 Appointments]`, `[MS3 Auto-scheduler]` |
+| Layal | 2 Make-up session planner (with free rooms) | `feature/layal-make-up` | `[MS3 Make-up]` |
+| Mohy | Academic projection service; 1 What-if planner; 5 Probation recovery plan | `feature/mohy-what-if`, `feature/mohy-recovery` | `[MS3 What-if]`, `[MS3 Recovery]` |
+
+The extra features have no requirement numbers, so their commits use the prefixes above instead of `[Req N]`. Everything else in this file still applies.
+
+- **Models** (on `dev` before anyone starts): `MakeUpSession` (Layal), `AdvisorAvailability` and `Appointment` (Goda), `RecoveryPlan` (Mohy). All three request-like models use the request plugin, so change their status with `changeStatus()` and give a `cancelReason` when cancelling. References: `MU-`, `AP-`, `RP-`.
+- **Free time** (`server/services/free-time.service.js`, Goda): the one place that knows when students are busy (classes, including odd/even weeks, scheduled make-up sessions and booked appointments). Use `findGroupFreeTimes`, `findFreeRooms`, `getStudentClashes` and `getBusyTimes` instead of writing your own clash checks. Dates are Cairo calendar days, `"YYYY-MM-DD"`.
+- **Academic projection** (`server/services/academic-projection.service.js`, Mohy): projected GPA, probation, allowance and bachelor eligibility. It calls the existing `getProbation`, `getAllowance`, `getBachelorEligibility` and `getCreditAllowance`; never copy that logic.
+- **Notifications:** the new `NOTIFICATION_TYPES` (`MAKE_UP_*`, `APPOINTMENT_*`, `RECOVERY_PLAN_*`) already have titles in `notify()`.
+
 ---
 
 ## Conventions

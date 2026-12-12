@@ -24,8 +24,10 @@ import { resolveTerm, termSummary } from './schedules.service.js'
 // - A slot may not overlap any other slot in the student's week.
 // - Seats change with a conditional $inc inside a transaction, so two users can
 //   never take the same final seat and a failed step undoes the others.
+// The auto-scheduler (auto-scheduler.service.js, Sprint 3) reuses the exported steps.
 
-const SLOT_FIELDS = 'offering slotType groupNumber lectureGroup maxCapacity assignedCount meetings'
+export const SLOT_FIELDS =
+  'offering slotType groupNumber lectureGroup maxCapacity assignedCount meetings'
 const TYPE_ORDER = [SLOT_TYPES.LECTURE, SLOT_TYPES.TUTORIAL, SLOT_TYPES.LAB]
 const HOURS_FIELD = {
   [SLOT_TYPES.LECTURE]: 'lectureHours',
@@ -39,9 +41,9 @@ const typeName = (type) => SLOT_TYPE_LABELS[type].toLowerCase()
 const slotName = (slot) => `${SLOT_TYPE_LABELS[slot.slotType]} ${slot.groupNumber}`
 
 // The slot types a course needs: the ones it has hours for.
-const requiredTypes = (course) => TYPE_ORDER.filter((type) => course[HOURS_FIELD[type]] > 0)
+export const requiredTypes = (course) => TYPE_ORDER.filter((type) => course[HOURS_FIELD[type]] > 0)
 
-async function inTransaction(work) {
+export async function inTransaction(work) {
   const session = await mongoose.startSession()
   try {
     let result
@@ -58,7 +60,7 @@ async function inTransaction(work) {
 // Loading and access
 // ---------------------------------------------------------------------------
 
-async function loadStudent(studentId) {
+export async function loadStudent(studentId) {
   if (!isId(studentId)) throw new AppError(404, 'Advising student not found')
   const student = await User.findOne({ _id: studentId, role: ROLES.ADVISING_STUDENT })
     .select('fullName studentId major currentSemester assignedAdvisor')
@@ -68,7 +70,7 @@ async function loadStudent(studentId) {
   return student
 }
 
-function assertCanAssign(user, student) {
+export function assertCanAssign(user, student) {
   if (user.role === ROLES.COORDINATOR) return
   if (
     user.role === ROLES.ADVISOR &&
@@ -80,7 +82,7 @@ function assertCanAssign(user, student) {
   throw new AppError(403, "Only the student's assigned Advisor or a Coordinator can assign slots")
 }
 
-function loadDraft(studentId, termId, session = null) {
+export function loadDraft(studentId, termId, session = null) {
   return StudentSchedule.findOne({ student: studentId, term: termId })
     .session(session)
     .populate('entries.course', 'code name creditHours lectureHours tutorialHours labHours')
@@ -88,7 +90,7 @@ function loadDraft(studentId, termId, session = null) {
 }
 
 // Why slots can't be changed now, or null.
-function blockedReason(schedule) {
+export function blockedReason(schedule) {
   if (!schedule) return 'This student has no schedule for this term yet'
   if (schedule.status !== SCHEDULE_STATUS.DRAFT) {
     return `The schedule is ${SCHEDULE_STATUS_LABELS[schedule.status].toLowerCase()}, so slots change through slot-change requests`
@@ -116,7 +118,7 @@ async function loadContext(user, studentId, courseId, query, session = null) {
 // ---------------------------------------------------------------------------
 
 // Every meeting of the student's assigned slots, labelled, except the ones listed.
-async function weekMeetings(schedule, exceptSlotIds = [], session = null) {
+export async function weekMeetings(schedule, exceptSlotIds = [], session = null) {
   const slotIds = schedule.entries.flatMap((entry) => entry.slots)
   const slots = await Slot.find({ _id: { $in: slotIds } })
     .session(session)
@@ -153,7 +155,7 @@ const clashesOf = (slot, others) =>
       })),
   )
 
-const slotView = (slot) => ({
+export const slotView = (slot) => ({
   _id: slot._id,
   slotType: slot.slotType,
   groupNumber: slot.groupNumber,
@@ -303,7 +305,7 @@ export async function getCourseSlots(user, studentId, courseId, query = {}) {
 // ---------------------------------------------------------------------------
 
 // A slot of this course's offering, of a type the course needs.
-async function loadSlotOfEntry(entry, slotId, session) {
+export async function loadSlotOfEntry(entry, slotId, session) {
   if (!isId(slotId)) {
     throw new AppError(400, 'Choose a slot of this course', [
       { field: 'slots', message: 'Choose a slot of this course' },
@@ -323,7 +325,7 @@ async function loadSlotOfEntry(entry, slotId, session) {
   return slot
 }
 
-function assertNoClash(slot, others) {
+export function assertNoClash(slot, others) {
   const clashes = clashesOf(slot, others)
   if (!clashes.length) return
   const first = clashes[0]
@@ -334,7 +336,7 @@ function assertNoClash(slot, others) {
 }
 
 // Take one seat only if one is left, so the same final seat can't go to two students.
-async function takeSeat(slot, entry, session) {
+export async function takeSeat(slot, entry, session) {
   const taken = await Slot.updateOne(
     { _id: slot._id, $expr: { $lt: ['$assignedCount', '$maxCapacity'] } },
     { $inc: { assignedCount: 1 } },
@@ -500,6 +502,33 @@ export async function removeSlot(user, studentId, courseId, slotId, query = {}) 
 
   return {
     message: removed ? `${slotName(removed)} removed` : 'Slot removed',
+    data: await getOverview(user, studentId, query),
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Sprint 3 feedback: clear every assigned slot of the draft in one go (for example
+// after applying an auto-assign option), giving every seat back.
+// ---------------------------------------------------------------------------
+
+export async function clearSlots(user, studentId, query = {}) {
+  const cleared = await inTransaction(async (session) => {
+    const student = await loadStudent(studentId)
+    assertCanAssign(user, student)
+    const term = await resolveTerm(query?.term)
+    const schedule = await loadDraft(student._id, term._id, session)
+    const reason = blockedReason(schedule)
+    if (reason) throw new AppError(409, reason)
+    const slotIds = schedule.entries.flatMap((entry) => entry.slots)
+    if (!slotIds.length) throw new AppError(409, 'No slots are assigned yet')
+    for (const slotId of slotIds) await freeSeat(slotId, session)
+    for (const entry of schedule.entries) entry.slots = []
+    await schedule.save({ session })
+    return slotIds.length
+  })
+
+  return {
+    message: `Cleared ${cleared} slot${cleared === 1 ? '' : 's'}`,
     data: await getOverview(user, studentId, query),
   }
 }

@@ -52,6 +52,30 @@ import {
 } from '../controllers/bachelor-project.controller.js'
 import { BACHELOR_PROJECT_ROLES } from '../services/bachelor-project.service.js'
 // Req 60 (Mohy): end
+// MS3 What-if (Mohy)
+import {
+  postWhatIf,
+  postWhatIfSuggestions,
+  readWhatIfOptions,
+} from '../controllers/what-if.controller.js'
+import { WHAT_IF_ROLES } from '../services/academic-projection.service.js'
+// End MS3 What-if (Mohy)
+
+// MS3 Recovery (Mohy)
+import {
+  acceptRecoveryPlan,
+  cancelRecoveryPlan,
+  completeRecoveryPlan,
+  patchRecoveryPlan,
+  postRecoveryPlan,
+  putMidtermGrades,
+  readRecoveryDashboard,
+  readRecoveryPlan,
+  readRecoveryPlanOptions,
+  readStudentRecoveryPlans,
+} from '../controllers/recovery-plan.controller.js'
+import { STUDENT_ROLES } from '../constants/index.js'
+// End MS3 Recovery (Mohy)
 
 // Owner: Mohy (reqs 54–56, 58, 61). Mounted at /api/students in app.js, alongside
 // students.routes.js: use sub-paths such as /:id/academic-history and /:id/transcripts.
@@ -89,6 +113,53 @@ router.patch(
   decideRemovalRequestForCoordinator,
 )
 // End Req 69 (Mohy)
+
+// MS3 Recovery (Mohy)
+// One recovery plan: view (student, plan's Advisor, Coordinator), edit while a draft,
+// accept (the student), mid-term grades, cancel and complete (the plan's Advisor).
+// Who may act and in which status is checked in the service. Static paths, so they
+// are declared before this file's /:id routes.
+const RECOVERY_VIEW_ROLES = [...STUDENT_ROLES, ROLES.ADVISOR, ROLES.COORDINATOR]
+// Every student on probation with their plan (Coordinator). Before /:planId, so
+// "dashboard" is never read as a plan ID.
+router.get(
+  '/recovery-plans/dashboard',
+  authenticate,
+  requireRole(ROLES.COORDINATOR),
+  readRecoveryDashboard,
+)
+router.get(
+  '/recovery-plans/:planId',
+  authenticate,
+  requireRole(...RECOVERY_VIEW_ROLES),
+  readRecoveryPlan,
+)
+router.patch('/recovery-plans/:planId', authenticate, requireRole(ROLES.ADVISOR), patchRecoveryPlan)
+router.post(
+  '/recovery-plans/:planId/accept',
+  authenticate,
+  requireRole(...STUDENT_ROLES),
+  acceptRecoveryPlan,
+)
+router.put(
+  '/recovery-plans/:planId/midterm-grades',
+  authenticate,
+  requireRole(ROLES.ADVISOR),
+  putMidtermGrades,
+)
+router.post(
+  '/recovery-plans/:planId/cancel',
+  authenticate,
+  requireRole(ROLES.ADVISOR),
+  cancelRecoveryPlan,
+)
+router.post(
+  '/recovery-plans/:planId/complete',
+  authenticate,
+  requireRole(ROLES.ADVISOR),
+  completeRecoveryPlan,
+)
+// End MS3 Recovery (Mohy)
 
 router.get(
   '/:id/workspace',
@@ -221,5 +292,39 @@ router.post(
   createRemovalRequest,
 )
 // End Req 64 (Mohy)
+
+// MS3 Recovery (Mohy)
+// Create a plan (only the student's assigned Advisor, checked in the service) and list
+// the student's plans (the student, their assigned Advisor, Coordinators).
+router.post('/:id/recovery-plans', authenticate, requireRole(ROLES.ADVISOR), postRecoveryPlan)
+router.get(
+  '/:id/recovery-plans',
+  authenticate,
+  requireRole(...RECOVERY_VIEW_ROLES),
+  readStudentRecoveryPlans,
+)
+// The create/edit form's choices and whether this user can create a plan now.
+router.get(
+  '/:id/recovery-plans/options',
+  authenticate,
+  requireRole(...RECOVERY_VIEW_ROLES),
+  readRecoveryPlanOptions,
+)
+// End MS3 Recovery (Mohy)
+// MS3 What-if (Mohy)
+// Simulate grades, added/dropped courses and retakes; returns current vs projected GPA,
+// probation, next-semester allowance and bachelor eligibility. Nothing is saved. The
+// student themself or their assigned Advisor is checked in the service (W9).
+router.post('/:id/what-if', authenticate, requireRole(...WHAT_IF_ROLES), postWhatIf)
+// The courses the planner can grade, drop, retake or add.
+router.get('/:id/what-if/options', authenticate, requireRole(...WHAT_IF_ROLES), readWhatIfOptions)
+// Up to three plans (courses + worst passing grades) that reach a goal. Read-only.
+router.post(
+  '/:id/what-if/suggestions',
+  authenticate,
+  requireRole(...WHAT_IF_ROLES),
+  postWhatIfSuggestions,
+)
+// End MS3 What-if (Mohy)
 
 export default router

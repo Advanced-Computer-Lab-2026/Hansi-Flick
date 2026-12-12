@@ -43,6 +43,9 @@ export function validateAdvisingSchedule({
   removals = [],
   extraRequests = [],
   slotRequests = [],
+  // The semester the student will be in during `term` (term-semester.js); the
+  // builder offers that semester's courses, so the check matches it.
+  termSemester = student.currentSemester,
   slotUsage = new Map(),
   catalogue = [],
 }) {
@@ -127,8 +130,8 @@ export function validateAdvisingSchedule({
       ![MAJORS.CSEN, MAJORS.DMET].includes(student.major) ||
       !placement ||
       (course.courseType === COURSE_TYPES.ELECTIVE
-        ? student.currentSemester < 9
-        : !Number.isInteger(placement.semester) || placement.semester > student.currentSemester)
+        ? termSemester < 9
+        : !Number.isInteger(placement.semester) || placement.semester > termSemester)
     )
       add('progression', `${code} does not match the student’s major or semester progression`, code)
     for (const prerequisite of course.prerequisites ?? [])

@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import ConfirmDialog from '@/components/ConfirmDialog'
+import { StepFooter } from '@/components/ScheduleSteps'
 import EmptyState from '@/components/EmptyState'
 import StatusBadge from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
@@ -132,11 +133,19 @@ function Legend({ tone, label, value }) {
 
 // Remount when the student, term or draft changes so another draft's selection never
 // shows. onSaved(result) lets the draft panel refresh its course count.
-export default function MandatoryCourses({ studentId, termId, onSaved }) {
-  return <Mandatory key={`${studentId}:${termId}`} {...{ studentId, termId, onSaved }} />
+// onNext (Layal, schedule builder cards): the main button becomes "Save and
+// continue" (or "Next" when nothing changed) and moves on after saving. onEmpty runs
+// when the student has no mandatory courses, so the builder can skip this card.
+export default function MandatoryCourses({ studentId, termId, onSaved, onNext, onEmpty }) {
+  return (
+    <Mandatory
+      key={`${studentId}:${termId}`}
+      {...{ studentId, termId, onSaved, onNext, onEmpty }}
+    />
+  )
 }
 
-function Mandatory({ studentId, termId, onSaved }) {
+function Mandatory({ studentId, termId, onSaved, onNext, onEmpty }) {
   const [result, setResult] = useState(null)
   const [checked, setChecked] = useState(new Set())
   const [error, setError] = useState('')
@@ -146,6 +155,12 @@ function Mandatory({ studentId, termId, onSaved }) {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [reload, setReload] = useState(0)
   const sending = useRef(false)
+  const continueAfterSave = useRef(false)
+  // The latest onEmpty, so a new function from the parent doesn't refetch the list.
+  const onEmptyRef = useRef(onEmpty)
+  useEffect(() => {
+    onEmptyRef.current = onEmpty
+  })
   const noteId = useId()
 
   useEffect(() => {
@@ -160,6 +175,7 @@ function Mandatory({ studentId, termId, onSaved }) {
         setResult(data)
         setChecked(savedSelection(data))
         setError('')
+        if (!data.candidates.length && !data.staleMandatory.length) onEmptyRef.current?.()
       })
       .catch((error) => {
         if (controller.signal.aborted) return
@@ -202,6 +218,7 @@ function Mandatory({ studentId, termId, onSaved }) {
       setChecked(savedSelection(data))
       toast.success(message || 'Mandatory courses saved')
       onSaved?.(data)
+      if (continueAfterSave.current) onNext?.()
     } catch (error) {
       const message = messageFor(error, 'Could not save the mandatory courses')
       setActionError(message)
@@ -210,6 +227,7 @@ function Mandatory({ studentId, termId, onSaved }) {
       if (!isUnreachable(error)) refresh()
     } finally {
       sending.current = false
+      continueAfterSave.current = false
       setSaving(false)
     }
   }
@@ -248,6 +266,13 @@ function Mandatory({ studentId, termId, onSaved }) {
   const { allowance, candidates, staleMandatory, canEdit } = result
   const editable = canEdit.allowed && !saving
   const unavailable = view.blockedReason ? notAvailable(view.blockedReason) : null
+  // Card mode: save the changes if there are any, then move on; otherwise just move on.
+  const willSave = view.dirty && !view.blockedReason
+  const next = () => {
+    if (!willSave) return onNext()
+    continueAfterSave.current = true
+    requestSave()
+  }
 
   return (
     <section aria-label="Mandatory courses" className="space-y-5 rounded-xl border bg-card p-5">
@@ -275,16 +300,18 @@ function Mandatory({ studentId, termId, onSaved }) {
                 Undo changes
               </Button>
             )}
-            <ActionButton
-              unavailable={unavailable}
-              noteId={noteId}
-              onClick={requestSave}
-              aria-busy={saving || undefined}
-            >
-              {saving ? 'Saving…' : 'Save mandatory courses'}
-            </ActionButton>
+            {!onNext && (
+              <ActionButton
+                unavailable={unavailable}
+                noteId={noteId}
+                onClick={requestSave}
+                aria-busy={saving || undefined}
+              >
+                {saving ? 'Saving…' : 'Save mandatory courses'}
+              </ActionButton>
+            )}
           </div>
-          {unavailable && (
+          {unavailable && !onNext && (
             <p id={noteId} className="text-sm text-muted-foreground sm:max-w-xs sm:text-right">
               {unavailable}
             </p>
@@ -438,9 +465,22 @@ function Mandatory({ studentId, termId, onSaved }) {
         </p>
       )}
 
+      {onNext && (
+        <StepFooter
+          next={{
+            label: saving ? 'Saving…' : willSave ? 'Save and continue' : 'Next: Other courses',
+            onClick: next,
+            disabled: saving,
+          }}
+        />
+      )}
+
       <ConfirmDialog
         open={confirmOpen}
-        onOpenChange={setConfirmOpen}
+        onOpenChange={(open) => {
+          if (!open) continueAfterSave.current = false
+          setConfirmOpen(open)
+        }}
         title="Take courses out of the mandatory list?"
         description={`${view.dropped.join(', ')} will no longer be in this draft as mandatory courses. You can select them again later while the schedule is a draft.`}
         confirmLabel="Save mandatory courses"

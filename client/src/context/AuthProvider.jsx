@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import api from '@/lib/api'
+import { clearAllMeetingState } from '@/lib/meeting-return'
 import { AuthContext } from './auth-context'
 
 // Knows who is logged in by asking the server (GET /api/auth/me) on load.
@@ -44,6 +45,7 @@ export default function AuthProvider({ children }) {
     } catch {
       // Still logged out on this screen; the cookie expires on its own.
     } finally {
+      clearAllMeetingState()
       setUser(null)
     }
   }, [])

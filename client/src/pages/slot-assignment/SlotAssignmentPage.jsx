@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
+import ScheduleSteps, { StepFooter } from '@/components/ScheduleSteps'
 import { toast } from 'sonner'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import EmptyState from '@/components/EmptyState'
@@ -19,6 +20,7 @@ import {
 import {
   DAY_LABELS,
   ROLES,
+  SCHEDULE_STATUS,
   SCHEDULE_STATUS_LABELS,
   SLOT_TYPE_LABELS,
   SLOT_TYPES,
@@ -26,9 +28,15 @@ import {
 } from '@/constants'
 import { useAuth } from '@/context/auth-context'
 import api, { getErrorMessage } from '@/lib/api'
+import { stepPath } from '@/lib/schedule-steps'
+import { optionalIds } from '@/pages/schedule-builder/builder-helpers'
 import { cn } from '@/lib/utils'
 import StudentScheduleView from '@/pages/schedules/StudentScheduleView'
 import { describeMeeting } from '@/pages/schedules/schedule-helpers'
+import SchedulingPreferences from '@/pages/student-workspace/SchedulingPreferences'
+import RecoveryPlanWindow from '@/pages/schedule-builder/RecoveryPlanWindow'
+import ReopenScheduleBanner from '@/pages/schedule-builder/ReopenScheduleBanner'
+import AutoAssignSheet from './AutoAssignSheet'
 
 // Owner: Goda (reqs 75-78). An Advisor or Coordinator picks the lecture, tutorial and
 // lab groups for each course in an advising student's draft schedule: choose a
@@ -46,6 +54,9 @@ export default function SlotAssignmentPage() {
   const { user } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const courseId = searchParams.get('course')
+  // The semester chosen in the schedule builder (empty: the current one).
+  const termId = searchParams.get('term')
+  const params = termId ? { term: termId } : undefined
 
   const [overview, setOverview] = useState(null)
   const [failed, setFailed] = useState(false)
@@ -54,10 +65,15 @@ export default function SlotAssignmentPage() {
   const [busySlot, setBusySlot] = useState(null)
   const [confirm, setConfirm] = useState(null) // { kind: 'change' | 'remove', slot, current }
   const [weekKey, setWeekKey] = useState(0)
+  const [autoOpen, setAutoOpen] = useState(false)
+  const [autoKey, setAutoKey] = useState(0)
+  const [clearOpen, setClearOpen] = useState(false)
+  // A course to take out of the draft from here (Layal), e.g. one auto-assign left out.
+  const [removeCourse, setRemoveCourse] = useState(null)
 
   const loadOverview = useCallback(() => {
     api
-      .get(`/slot-assignments/${id}`)
+      .get(`/slot-assignments/${id}`, { params: termId ? { term: termId } : undefined })
       .then(({ data }) => {
         setOverview(data)
         setFailed(false)
@@ -66,15 +82,17 @@ export default function SlotAssignmentPage() {
         toast.error(getErrorMessage(error))
         setFailed(true)
       })
-  }, [id])
+  }, [id, termId])
 
   const loadCourseSlots = useCallback(() => {
     if (!courseId) return
     api
-      .get(`/slot-assignments/${id}/courses/${courseId}/slots`)
+      .get(`/slot-assignments/${id}/courses/${courseId}/slots`, {
+        params: termId ? { term: termId } : undefined,
+      })
       .then(({ data }) => setLoadedSlots({ courseId, data }))
       .catch((error) => toast.error(getErrorMessage(error)))
-  }, [id, courseId])
+  }, [id, courseId, termId])
 
   useEffect(() => {
     loadOverview()
@@ -99,6 +117,7 @@ export default function SlotAssignmentPage() {
         {
           slots: [slot._id],
         },
+        { params },
       )
       toast.success(message)
       applied(data)
@@ -118,7 +137,10 @@ export default function SlotAssignmentPage() {
   if (student) {
     breadcrumbs.push(
       { label: student.fullName, to: `/students/${id}` },
-      { label: 'Schedule builder', to: `/students/${id}/schedule-builder` },
+      {
+        label: 'Schedule builder',
+        to: `/students/${id}/schedule-builder${termId ? `?term=${termId}` : ''}`,
+      },
     )
   }
 
@@ -151,6 +173,7 @@ export default function SlotAssignmentPage() {
   const courseSlots = loadedSlots.courseId === courseId ? loadedSlots.data : null
   const selected = overview.courses.find((item) => item.course._id === courseId)
   const missingCount = overview.courses.reduce((sum, item) => sum + item.missingTypes.length, 0)
+  const assignedCount = overview.courses.reduce((sum, item) => sum + item.slots.length, 0)
 
   return (
     <>
@@ -170,14 +193,104 @@ export default function SlotAssignmentPage() {
             )}
           </>
         }
+        actions={
+          // Disabled rather than hidden; the reason is already on the page (the
+          // blocked banner, or "Every course has all its slots").
+          overview.schedule &&
+          overview.courses.length > 0 && (
+            <>
+              <Button
+                variant="outline"
+                disabled={!overview.canEdit || assignedCount === 0}
+                onClick={() => setClearOpen(true)}
+              >
+                Clear all slots
+              </Button>
+              <Button
+                disabled={!overview.canEdit || missingCount === 0}
+                onClick={() => {
+                  setAutoKey((key) => key + 1)
+                  setAutoOpen(true)
+                }}
+              >
+                Auto-assign slots
+              </Button>
+            </>
+          )
+        }
+      />
+      <ScheduleSteps studentId={id} current="groups" termId={overview.term._id} />
+      <RecoveryPlanWindow
+        studentId={id}
+        termId={overview.term._id}
+        courseIds={overview.courses.map((item) => item.course._id)}
+      />
+      <ConfirmDialog
+        open={clearOpen}
+        onOpenChange={setClearOpen}
+        title="Clear all slots?"
+        description={`All ${assignedCount} assigned ${assignedCount === 1 ? 'slot' : 'slots'} of ${student.fullName}'s draft are removed and their seats are given back. The courses stay in the draft.`}
+        confirmLabel="Clear all slots"
+        destructive
+        onConfirm={async () => {
+          const { data, message } = await api.delete(`/slot-assignments/${id}/slots`, { params })
+          toast.success(message)
+          applied(data)
+        }}
+      />
+      <ConfirmDialog
+        open={removeCourse !== null}
+        onOpenChange={(open) => !open && setRemoveCourse(null)}
+        title={`Remove ${removeCourse?.code ?? 'course'} from the draft?`}
+        description="The course is taken out of the draft and its assigned seats are given back. Any extra-hours request or payment stays on record. You can add it again in Other courses."
+        confirmLabel="Remove course"
+        destructive
+        onConfirm={async () => {
+          // Same save as the schedule builder: keep every other non-mandatory course.
+          const params = termId ? { term: termId } : undefined
+          const { data: draft } = await api.get(`/schedule-builder/students/${id}`, { params })
+          const keep = draft.schedule.entries.filter(
+            (entry) => String(entry.course._id) !== String(removeCourse._id),
+          )
+          await api.put(`/schedule-builder/students/${id}/draft`, {
+            term: draft.term._id,
+            revision: draft.revision,
+            optionalOfferingIds: optionalIds(keep),
+          })
+          toast.success(`${removeCourse.code} removed from the draft`)
+          if (courseId === String(removeCourse._id)) setSearchParams(termId ? { term: termId } : {})
+          loadOverview()
+          setWeekKey((value) => value + 1)
+        }}
+      />
+      <AutoAssignSheet
+        open={autoOpen}
+        onOpenChange={setAutoOpen}
+        requestKey={autoKey}
+        studentId={id}
+        studentName={student.fullName}
+        onApplied={applied}
+        termId={termId}
       />
 
       <div className="flex flex-col gap-8">
-        {overview.blockedReason && (
-          <p className="rounded-xl border bg-muted p-4 text-sm text-muted-foreground">
-            {overview.blockedReason}.
-          </p>
+        {overview.schedule && overview.schedule.status !== SCHEDULE_STATUS.DRAFT ? (
+          <ReopenScheduleBanner
+            studentId={id}
+            termId={overview.term._id}
+            status={overview.schedule.status}
+            onReopened={loadOverview}
+          />
+        ) : (
+          overview.blockedReason && (
+            <p className="rounded-xl border bg-muted p-4 text-sm text-muted-foreground">
+              {overview.blockedReason}.
+            </p>
+          )
         )}
+
+        {/* Req 58: the student's preferences, where they help most: choosing groups. */}
+        <SchedulingPreferences studentId={id} termId={overview.term._id} />
 
         <section className="flex flex-col gap-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -211,6 +324,7 @@ export default function SlotAssignmentPage() {
                       <TableHead key={type}>{SLOT_TYPE_LABELS[type]}</TableHead>
                     ))}
                     <TableHead />
+                    {overview.canEdit && <TableHead />}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -243,11 +357,30 @@ export default function SlotAssignmentPage() {
                         <Button
                           size="sm"
                           variant={item.course._id === courseId ? 'default' : 'outline'}
-                          onClick={() => setSearchParams({ course: item.course._id })}
+                          onClick={() =>
+                            setSearchParams({
+                              course: item.course._id,
+                              ...(termId ? { term: termId } : {}),
+                            })
+                          }
                         >
                           {item.course._id === courseId ? 'Selected' : 'Choose slots'}
                         </Button>
                       </TableCell>
+                      {/* Own column, so every Choose slots button lines up. */}
+                      {overview.canEdit && (
+                        <TableCell className="w-px pl-0 text-right">
+                          {!item.isMandatory && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setRemoveCourse(item.course)}
+                            >
+                              Remove
+                            </Button>
+                          )}
+                        </TableCell>
+                      )}
                     </TableRow>
                   ))}
                 </TableBody>
@@ -291,9 +424,24 @@ export default function SlotAssignmentPage() {
         {overview.schedule && (
           <section className="flex flex-col gap-3">
             <h2 className="font-display text-xl">Student&apos;s week</h2>
-            <StudentScheduleView studentId={id} key={weekKey} />
+            <StudentScheduleView studentId={id} termId={overview.term._id} compact key={weekKey} />
           </section>
         )}
+
+        <StepFooter
+          back={{ label: 'Back: Other courses', to: stepPath(id, 'other', overview.term._id) }}
+          next={{
+            label: 'Next: Student review',
+            to: stepPath(id, 'review', overview.term._id),
+          }}
+        >
+          {missingCount > 0 && (
+            <p className="max-w-xs text-sm text-muted-foreground">
+              {missingCount} {missingCount === 1 ? 'slot is' : 'slots are'} still missing. You can
+              still review, but the student can&apos;t get the schedule yet.
+            </p>
+          )}
+        </StepFooter>
       </div>
 
       <ConfirmDialog
@@ -323,10 +471,14 @@ export default function SlotAssignmentPage() {
           try {
             const { data } =
               confirm.kind === 'change'
-                ? await api.patch(`${base}/${confirm.current._id}`, {
-                    replacementSlot: confirm.slot._id,
-                  })
-                : await api.delete(`${base}/${confirm.slot._id}`)
+                ? await api.patch(
+                    `${base}/${confirm.current._id}`,
+                    {
+                      replacementSlot: confirm.slot._id,
+                    },
+                    { params },
+                  )
+                : await api.delete(`${base}/${confirm.slot._id}`, { params })
             applied(data)
           } catch (error) {
             loadCourseSlots()

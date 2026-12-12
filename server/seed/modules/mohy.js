@@ -36,6 +36,12 @@ import seedEligibleCourseFixtures from './mohy-eligible-courses.js'
 // Req 64 (Mohy)
 import seedMandatoryRemovalFixtures from './mohy-mandatory-removal.js'
 // End Req 64 (Mohy)
+// MS3 Recovery (Mohy)
+import seedRecoveryFixtures from './mohy-recovery.js'
+// End MS3 Recovery (Mohy)
+// MS3 What-if (Mohy)
+import seedWhatIfFixtures from './mohy-what-if.js'
+// End MS3 What-if (Mohy)
 
 // Owner: Mohy. Extra seed data for the Student Workspace: academic history, transcripts, advising tabs (reqs 54–56, 58, 61).
 // Runs after seed/base.js; `base` holds everything base created (see the end of
@@ -66,6 +72,12 @@ export default async function seed(base) {
     // Req 64 (Mohy)
     await seedMandatoryRemovalFixtures()
     // End Req 64 (Mohy)
+    // MS3 Recovery (Mohy)
+    await seedRecoveryFixtures()
+    // End MS3 Recovery (Mohy)
+    // MS3 What-if (Mohy)
+    await seedWhatIfFixtures()
+    // End MS3 What-if (Mohy)
   }
   // Yasmin exercises all read-only fields and multiple time ranges. Karim keeps
   // the base's no-preferences state. Never overwrite a req 57 submission.

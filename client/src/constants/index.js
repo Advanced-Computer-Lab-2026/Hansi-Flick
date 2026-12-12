@@ -277,7 +277,7 @@ export const ADVISING_REASONS = Object.freeze({
 // Notifications and wallet
 // ---------------------------------------------------------------------------
 
-// Covers every event in reqs 5, 117, 119, 120 and 121, so Sprint 2 adds no new types.
+// Every event in reqs 5, 117, 119, 120 and 121, plus the Sprint 3 extra features.
 export const NOTIFICATION_TYPES = Object.freeze({
   GENERAL: 'general',
   ELECTIVES_ASSIGNED: 'electivesAssigned',
@@ -302,6 +302,16 @@ export const NOTIFICATION_TYPES = Object.freeze({
   ACTION_REQUIRED: 'actionRequired',
   // Advisors and coordinators (req 121)
   DEADLINE_REMINDER: 'deadlineReminder',
+  // Sprint 3 extra features
+  MAKE_UP_SCHEDULED: 'makeUpScheduled',
+  MAKE_UP_CANCELLED: 'makeUpCancelled',
+  APPOINTMENT_BOOKED: 'appointmentBooked',
+  APPOINTMENT_CANCELLED: 'appointmentCancelled',
+  APPOINTMENT_COMPLETED: 'appointmentCompleted',
+  APPOINTMENT_REMINDER: 'appointmentReminder',
+  RECOVERY_PLAN_CREATED: 'recoveryPlanCreated',
+  RECOVERY_PLAN_ACCEPTED: 'recoveryPlanAccepted',
+  RECOVERY_PLAN_OFF_TRACK: 'recoveryPlanOffTrack',
 })
 
 export const TRANSACTION_TYPES = Object.freeze({
@@ -398,6 +408,9 @@ export const REFERENCE_PREFIXES = Object.freeze({
   EXTRA_HOURS_REQUEST: 'EH',
   DEFERRED_CHARGE: 'DEF',
   WALLET_PAYMENT: 'WAL',
+  MAKE_UP_SESSION: 'MU',
+  APPOINTMENT: 'AP',
+  RECOVERY_PLAN: 'RP',
 })
 
 // Graduation plans (reqs 103-114). Rejection returns the plan to a private draft
@@ -412,6 +425,49 @@ export const GRADUATION_PLAN_STATUS = Object.freeze({
 export const SCHEDULE_ACTIVITY_ACTIONS = Object.freeze({
   PROCESSED: 'processed',
   REOPENED: 'reopened',
+})
+
+// ---------------------------------------------------------------------------
+// Sprint 3 extra features
+// ---------------------------------------------------------------------------
+
+// Make-up or extra session booked by the Coordinator for one group (feature 2).
+export const MAKE_UP_SESSION_STATUS = Object.freeze({
+  SCHEDULED: 'scheduled',
+  CANCELLED: 'cancelled',
+})
+
+// Advising appointment between an advising student and their own Advisor (feature 3).
+export const APPOINTMENT_STATUS = Object.freeze({
+  BOOKED: 'booked',
+  CANCELLED: 'cancelled',
+  COMPLETED: 'completed',
+})
+
+export const APPOINTMENT_TOPICS = Object.freeze({
+  SCHEDULE: 'schedule',
+  PROBATION: 'probation',
+  GRADUATION: 'graduation',
+  EXTRA_HOURS: 'extraHours',
+  OTHER: 'other',
+})
+
+// Lengths an Advisor can split their weekly meeting times into, in minutes.
+export const APPOINTMENT_LENGTHS = Object.freeze([15, 20, 30, 45, 60])
+
+// Probation recovery plan (feature 5). `status` is the plan's lifecycle; `progress`
+// is worked out from the grades and kept separate.
+export const RECOVERY_PLAN_STATUS = Object.freeze({
+  DRAFT: 'draft',
+  ACTIVE: 'active',
+  COMPLETED: 'completed',
+  CANCELLED: 'cancelled',
+})
+
+export const RECOVERY_PLAN_PROGRESS = Object.freeze({
+  NOT_STARTED: 'notStarted',
+  ON_TRACK: 'onTrack',
+  OFF_TRACK: 'offTrack',
 })
 
 // ---------------------------------------------------------------------------
@@ -643,4 +699,36 @@ export const GRADUATION_PLAN_STATUS_LABELS = Object.freeze({
 export const SCHEDULE_ACTIVITY_ACTION_LABELS = Object.freeze({
   [SCHEDULE_ACTIVITY_ACTIONS.PROCESSED]: 'Processed',
   [SCHEDULE_ACTIVITY_ACTIONS.REOPENED]: 'Reopened',
+})
+
+export const MAKE_UP_SESSION_STATUS_LABELS = Object.freeze({
+  [MAKE_UP_SESSION_STATUS.SCHEDULED]: 'Scheduled',
+  [MAKE_UP_SESSION_STATUS.CANCELLED]: 'Cancelled',
+})
+
+export const APPOINTMENT_STATUS_LABELS = Object.freeze({
+  [APPOINTMENT_STATUS.BOOKED]: 'Booked',
+  [APPOINTMENT_STATUS.CANCELLED]: 'Cancelled',
+  [APPOINTMENT_STATUS.COMPLETED]: 'Completed',
+})
+
+export const APPOINTMENT_TOPIC_LABELS = Object.freeze({
+  [APPOINTMENT_TOPICS.SCHEDULE]: 'Schedule and courses',
+  [APPOINTMENT_TOPICS.PROBATION]: 'Probation',
+  [APPOINTMENT_TOPICS.GRADUATION]: 'Graduation plan',
+  [APPOINTMENT_TOPICS.EXTRA_HOURS]: 'Extra hours',
+  [APPOINTMENT_TOPICS.OTHER]: 'Other',
+})
+
+export const RECOVERY_PLAN_STATUS_LABELS = Object.freeze({
+  [RECOVERY_PLAN_STATUS.DRAFT]: 'Draft',
+  [RECOVERY_PLAN_STATUS.ACTIVE]: 'Active',
+  [RECOVERY_PLAN_STATUS.COMPLETED]: 'Completed',
+  [RECOVERY_PLAN_STATUS.CANCELLED]: 'Cancelled',
+})
+
+export const RECOVERY_PLAN_PROGRESS_LABELS = Object.freeze({
+  [RECOVERY_PLAN_PROGRESS.NOT_STARTED]: 'Not started',
+  [RECOVERY_PLAN_PROGRESS.ON_TRACK]: 'On track',
+  [RECOVERY_PLAN_PROGRESS.OFF_TRACK]: 'Off track',
 })
