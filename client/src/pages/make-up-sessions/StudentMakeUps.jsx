@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import api, { getErrorMessage } from '@/lib/api'
 import {
   STATUS_FILTER_OPTIONS,
+  addDays,
   cairoNow,
   displayStatus,
   formatDay,
@@ -99,7 +100,10 @@ export default function StudentMakeUps() {
   const now = cairoNow()
   const sessions = sortSessions(data?.sessions ?? [], now)
   const upcoming = sessions.filter((s) => displayStatus(s, now).key === 'upcoming')
-  const next = upcoming[0]
+  // Every upcoming session from today to 6 days ahead; with none, the next one whenever it is.
+  const weekEnd = addDays(now.date, 6)
+  const thisWeek = upcoming.filter((session) => String(session.date).slice(0, 10) <= weekEnd)
+  const shown = thisWeek.length ? thisWeek : upcoming.slice(0, 1)
 
   return (
     <div className="flex flex-col gap-6">
@@ -108,17 +112,29 @@ export default function StudentMakeUps() {
       {loading ? (
         <Skeleton className="h-20 w-full" />
       ) : (
-        <StatGroup>
-          <StatCard label="Upcoming" value={upcoming.length} />
-          <StatCard
-            label="Next session"
-            value={
-              next
-                ? `${next.offering?.course?.code} on ${formatDay(next.date, { year: false })}, ${sessionTime(next)}`
-                : 'None booked'
-            }
-          />
-        </StatGroup>
+        shown.length > 0 && (
+          <StatGroup className="grid-cols-1">
+            <StatCard
+              label={
+                thisWeek.length
+                  ? `Your make-up sessions this week (${thisWeek.length})`
+                  : 'Your next make-up session'
+              }
+              value={
+                <ul className="space-y-1">
+                  {shown.map((session) => (
+                    <li key={session._id}>
+                      <span className="font-mono">{session.offering?.course?.code}</span>{' '}
+                      {groupLabel(session.slot)} · {formatDay(session.date, { year: false })} ·{' '}
+                      <span className="font-mono">{sessionTime(session)}</span> · Room{' '}
+                      <span className="font-mono">{session.room}</span>
+                    </li>
+                  ))}
+                </ul>
+              }
+            />
+          </StatGroup>
+        )
       )}
 
       <DataTable

@@ -4,12 +4,10 @@ import { toast } from 'sonner'
 import { z } from 'zod'
 import DataTable from '@/components/DataTable'
 import PageHeader from '@/components/PageHeader'
-import StatCard, { StatGroup } from '@/components/StatCard'
 import StatusBadge from '@/components/StatusBadge'
 import FormDialog from '@/components/form/FormDialog'
 import FormField from '@/components/form/FormField'
 import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import api, { getErrorMessage } from '@/lib/api'
 import PlanMakeUpSheet from './PlanMakeUpSheet'
@@ -57,10 +55,6 @@ export default function CoordinatorMakeUps() {
 
   const now = cairoNow()
   const sessions = sortSessions(data?.sessions ?? [], now)
-  const count = (key) => sessions.filter((s) => displayStatus(s, now).key === key).length
-  const studentsReached = sessions
-    .filter((s) => displayStatus(s, now).key === 'upcoming')
-    .reduce((sum, s) => sum + (s.slot?.assignedCount ?? 0), 0)
 
   const columns = [
     {
@@ -154,17 +148,6 @@ export default function CoordinatorMakeUps() {
           </Button>
         }
       />
-
-      {loading ? (
-        <Skeleton className="h-20 w-full" />
-      ) : (
-        <StatGroup>
-          <StatCard label="Upcoming" value={count('upcoming')} />
-          <StatCard label="Students in upcoming sessions" value={studentsReached} />
-          <StatCard label="Held" value={count('held')} />
-          <StatCard label="Cancelled" value={count('cancelled')} />
-        </StatGroup>
-      )}
 
       <DataTable
         columns={columns}
